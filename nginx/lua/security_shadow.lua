@@ -37,30 +37,47 @@ function M.start(ctx, route)
             assets = "assets", login = "login", dologin = "standard",
             admin = "standard", main = "standard",
         }
+
         local route_mode = modes[route]
+
         assert(route_mode ~= nil, "unknown shadow route")
         assert(type(jwt_required_for_uri) == "function", "JWT classifier unavailable")
         assert(type(ctx) == "table" and type(ctx.security) == "table", "missing context")
+
         local jwt_required = (route == "main" or route == "admin")
             and jwt_required_for_uri(ngx.var.uri) or false
+
         assert(type(jwt_required) == "boolean", "invalid JWT route classification")
+
         local required = {}
+
         if jwt_required then required.jwt_auth = true end
-        if route == "admin" or route == "main" then
+
+        if route == "admin"
+            or route == "main"
+            or route == "login"
+            or route == "dologin"
+        then
             required.waf_sqli_xss = true
         end
+
         local trace, problem = adapter.new({
             jwt_required = jwt_required,
             route_mode = route_mode,
             required_modules = required,
         })
+
         assert(trace, problem or "could not create shadow trace")
+
         ngx.ctx.asg_security_shadow = {
             trace = trace, ctx = ctx, route = route, prelogin = nil,
             instrumentation_error = nil,
         }
+
     end)
+
     if not ok then log_error(err) end
+
 end
 
 -- Preserve all values from pcall, including nils.
@@ -121,13 +138,60 @@ function M.log()
     ngx.ctx.asg_security_shadow = nil
 
     local ok, err = pcall(function()
+        local security = state.ctx.security
+        local terminal_status = security.gateway_terminal_status
         local legacy_reason = ngx.var.log_security_reason
+        local inspection_status = security.waf_inspection_status
+
+        local gateway_faulted =
+            security.gateway_degraded == true
+            or (
+                type(security.gateway_faults) == "table"
+                and next(security.gateway_faults) ~= nil
+            )
+
+        if inspection_status ~= nil then
+            ngx.log(
+                ngx.WARN,
+                "[SECURITY_SHADOW][INSPECTION]",
+                " route=", state.route,
+                " request_id=", tostring(ngx.var.request_id or "-"),
+                " expected_status=", tostring(inspection_status),
+                " final_http=", tostring(ngx.status),
+                " partial=true",
+                " policy_evaluated=false",
+                " correlator_eligible=false"
+            )
+
+            return
+        end
+
+        if state.trace.pending ~= nil then
+            ngx.log(
+                ngx.WARN,
+                "[SECURITY_SHADOW][INCOMPLETE]",
+                " route=", state.route,
+                " request_id=", tostring(ngx.var.request_id or "-"),
+                " reason=pending_observation",
+                " final_http=", tostring(ngx.status),
+                " partial=true",
+                " policy_evaluated=false",
+                " correlator_eligible=false"
+            )
+
+            return
+        end
+
         -- A previously denied request legitimately short-circuits later modules.
         -- Do not treat "not reached" as a missing mandatory control, but keep
         -- the report explicitly partial. On a clean path, missing JWT/WAF is 503.
         local skipped_required = false
 
-        if state.ctx.security.block == true then
+        if state.ctx.security.block == true
+            or state.ctx.security.gateway_terminal_status ~= nil
+            or state.prelogin == "locked"
+            or state.prelogin == "unavailable"
+        then
             for name in pairs(state.trace.required) do
                 if not state.trace.seen[name] then
                     state.trace.required[name] = nil
@@ -142,21 +206,47 @@ function M.log()
             return
         end
 
-        if (os.getenv("SECURITY_CORRELATOR_SHADOW_ENABLED") or "false"):lower() == "true" then
+        local attributed_waf_detection = false
+
+        for _, signal in ipairs(state.trace.signals) do
+            if signal.source == "waf_sqli_xss"
+                and (
+                    (signal.id == "waf_sqli" and security.waf_sqli == true)
+                    or (signal.id == "waf_xss" and security.waf_xss == true)
+                )
+            then
+                attributed_waf_detection = true
+                break
+            end
+        end
+
+        local prelogin_rejected =
+            state.prelogin == "locked"
+            or state.prelogin == "unavailable"
+
+        local correlator_eligible =
+            attributed_waf_detection
+            and state.trace.seen.waf_sqli_xss == true
+            and state.trace.required_control_failed ~= true
+            and state.instrumentation_error == nil
+            and #report.errors == 0
+            and not gateway_faulted
+            and terminal_status == nil
+            and not prelogin_rejected
+            and security.block == true
+            and tonumber(ngx.status) == 403
+
+        local correlator_enabled =
+            (os.getenv("SECURITY_CORRELATOR_SHADOW_ENABLED") or "false"):lower() == "true"
+
+        if correlator_enabled and correlator_eligible then
             local call_ok, summary, correlation_err = pcall(
                 correlator.observe,
                 {
                     trace = state.trace,
                     peer_ip = ngx.var.remote_addr,
                     request_id = ngx.var.request_id,
-
-                    -- Missing downstream JWT due to a confirmed WAF block does
-                    -- not invalidate the WAF observation itself.
-                    -- Only a completed, correctly attributed WAF step is eligible.
-                    partial = state.instrumentation_error ~= nil
-                        or state.trace.required_control_failed == true
-                        or #report.errors > 0
-                        or state.trace.seen.waf_sqli_xss ~= true,
+                    partial = false,
                 }
             )
 
@@ -191,8 +281,6 @@ function M.log()
 
         -- Use the actual terminal Gateway decision when available.
         -- Shadow comparison must not infer ALLOW from an incomplete risk context.
-        local terminal_status =
-            state.ctx.security.gateway_terminal_status
 
         if terminal_status == 503 then
             old_action, old_status = "UNAVAILABLE", 503
@@ -212,16 +300,27 @@ function M.log()
             and legacy_reason ~= "other"
         local reason_diff = comparable and
             (normalized_reason(legacy_reason) ~= policy.reason) or false
+
         local unmapped = not comparable and old_status ~= nil
-        local partial = skipped_required or terminal_status ~= nil
-            or state.prelogin == "locked" or state.prelogin == "unavailable"
-            or (state.trace.required_control_failed == true)
-            or (#report.errors > 0)
+
+        local partial =
+            skipped_required
+            or terminal_status ~= nil
+            or prelogin_rejected
+            or gateway_faulted
+            or state.instrumentation_error ~= nil
+            or state.trace.required_control_failed == true
+            or #report.errors > 0
+
         for module in pairs(state.trace.required) do
             if not state.trace.seen[module] then partial = true end
         end
 
-        local has_error = state.instrumentation_error ~= nil or #report.errors > 0
+        local has_error =
+            state.instrumentation_error ~= nil
+            or gateway_faulted
+            or #report.errors > 0
+
         local verbose = (os.getenv("SECURITY_SHADOW_LOG_ALL") or "false"):lower() == "true"
 
         if not (
@@ -230,6 +329,7 @@ function M.log()
             or action_diff
             or reason_diff
             or has_error
+            or (correlator_enabled and correlator_eligible)
             or unmapped
             or terminal_status ~= nil
         ) then
@@ -264,6 +364,7 @@ function M.log()
             " action_diff=", tostring(action_diff),
             " reason_diff=", comparable and tostring(reason_diff) or "unmapped",
             " partial=", tostring(partial),
+            " correlator_eligible=", tostring(correlator_eligible),
             " errors=", #report.errors,
             " error_codes=", (#error_codes > 0)
                 and table.concat(error_codes, ",") or "-",

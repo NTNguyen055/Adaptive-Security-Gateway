@@ -3,7 +3,9 @@
 
 **Dự án:** AdaptiveSecurityGW + Machine Learning for Layer 7
 **Nhánh phát triển:** `feature/p0-security-baseline`
+**Mã báo cáo:** ASG/P0.3/ACC-01 | **Phiên bản:** 1.1
 **Ngày kiểm thử:** 2026-11-22 (Asia/Ho_Chi_Minh)
+**Cập nhật hồ sơ:** 2026-11-25 — hợp nhất `HTTP_METHOD_INVENTORY_P03.md`; không chạy thêm test.
 **Phiên bản/commit được nghiệm thu:** `b510488`
 **Trạng thái:** **P0.3 LOCAL TECHNICAL ACCEPTANCE — PASS**
 **Môi trường:** Docker Compose local; HTTPS `https://localhost` qua OpenResty; Django; MySQL; Redis. Không sử dụng staging/production.
@@ -75,16 +77,108 @@ Các 12 ERROR trước patch là `ValueError: ... didn't return an HttpResponse 
 - **Django Admin separation:** `user_type="1"` không tự cấp `is_staff`; custom Admin/Doctor non-staff không truy cập được Django Admin trong kịch bản thử.
 - **Proxy trust boundary:** `X-Forwarded-Proto` giả không bỏ qua HTTPS CSRF; giả Host được từ chối trong tình huống thử. Chưa khẳng định mọi header bị xóa trên mọi proxy location nếu chưa có log quan sát trực tiếp.
 
-## 6. Giới hạn nghiệm thu
+## 6. HTTP Method Inventory — hợp đồng endpoint và phạm vi kiểm thử
+
+Nguồn hợp nhất: `HTTP_METHOD_INVENTORY_P03.md`, checkpoint `b510488`. Inventory 16/16 PASS; Django regression 114 discovered, 102 PASS, 12 skipped. Bằng chứng nền trước hardening inventory: 98 Django discovered (86 PASS, 12 intentional live-Redis skips), authenticated HTTPS 37 checkpoints và proxy trust HTTPS 19 checkpoints. Không cộng lặp hoặc coi kết quả lịch sử là chạy lại cùng image.
+
+### 6.1. Phân loại và thứ tự kiểm soát
+
+| Policy | Hợp đồng |
+|---|---|
+| SAFE | GET, HEAD (`@require_safe`); method không hỗ trợ trả 405 khi request đã vượt qua permission và CSRF cần thiết |
+| GET | Chỉ GET (`@require_http_methods(["GET"])`); HEAD trả 405 cho đến khi view có HEAD implementation |
+| FORM | GET và POST (`@require_http_methods(["GET", "POST"])`) |
+| MUTATION | POST-only (`@require_POST`), session/role phù hợp nếu cần, kèm CSRF |
+| DENY | Stub xác minh danh tính chủ đích 403; giữ nguyên denial semantics cho đến khi chức năng được triển khai |
+| FRAMEWORK | Django Admin / RedirectView; kiểm thử theo contract framework, không áp bulk decorators |
+
+Decorator role `@admin_required` / `@doctor_required` ngoài cùng, method decorator ngay bên dưới: bảo toàn 302 cho anonymous, 403 cho sai role, 405 cho đúng role nhưng sai method. CSRF middleware có thể từ chối unsafe request bằng 403 trước khi vào view. Đây là contract theo tình huống, không phải mọi request sai method đều luôn nhận 405.
+
+**Cách đọc các bảng:** Cột policy là chính sách inventory mục tiêu tại checkpoint, cột Notes giữ thông tin lịch sử trước patch (gồm `Candidate` và `Previously hardened`). `Candidate` không phải backlog hiện tại; xem RED → GREEN (mục 4) và kết quả suite 16/16 (mục 3). Không diễn giải mỗi dòng là một HTTPS test độc lập hoặc xác nhận source mới nhất đã được audit lại.
+
+### 6.2. Public, authentication, session và profile routes
+
+| URL | Handler | Method policy | Notes |
+|---|---|---|---|
+| `/` | `userviews.Index` | SAFE | Candidate for `@require_safe` |
+| `/login/` | `views.LOGIN` | SAFE | Already hardened |
+| `/doLogin/` | `views.doLogin` | MUTATION | Already hardened |
+| `/logout/` | Django `LogoutView` wrapped with `require_POST` | MUTATION | Already hardened; HTML POST form with CSRF |
+| `/health/`, `/health` | `health_check` | GET | Explicit health exemption from CSRF; do not change casually |
+| `/favicon.ico` | Django `RedirectView` | FRAMEWORK | Not an authentication mutation |
+| `/doctor/signup/` | `docviews.DOCSIGNUP` | FORM | Already limited GET/POST |
+| `/base/` | `views.BASE` | SAFE | Candidate for `@require_safe` |
+| `/userbase/` | `userviews.USERBASE` | SAFE | Candidate for `@require_safe` |
+| `/userappointment/` | `userviews.create_appointment` | FORM | Already hardened GET/POST |
+| `/User_SearchAppointment/` | `userviews.User_Search_Appointments` | SAFE | With `query`, intentionally denies unverifiable lookups 403 |
+| `/ViewAppointmentDetails/<int:id>/` | `userviews.View_Appointment_Details` | DENY | Intentionally always 403; do not silently replace with a 405 policy |
+| `/profile/` | `views.PROFILE` | SAFE | Candidate for `@require_safe` (authenticated) |
+| `/profile/update/` | `views.PROFILE_UPDATE` | MUTATION | Already hardened |
+| `/password/` | `views.CHANGE_PASSWORD` | FORM | Already hardened GET/POST |
+| `/sys-admin-panel/…` | Django Admin site | FRAMEWORK | Access controlled by Django `is_staff` and relevant permissions |
+
+### 6.3. Custom Admin routes — role `user_type="1"`
+
+| URL | Handler | Policy | Notes |
+|---|---|---|---|
+| `/admin/` | `ADMINHOME` | SAFE | Previously hardened |
+| `/admin/specialization/` | `SPECIALIZATION` | FORM | Previously hardened |
+| `/admin/manage-specialization/` | `MANAGESPECIALIZATION` | SAFE | Previously hardened |
+| `/admin/doctor/<int:id>/approve/` | `APPROVE_DOCTOR` | MUTATION | Previously hardened |
+| `/admin/delete-specialization/<int:id>/` | `DELETE_SPECIALIZATION` | MUTATION | Previously hardened |
+| `/admin/update-specialization/<int:id>/` | `UPDATE_SPECIALIZATION` | SAFE | Candidate `@require_safe` |
+| `/admin/update-specialization-details/` | `UPDATE_SPECIALIZATION_DETAILS` | MUTATION | Previously hardened |
+| `/admin/doctor-list/` | `DoctorList` | SAFE | Candidate `@require_safe` |
+| `/admin/view-doctor-details/<int:id>/` | `ViewDoctorDetails` | SAFE | Candidate `@require_safe` |
+| `/admin/view-doctor-appointments/<int:id>/` | `ViewDoctorAppointmentList` | SAFE | Candidate `@require_safe` |
+| `/admin/view-patient-details/<int:id>/` | `ViewPatientDetails` | SAFE | Candidate `@require_safe` |
+| `/admin/search-doctor/` | `Search_Doctor` | GET | **Use `@require_http_methods(["GET"])`**; current HEAD has no response path |
+| `/admin/doctor-report/` | `Doctor_Between_Date_Report` | SAFE | Candidate `@require_safe` |
+| `/admin/website/update/` | `WEBSITE_UPDATE` | SAFE | Candidate `@require_safe`; despite URL name, displays form only |
+| `/admin/website/update-details/` | `UPDATE_WEBSITE_DETAILS` | MUTATION | Previously hardened |
+
+### 6.4. Doctor routes — role `user_type="2"`
+
+| URL | Handler | Policy | Notes |
+|---|---|---|---|
+| `/doctor/home/` | `DOCTORHOME` | SAFE | Previously hardened |
+| `/doctor/view-appointment/` | `View_Appointment` | SAFE | Previously hardened |
+| `/doctor/appointment-details/<int:id>/` | `Patient_Appointment_Details` | SAFE | Candidate `@require_safe`, ownership check required |
+| `/doctor/appointment-remark/update/` | `Patient_Appointment_Details_Remark` | MUTATION | Previously hardened, ownership check required |
+| `/doctor/appointments/approved/` | `Patient_Approved_Appointment` | SAFE | Candidate `@require_safe` |
+| `/doctor/appointments/cancelled/` | `Patient_Cancelled_Appointment` | SAFE | Candidate `@require_safe` |
+| `/doctor/appointments/new/` | `Patient_New_Appointment` | SAFE | Candidate `@require_safe` |
+| `/doctor/appointments/list-approved/` | `Patient_List_Approved_Appointment` | SAFE | Candidate `@require_safe` |
+| `/doctor/appointment-list/<int:id>/` | `DoctorAppointmentList` | SAFE | Candidate `@require_safe`, ownership check required |
+| `/doctor/prescription/` | `Patient_Appointment_Prescription` | MUTATION | Previously hardened, ownership check required |
+| `/doctor/completed/` | `Patient_Appointment_Completed` | SAFE | Candidate `@require_safe` |
+| `/doctor/search-appointment/` | `Search_Appointments` | GET | **Use `@require_http_methods(["GET"])`**; current HEAD has no response path |
+| `/doctor/report/` | `Between_Date_Report` | SAFE | Candidate `@require_safe` |
+
+### 6.5. Quy trình RED → GREEN và tái hiện
+
+Quy trình dưới đây là kế hoạch kiểm thử lịch sử từ inventory, không phải các bước nghiệm thu mới chưa hoàn thành:
+
+1. RED: chạy `RemainingReadOnlyMethodPolicyTests.test_admin_read_only_reject_put`, `test_doctor_read_only_reject_put`, `test_public_read_only_reject_put`, `test_search_views_accept_get_only_and_reject_head`; lưu mismatch/exception, không đổi expected status thành 200/500 để làm test PASS.
+2. Patch nhỏ: chỉ bổ sung method decorators cho view đã xác định, giữ business logic và authorization; owner tự thay đổi source.
+3. GREEN: chạy `test_http_method_inventory.py`, sau đó `test_http_method_role_matrix.py` và `test_csrf_authentication_security.py`.
+4. Regression: `bash tests/run-unit.sh django` với SQLite in-memory; 12 Redis live tests intentionally skipped.
+5. Runtime sync: rebuild Django image và recreate chỉ local app/gateway, xác nhận healthy trước HTTPS E2E.
+6. Admin/Doctor HTTPS E2E: `bash nginx/tests/test_admin_doctor_session_https_e2e.sh`, hai account disposable/cookie jar độc lập, kiểm tra dashboard, wrong-role denial, form POST logout và session invalidation; giữ fixture cleanup.
+7. Evidence: ghi SHA, ngày chạy, môi trường, lệnh, totals, skips, rủi ro còn mở. Kết quả lịch sử đã ghi ở mục 3–4; không chạy các lệnh có side effects trên production.
+
+Các loại trừ riêng của inventory: production, full HTTP fuzzing, Redis AOF/recovery fault injection, Django Admin framework internals. Các nhóm này có điều kiện nghiệm thu riêng.
+
+## 7. Giới hạn nghiệm thu
 
 1. **Local, không phải production:** HTTPS qua localhost, curl `-k` bỏ qua xác minh CA. Không suy rộng trực tiếp sang DNS/TLS certificate hoặc deployment production.
 2. **Django isolated regression:** dùng SQLite in-memory; 12 Redis live test vẫn skipped, không phải lỗi và cũng không được tính đã kiểm thử.
 3. **Unit/LuaJIT vs E2E:** 145 Gateway cases dùng kiểm thử offline; ba nhóm E2E kiểm tra request thực qua HTTPS nhưng không đại diện cho mọi attack path.
 4. **Không phải browser automation:** kiểm tra form HTML và cookie jar qua curl, chưa có Selenium/Playwright; phù hợp mục tiêu security HTTP E2E đã định nghĩa.
 5. **Quản lý chứng cứ:** chưa nhận được `git diff` đúng đường dẫn của `header.html`, `.env.example`, `git diff --cached` đối với rename P0.2 hoặc các thay đổi local docs để audit cuối.
-6. **P0.2 backlog:** HTTP method matrix historical evidence / Redis recovery-AOF và hồ sơ P0.2 là các đầu việc riêng, không được mặc nhiên chốt bởi PASS P0.3.
+6. **Ranh giới P0.2:** HTTP method/status lịch sử đã được đối chiếu riêng và Redis AOF recovery cô lập 13/13 PASS ngày 22/11 theo [báo cáo P0.2](P0_2_SECURITY_ACCEPTANCE_2026-11-21.md). Không coi PASS P0.3 là bằng chứng Redis recovery hoặc tự đóng P0.2; không suy ra production recovery.
 
-## 7. Tiêu chí đóng nghiệm thu kỹ thuật P0.3
+## 8. Tiêu chí nghiệm thu kỹ thuật P0.3 và theo dõi hồ sơ
 
 - [x] CSRF/Auth unit tests PASS.
 - [x] Role & HTTP Method Matrix PASS.
@@ -94,16 +188,16 @@ Các 12 ERROR trước patch là `ValueError: ... didn't return an HttpResponse 
 - [x] Không có lỗi runtime/fixture cleanup được ghi nhận trong Admin/Doctor HTTPS E2E.
 - [ ] Audit diff local chính xác cho `.env.example` và `docappsystem/templates/includes/header.html`.
 - [ ] Audit git staging để không lẫn rename và tài liệu P0.2 vào commit P0.3.
-- [ ] Ghi commit hash chứa đầy đủ source/test/docs P0.3, sau đó kiểm tra Git remote push và working tree.
+- [x] Ghi source/test checkpoint `b51048889b681ae78e8dca55904245ce0ad3eb3e` và remote verification PASS theo báo cáo lịch sử; tài liệu P0.3 được ghi nhận tại `7c51a35`. Không xác nhận lại working tree hiện tại hay full staged diff trong lần hợp nhất này.
 - [ ] Nếu muốn một mốc E2E cùng image sau hardening inventory, chạy lại smoke 37 và proxy 19 trước khi ghi dấu nghiệm thu cuối (khuyến nghị, không thay thế những kết quả đã PASS).
 
-## 8. Khuyến nghị Git checkpoint
+## 9. Git checkpoint và quản lý hồ sơ
 
-**Không dùng `git add .` vì workspace đang có P0.2 docs và rename đã stage.**
+**Ghi chú lịch sử:** Tại thời điểm lập báo cáo, không dùng `git add .` vì workspace có P0.2 docs và rename. Lần chuẩn hóa tài liệu này vẫn yêu cầu stage có chọn lọc, không suy ra working tree hiện tại từ trạng thái lịch sử.
 
-Gợi ý cấu trúc checkpoint:
+Gợi ý cấu trúc checkpoint tại thời điểm nghiệm thu (lịch sử):
 
-1. Commit P0.3 riêng: sáu source Python, đúng `header.html`, `.env.example`, ba Django tests, ba HTTPS E2E scripts, inventory Markdown này và báo cáo nghiệm thu.
+1. Commit P0.3 riêng: sáu source Python, đúng `header.html`, `.env.example`, ba Django tests, ba HTTPS E2E scripts, inventory Markdown độc lập và báo cáo nghiệm thu (nay đã hợp nhất ở mục 6).
 2. Commit P0.2 docs/maintenance riêng (sau review): `SECURITY_CORRELATOR.md`, `Ke_hoach_tong_the_ASG_ML.md`, `P0_2_SECURITY_ACCEPTANCE_2026-11-21.md`, script rename.
 3. Push nhánh `feature/p0-security-baseline` sau khi xác minh chỉ có các commit mong muốn.
 
@@ -115,6 +209,16 @@ Gợi ý cấu trúc checkpoint:
 
 **Người nghiệm thu:** Người thực hiện đồ án, căn cứ kết quả kiểm thử local và Git checkpoint.
 
-**Kết luận:** P0.3 LOCAL TECHNICAL ACCEPTANCE — PASS.
-Không bao gồm nghiệm thu cấu hình production, chứng chỉ TLS công khai,
-Redis recovery/AOF hoặc các đầu việc tồn đọng riêng của P0.2.
+## 10. Kết luận và lịch sử phiên bản
+
+| Ngày | Mốc | Ý nghĩa |
+|---|---|---|
+| 22/11/2026 | `b510488` | Source/test checkpoint, P0.3 LOCAL TECHNICAL ACCEPTANCE PASS |
+| 22/11/2026 | `7c51a35` | Mốc tài liệu được ghi nhận trong hồ sơ P0.2/Correlator |
+| 25/11/2026 | Báo cáo v1.1 | Hợp nhất HTTP Method Inventory, giữ đầy đủ chính sách route và bằng chứng lịch sử |
+
+**Kết luận:** P0.3 LOCAL TECHNICAL ACCEPTANCE — PASS. Các mục audit hồ sơ chưa có diff đầy đủ và khuyến nghị chạy lại E2E cùng image vẫn được giữ ở mục 8; không tự đánh dấu đã thực hiện. Không bao gồm nghiệm thu cấu hình production, chứng chỉ TLS công khai hoặc Redis recovery/AOF.
+
+**Giá trị khoa học:** P0.3 xác lập baseline về method, CSRF, session, role và proxy trust để đánh giá security regression khi bổ sung adaptive policy và ML; không phải kết quả benchmark, browser coverage toàn diện hoặc chứng minh ML efficacy.
+
+**Quản lý tài liệu:** Bản này thay thế nội dung báo cáo `docs/P0_3_SECURITY_ACCEPTANCE_2026-11-22.md` và tích hợp inventory cũ ở mục 6. Chỉ loại bỏ `HTTP_METHOD_INVENTORY_P03.md` sau khi chủ dự án xác nhận nội dung và cập nhật tham chiếu còn tồn tại. Không có thay đổi GitHub hoặc source/test trong lần hợp nhất.

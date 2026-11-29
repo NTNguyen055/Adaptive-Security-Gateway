@@ -10,7 +10,6 @@ local telegram_alert = require "telegram_alert"
 -- ============================================================
 -- CONFIG: VALIDATION
 -- ============================================================
-
 local DEFAULT_LIMIT_THRESHOLD = 50
 local DEFAULT_BLOCK_THRESHOLD = 80
 local DEFAULT_DECAY_FACTOR = 0.1
@@ -318,6 +317,26 @@ function _M.run(ctx)
 
     base_risk = math_min(base_risk + bonus, MAX_RISK)
 
+    -- WAF signatures authorize request-scoped mitigation only.
+    -- A signature match is not independently verified IP reputation evidence.
+    local has_waf_detection =
+        ctx.security.waf_sqli == true
+        or ctx.security.waf_xss == true
+
+    if has_waf_detection then
+        ctx.security.block = true
+        ctx.security.rate_only_limited = false
+        ctx.security.risk_action = "block"
+        ctx.security.risk_final = base_risk
+
+        ngx.var.log_risk_score =
+            string.format("%.1f", base_risk)
+
+        ngx.var.log_security_block = "block"
+
+        return
+    end
+
     -- Không ghi hình phạt IP dài hạn chỉ vì request thiếu JWT.
     -- Vẫn cho phép xử lý bình thường nếu có tín hiệu tấn công
     -- độc lập với việc thiếu token.
@@ -386,14 +405,12 @@ function _M.run(ctx)
         return
     end
 
-    -- Only selected stronger detector evidence may enter
-    -- cumulative IP reputation.
-    -- Contextual/header-only, rate-only, JWT state and headless-only
-    -- observations must not poison shared NAT/CGNAT reputation.
+    -- WAF detections have already been handled as request-scoped blocks.
+    -- Preserve the existing scanner reputation policy.
+    -- Contextual, rate-only, JWT and headless-only observations
+    -- must not accumulate shared-IP reputation.
     local reputation_worthy =
-        ctx.security.waf_sqli
-        or ctx.security.waf_xss
-        or ctx.security.bad_bot_scanner
+        ctx.security.bad_bot_scanner == true
 
     -- Headless-only is a request-scoped throttle.
     -- Do not persist an IP-wide reputation penalty for this signal.

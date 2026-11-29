@@ -6,10 +6,15 @@ local source = (arg and arg[1]) or "nginx/lua/rate_limit.lua"
 local state = { mode = "ok", init_calls = 0, requests = {} }
 
 ngx = {
-    ERR = 3, WARN = 4,
+    ERR = 3,
+    WARN = 4,
     var = { realip_remote_addr = "192.0.2.10", remote_addr = "192.0.2.10" },
     log = function(...) end,
-    timer = { at = function() error("unexpected async blacklist timer") end },
+    timer = {
+        at = function()
+            error("unexpected async blacklist timer")
+        end,
+    },
     shared = {},
 }
 package.loaded["redis_helper"] = nil
@@ -24,10 +29,16 @@ package.preload["resty.limit.req"] = function()
             assert(rate > 0 and burst >= 0)
             return {
                 incoming = function(self, key, commit)
-                    state.requests[#state.requests + 1] = {key = key, commit = commit}
-                    if state.mode == "ok" then return 0 end
-                    if state.mode == "burst" then return 0.15 end
-                    if state.mode == "reject" then return nil, "rejected" end
+                    state.requests[#state.requests + 1] = { key = key, commit = commit }
+                    if state.mode == "ok" then
+                        return 0
+                    end
+                    if state.mode == "burst" then
+                        return 0.15
+                    end
+                    if state.mode == "reject" then
+                        return nil, "rejected"
+                    end
                     return nil, "synthetic limiter error"
                 end,
             }
@@ -40,15 +51,18 @@ assert(type(module.run) == "function")
 local passed, failed = 0, 0
 
 local function check(v, explanation)
-    if not v then error(explanation, 2) end
+    if not v then
+        error(explanation, 2)
+    end
 end
+
 local function request(mode, ip, initial_risk)
     state.mode = mode
-    local ctx = { security = { client_ip = ip or "192.0.2.10",
-                               risk = initial_risk or 0, signals = {} } }
+    local ctx = { security = { client_ip = ip or "192.0.2.10", risk = initial_risk or 0, signals = {} } }
     module.run(ctx)
     return ctx
 end
+
 local function run_case(name, fn)
     local success, err = pcall(fn)
     if success then
@@ -87,25 +101,13 @@ end)
 run_case("limiter error is logged but not mistaken for a rejection", function()
     local ctx = request("error", "192.0.2.10", 0)
 
-    check(
-        not ctx.security.block,
-        "limiter operational error should not act as abuse"
-    )
+    check(not ctx.security.block, "limiter operational error should not act as abuse")
 
-    check(
-        not ctx.security.rate_limit_hard,
-        "unexpected hard flag"
-    )
+    check(not ctx.security.rate_limit_hard, "unexpected hard flag")
 
-    check(
-        ctx.security.local_rl_error == true,
-        "local limiter operational failure marker missing"
-    )
+    check(ctx.security.local_rl_error == true, "local limiter operational failure marker missing")
 
-    check(
-        ctx.security.risk == 0,
-        "infrastructure failure must not increase risk"
-    )
+    check(ctx.security.risk == 0, "infrastructure failure must not increase risk")
 end)
 
 run_case("limiter instance is cached per worker", function()
@@ -113,6 +115,14 @@ run_case("limiter instance is cached per worker", function()
     check(#state.requests == 4, "unexpected request count")
 end)
 
-print(string.format("Local Rate Limiter mock tests: %d passed, %d failed, %d total",
-    passed, failed, passed + failed))
-if failed > 0 then os.exit(1) end
+print(
+    string.format(
+        "Local Rate Limiter mock tests: %d passed, %d failed, %d total",
+        passed,
+        failed,
+        passed + failed
+    )
+)
+if failed > 0 then
+    os.exit(1)
+end

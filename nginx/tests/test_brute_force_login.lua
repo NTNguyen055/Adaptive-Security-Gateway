@@ -1,10 +1,8 @@
-
 -- P0.2.4-A3.2: NAT-aware Brute Force regression tests.
 -- No real Redis or Telegram calls.
 -- Run: luajit nginx/tests/test_brute_force_login.lua
 
-local source = (arg and arg[1])
-    or "nginx/lua/brute_force_login.lua"
+local source = (arg and arg[1]) or "nginx/lua/brute_force_login.lua"
 
 local passed, failed = 0, 0
 local IP = "198.51.100.24"
@@ -13,9 +11,7 @@ local original_getenv = os.getenv
 local function eq(actual, expected, message)
     assert(
         actual == expected,
-        (message or "mismatch")
-        .. " expected=" .. tostring(expected)
-        .. " actual=" .. tostring(actual)
+        (message or "mismatch") .. " expected=" .. tostring(expected) .. " actual=" .. tostring(actual)
     )
 end
 
@@ -85,9 +81,7 @@ local function harness(options)
         end
 
         if key == "brute_force:fail:" .. IP then
-            return options.counter
-                or state.kv[key]
-                or null
+            return options.counter or state.kv[key] or null
         end
 
         if key == "brute_force:history:" .. IP then
@@ -100,10 +94,9 @@ local function harness(options)
     function red:set(key, value, mode, ttl)
         assert(
             not key:match("^blacklist:")
-            and not key:match("^brute_force:lockout:")
-            and not key:match("^risk:v1:"),
-            "Unauthorized IP punishment write: "
-                .. tostring(key)
+                and not key:match("^brute_force:lockout:")
+                and not key:match("^risk:v1:"),
+            "Unauthorized IP punishment write: " .. tostring(key)
         )
 
         state.writes[#state.writes + 1] = {
@@ -118,7 +111,7 @@ local function harness(options)
     end
 
     function red:eval(script, nkeys, ...)
-        local args = {...}
+        local args = { ... }
 
         state.evals[#state.evals + 1] = {
             script = script,
@@ -127,24 +120,16 @@ local function harness(options)
         }
 
         assert(
-            nkeys == 1
-            and args[1] == "brute_force:fail:" .. IP,
+            nkeys == 1 and args[1] == "brute_force:fail:" .. IP,
             "Only failed-login telemetry may be written"
         )
 
-        assert(
-            script:find(
-                'redis.call("INCR", KEYS[1])',
-                1,
-                true
-            ),
-            "Atomic failure counter missing"
-        )
+        assert(script:find('redis.call("INCR", KEYS[1])', 1, true), "Atomic failure counter missing")
 
         assert(
             not script:find("blacklist", 1, true)
-            and not script:find("lockout", 1, true)
-            and not script:find("risk:v1", 1, true),
+                and not script:find("lockout", 1, true)
+                and not script:find("risk:v1", 1, true),
             "Redis EVAL contains unauthorized IP punishment"
         )
 
@@ -233,15 +218,15 @@ end
 
 case("clean pre-login allows authentication", function()
     local module, state = harness()
-    eq(module.check_prelogin({client_ip = IP}), false)
+    eq(module.check_prelogin({ client_ip = IP }), false)
     eq(state.gets[1], "brute_force:fail:" .. IP)
     eq(#state.gets, 1)
     eq(state.closed, 1)
 end)
 
 case("legacy IP lockout is no longer consulted", function()
-    local module, state = harness({counter = "2"})
-    local ctx = {client_ip = IP}
+    local module, state = harness({ counter = "2" })
+    local ctx = { client_ip = IP }
 
     eq(module.check_prelogin(ctx), false)
     eq(ctx.brute_force.attempt_count, 2)
@@ -249,29 +234,29 @@ case("legacy IP lockout is no longer consulted", function()
 end)
 
 case("five failures cannot lock shared NAT IP", function()
-    local module = harness({counter = "5"})
-    local ctx = {client_ip = IP}
+    local module = harness({ counter = "5" })
+    local ctx = { client_ip = IP }
 
     eq(module.check_prelogin(ctx), false)
     eq(ctx.brute_force.threshold_observed, true)
 end)
 
 case("many failures remain observe-only", function()
-    local module = harness({counter = "100"})
-    eq(module.check_prelogin({client_ip = IP}), false)
+    local module = harness({ counter = "100" })
+    eq(module.check_prelogin({ client_ip = IP }), false)
 end)
 
 case("invalid counter fails closed", function()
-    local module = harness({counter = "invalid"})
-    local result, err = module.check_prelogin({client_ip = IP})
+    local module = harness({ counter = "invalid" })
+    local result, err = module.check_prelogin({ client_ip = IP })
 
     eq(result, nil)
     assert(err ~= nil)
 end)
 
 case("Redis outage fails closed without IP ban", function()
-    local module, state = harness({redis_down = true})
-    local result, err = module.check_prelogin({client_ip = IP})
+    local module, state = harness({ redis_down = true })
+    local result, err = module.check_prelogin({ client_ip = IP })
 
     eq(result, nil)
     assert(err ~= nil)
@@ -279,8 +264,8 @@ case("Redis outage fails closed without IP ban", function()
 end)
 
 case("Redis read failure fails closed", function()
-    local module, state = harness({read_error = true})
-    local result, err = module.check_prelogin({client_ip = IP})
+    local module, state = harness({ read_error = true })
+    local result, err = module.check_prelogin({ client_ip = IP })
 
     eq(result, nil)
     assert(err ~= nil)
@@ -288,8 +273,8 @@ case("Redis read failure fails closed", function()
 end)
 
 case("degraded marker prevents unsafe login", function()
-    local module, state = harness({degraded = true})
-    local result, err = module.check_prelogin({client_ip = IP})
+    local module, state = harness({ degraded = true })
+    local result, err = module.check_prelogin({ client_ip = IP })
 
     eq(result, nil)
     assert(err ~= nil)
@@ -310,10 +295,10 @@ case("missing IP cannot bypass accounting", function()
 end)
 
 case("fifth failure records telemetry without punishment", function()
-    local module, state = harness({next_count = 5})
+    local module, state = harness({ next_count = 5 })
     local ctx = {
         client_ip = IP,
-        security = {risk = 0, signals = {}},
+        security = { risk = 0, signals = {} },
     }
 
     eq(module.record_failed_attempt(ctx), true)
@@ -334,10 +319,10 @@ case("fifth failure records telemetry without punishment", function()
 end)
 
 case("sixth failure does not repeat alert or ban", function()
-    local module, state = harness({next_count = 6})
+    local module, state = harness({ next_count = 6 })
     local ctx = {
         client_ip = IP,
-        security = {risk = 0, signals = {}},
+        security = { risk = 0, signals = {} },
     }
 
     eq(module.record_failed_attempt(ctx), true)
@@ -348,8 +333,8 @@ case("sixth failure does not repeat alert or ban", function()
 end)
 
 case("subthreshold failure remains telemetry-only", function()
-    local module, state = harness({next_count = 3})
-    local ctx = {client_ip = IP}
+    local module, state = harness({ next_count = 3 })
+    local ctx = { client_ip = IP }
 
     eq(module.record_failed_attempt(ctx), true)
     eq(ctx.brute_force.action, "observe")
@@ -357,10 +342,10 @@ case("subthreshold failure remains telemetry-only", function()
 end)
 
 case("Redis write outage creates no emergency IP lock", function()
-    local module, state = harness({redis_down = true})
+    local module, state = harness({ redis_down = true })
 
     local result = module.record_failed_attempt({
-        client_ip = IP
+        client_ip = IP,
     })
 
     eq(result, false)
@@ -372,9 +357,9 @@ case("Redis write outage creates no emergency IP lock", function()
 end)
 
 case("counter EVAL failure sets bounded degraded state", function()
-    local module, state = harness({eval_error = true})
+    local module, state = harness({ eval_error = true })
 
-    eq(module.record_failed_attempt({client_ip = IP}), false)
+    eq(module.record_failed_attempt({ client_ip = IP }), false)
 
     eq(state.fallback["bf:gateway_degraded"], 1)
     eq(state.ttl["bf:gateway_degraded"], 10)
@@ -387,7 +372,7 @@ case("secondary shared dictionary fallback works", function()
         primary_error = true,
     })
 
-    module.record_failed_attempt({client_ip = IP})
+    module.record_failed_attempt({ client_ip = IP })
 
     eq(state.fallback["bf:gateway_degraded"], nil)
     eq(state.secondary["bf:gateway_degraded"], 1)
@@ -401,23 +386,23 @@ case("missing shared dictionaries reports degraded failure", function()
     })
 
     local result, err = module.record_failed_attempt({
-        client_ip = IP
+        client_ip = IP,
     })
 
     eq(result, false)
-    assert(
-        err:find("without shared latch", 1, true) ~= nil
-    )
+    assert(err:find("without shared latch", 1, true) ~= nil)
 end)
 
 os.getenv = original_getenv
 
-print(string.format(
-    "Brute Force Login regression tests: %d passed, %d failed, %d total",
-    passed,
-    failed,
-    passed + failed
-))
+print(
+    string.format(
+        "Brute Force Login regression tests: %d passed, %d failed, %d total",
+        passed,
+        failed,
+        passed + failed
+    )
+)
 
 if failed > 0 then
     os.exit(1)

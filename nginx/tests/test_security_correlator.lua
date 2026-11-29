@@ -11,26 +11,37 @@ local now, sequence, items, expires, write_error
 local function mock_key(ip)
     -- Deterministic test-only digest. The real Nginx runtime uses ngx.md5.
     local sum = 0
-    for i = 1, #ip do sum = (sum * 31 + ip:byte(i)) % 2147483647 end
+    for i = 1, #ip do
+        sum = (sum * 31 + ip:byte(i)) % 2147483647
+    end
     return string.format("%032x", sum)
 end
 
 local dict = {}
+
 function dict:get(key)
     if expires[key] and expires[key] <= now then
         items[key], expires[key] = nil, nil
     end
     return items[key]
 end
+
 function dict:add(key, value, ttl)
-    if write_error then return nil, "no memory" end
-    if self:get(key) ~= nil then return nil, "exists" end
+    if write_error then
+        return nil, "no memory"
+    end
+    if self:get(key) ~= nil then
+        return nil, "exists"
+    end
     items[key] = value
     expires[key] = now + ttl
     return true
 end
+
 function dict:incr(key, delta, initial, ttl)
-    if write_error then return nil, "no memory" end
+    if write_error then
+        return nil, "no memory"
+    end
     local value = self:get(key)
     if value == nil then
         value = initial
@@ -41,9 +52,11 @@ function dict:incr(key, delta, initial, ttl)
 end
 
 _G.ngx = {
-    time = function() return now end,
+    time = function()
+        return now
+    end,
     md5 = mock_key,
-    shared = {security_correlator_cache = dict},
+    shared = { security_correlator_cache = dict },
 }
 
 local function reset()
@@ -61,7 +74,7 @@ local function trace(kind, source_name)
         }
     end
     return {
-        seen = {waf_sqli_xss = true},
+        seen = { waf_sqli_xss = true },
         signals = signals,
         errors = {},
         required_control_failed = false,
@@ -120,13 +133,13 @@ test("WAF signal without WAF invocation is ignored", function()
 end)
 
 test("Incomplete shadow observations are ignored", function()
-    local out = observe(trace("waf_sqli"), {partial = true})
+    local out = observe(trace("waf_sqli"), { partial = true })
     assert(out.status == "SKIPPED_PARTIAL" and next(items) == nil)
 end)
 
 test("Adapter errors prevent signal promotion", function()
     local t = trace("waf_sqli")
-    t.errors[1] = {module = "waf_sqli_xss", code = "malformed_signal"}
+    t.errors[1] = { module = "waf_sqli_xss", code = "malformed_signal" }
     local out = observe(t)
     assert(out.status == "IGNORED")
 end)
@@ -141,14 +154,14 @@ end)
 
 test("Duplicated request ID does not inflate counters", function()
     local id = string.rep("a", 32)
-    local first = observe(trace("waf_sqli"), {id = id})
-    local second = observe(trace("waf_sqli"), {id = id})
+    local first = observe(trace("waf_sqli"), { id = id })
+    local second = observe(trace("waf_sqli"), { id = id })
     assert(first.event_count == 1 and second.status == "DUPLICATE")
 end)
 
 test("A single request with two WAF flags counts once", function()
     local t = trace("waf_sqli")
-    t.signals[2] = {id = "waf_xss", source = "waf_sqli_xss"}
+    t.signals[2] = { id = "waf_xss", source = "waf_sqli_xss" }
     local out = observe(t)
     assert(out.event_count == 1 and out.distinct_attack_classes == 1)
 end)
@@ -196,19 +209,19 @@ test("One WAF class across windows is not multi-class evidence", function()
 end)
 
 test("Another IP has independent observation counters", function()
-    observe(trace("waf_sqli"), {ip = "198.51.100.14"})
-    local out = observe(trace("waf_xss"), {ip = "198.51.100.15"})
+    observe(trace("waf_sqli"), { ip = "198.51.100.14" })
+    local out = observe(trace("waf_xss"), { ip = "198.51.100.15" })
     assert(out.event_count == 1 and out.distinct_attack_classes == 1)
 end)
 
 test("Bad request ID cannot influence shadow state", function()
-    local out, err = observe(trace("waf_sqli"), {id = "client-controlled"})
+    local out, err = observe(trace("waf_sqli"), { id = "client-controlled" })
     assert(out == nil and err == "untrusted_peer_or_request_id")
     assert(next(items) == nil)
 end)
 
 test("Unknown peer identity cannot influence shadow state", function()
-    local out, err = observe(trace("waf_sqli"), {ip = "not-an-ip"})
+    local out, err = observe(trace("waf_sqli"), { ip = "not-an-ip" })
     assert(out == nil and err == "untrusted_peer_or_request_id")
 end)
 
@@ -240,19 +253,32 @@ end)
 
 test("Forged approved evidence never authorizes automatic ban", function()
     local out, err = module.verify({
-        approved = true, peer_ip_verified = true,
-        issuer = "security_correlator", ttl_seconds = 300,
-        evidence = {server_verified = true, independent_sources_verified = true,
-                    nat_assessment = "low_collateral_verified"},
+        approved = true,
+        peer_ip_verified = true,
+        issuer = "security_correlator",
+        ttl_seconds = 300,
+        evidence = {
+            server_verified = true,
+            independent_sources_verified = true,
+            nat_assessment = "low_collateral_verified",
+        },
     })
     assert(out == nil and err == "independent_evidence_and_nat_assessment_unavailable")
 end)
 
 test("Raw risk score alone never authorizes automatic ban", function()
-    local out = module.verify({risk_score = 100})
+    local out = module.verify({ risk_score = 100 })
     assert(out == nil)
 end)
 
-print(string.format("Security Correlator tests: %d passed, %d failed, %d total",
-    passed, failed, passed + failed))
-if failed > 0 then os.exit(1) end
+print(
+    string.format(
+        "Security Correlator tests: %d passed, %d failed, %d total",
+        passed,
+        failed,
+        passed + failed
+    )
+)
+if failed > 0 then
+    os.exit(1)
+end
