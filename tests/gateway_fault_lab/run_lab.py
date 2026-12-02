@@ -648,6 +648,27 @@ class Lab:
 
         return evidence
 
+    def redis_ready(self):
+        """Probe Redis readiness without aborting startup retries."""
+        try:
+            result = docker(
+                "exec",
+                self.redis,
+                "redis-cli",
+                "--raw",
+                "PING",
+                check=False,
+                timeout=3
+            )
+        except subprocess.TimeoutExpired:
+            return False
+
+        return (
+            result.returncode == 0
+            and result.stdout.strip() == b"PONG"
+        )
+
+
     def redis_cmd(self, *args):
         return out("exec", self.redis, "redis-cli", "--raw", *args)
 
@@ -664,16 +685,22 @@ class Lab:
     def setup(self, gateway_image, app_image, redis_image):
         docker("network", "create", "--internal", "--label", "asg.gateway_fault_lab=" + self.prefix, self.network)
         self.network_created = True
+
         require(out("network", "inspect", "--format", "{{.Internal}}", self.network) == "true", "Lab network not internal")
+
         self.create(self.redis, "--network-alias", "redis", redis_image,
                     "redis-server", "--save", "", "--appendonly", "no")
         docker("start", self.redis)
-        self.wait(lambda: self.redis_cmd("PING") == "PONG", "Redis")
+
+        self.wait(self.redis_ready, "Redis")
+
         self.create(self.backend, "--network-alias", "docapp_django", "--entrypoint", "python",
                     app_image, "-u", "-c", (HERE / "mock_backend.py").read_text(encoding="utf-8"))
         docker("start", self.backend)
+
         self.create(self.client, "--entrypoint", "sh", gateway_image, "-c", "while :; do sleep 60; done")
         docker("start", self.client)
+
         self.wait(lambda: docker("exec", self.client, "curl", "-fsS", "--noproxy", "*", "--max-time", "2",
                                  "http://docapp_django:8000/health/", check=False).returncode == 0, "mock backend")
 

@@ -1,7 +1,10 @@
 """Offline checks for the test runner itself; no Docker needed."""
+import subprocess
 import unittest
+from unittest.mock import patch
 
 from run_lab import (
+    Lab,
     CASES,
     TERMINAL_EXPECTATIONS,
     config_for,
@@ -306,6 +309,102 @@ class ObservabilityHelperTests(unittest.TestCase):
                 "login_accounting_unavailable",
                 "not_evaluated"
             )
+
+class RedisReadinessTests(unittest.TestCase):
+
+    def setUp(self):
+        self.lab = Lab(output=None)
+
+    @staticmethod
+    def response(returncode=0, stdout=b"PONG\n", stderr=b""):
+        return subprocess.CompletedProcess(
+            args=["docker"],
+            returncode=returncode,
+            stdout=stdout,
+            stderr=stderr
+        )
+
+    def test_ready_requires_successful_pong(self):
+        with patch(
+            "run_lab.docker",
+            return_value=self.response()
+        ) as docker_mock:
+            self.assertTrue(self.lab.redis_ready())
+
+        docker_mock.assert_called_once_with(
+            "exec",
+            self.lab.redis,
+            "redis-cli",
+            "--raw",
+            "PING",
+            check=False,
+            timeout=3
+        )
+
+    def test_connection_refused_is_not_ready(self):
+        with patch(
+            "run_lab.docker",
+            return_value=self.response(
+                returncode=1,
+                stdout=b"",
+                stderr=b"Connection refused"
+            )
+        ):
+            self.assertFalse(self.lab.redis_ready())
+
+    def test_invalid_response_is_not_ready(self):
+        for response in (
+            self.response(stdout=b""),
+            self.response(stdout=b"NOAUTH"),
+            self.response(returncode=1, stdout=b"PONG")
+        ):
+            with self.subTest(response=response):
+                with patch("run_lab.docker", return_value=response):
+                    self.assertFalse(self.lab.redis_ready())
+
+    def test_probe_timeout_is_not_ready(self):
+        with patch(
+            "run_lab.docker",
+            side_effect=subprocess.TimeoutExpired(
+                cmd=["docker"], timeout=3
+            )
+        ):
+            self.assertFalse(self.lab.redis_ready())
+
+    def test_startup_failure_is_retried_until_ready(self):
+        responses = [
+            self.response(returncode=1, stdout=b""),
+            self.response(returncode=1, stdout=b""),
+            self.response()
+        ]
+
+        with patch(
+            "run_lab.docker",
+            side_effect=responses
+        ) as docker_mock:
+            with patch("run_lab.time.sleep") as sleep_mock:
+                self.lab.wait(self.lab.redis_ready, "Redis")
+
+        self.assertEqual(docker_mock.call_count, 3)
+        self.assertEqual(sleep_mock.call_count, 2)
+
+    def test_persistent_failure_exhausts_retries(self):
+        with patch(
+            "run_lab.docker",
+            return_value=self.response(
+                returncode=1,
+                stdout=b"",
+                stderr=b"Connection refused"
+            )
+        ) as docker_mock:
+            with patch("run_lab.time.sleep"):
+                with self.assertRaisesRegex(
+                    RuntimeError,
+                    "Readiness timeout: Redis"
+                ):
+                    self.lab.wait(self.lab.redis_ready, "Redis")
+
+        self.assertEqual(docker_mock.call_count, 30)
 
 if __name__ == '__main__':
     unittest.main()
