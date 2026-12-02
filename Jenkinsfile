@@ -111,6 +111,7 @@ pipeline {
                         docappsystem/docappsystem/middleware.py \
                         nginx/Dockerfile nginx/nginx.conf \
                         tests/check-ci-suite-parity.sh \
+                        tests/gateway-suite-runtime.sh \
                         tests/run-ci.sh \
                         tests/check_risk_config.py \
                         tests/test_check_risk_config.py \
@@ -139,6 +140,7 @@ pipeline {
                     # 3. Shell syntax and Lua suite parity
                     bash -n tests/run-ci.sh
                     bash -n tests/run-unit.sh
+                    bash -n tests/gateway-suite-runtime.sh
                     bash -n tests/check-ci-suite-parity.sh
                     bash tests/check-ci-suite-parity.sh
 

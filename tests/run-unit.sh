@@ -14,15 +14,10 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 compose=(docker compose --env-file .env.local -f docker-compose.dev.yml)
-remote=/tmp/asg-unit-regression
-luajit=/usr/local/openresty/luajit/bin/luajit
+
+source "$repo_root/tests/gateway-suite-runtime.sh"
 
 gateway_suite() {
-  printf '\n=== Gateway LuaJIT offline regression ===\n'
-  MSYS_NO_PATHCONV=1 docker exec openresty_gateway mkdir -p "$remote/lua" "$remote/tests"
-  MSYS_NO_PATHCONV=1 docker cp 'nginx/lua/.' "openresty_gateway:$remote/lua/"
-  MSYS_NO_PATHCONV=1 docker cp 'nginx/tests/.' "openresty_gateway:$remote/tests/"
-
   local pairs=(
     'test_ip_blacklist:ip_blacklist'
     'test_ip_ban_authorizer:ip_ban_authorizer'
@@ -45,71 +40,31 @@ gateway_suite() {
     'test_gateway_fault_guard:gateway_fault_guard'
     'test_security_terminal:security_terminal'
     'test_behavior_observer:behavior_observer'
+    'test_gateway_log_privacy:xff_guard'
+    'test_telegram_admission_runtime:telegram_alert'
+    'test_waf_inspection_safety:waf_sqli_xss'
+    'test_waf_multipart_auth:waf_sqli_xss'
+    'test_waf_multipart_parser:waf_multipart'
+    'test_waf_normalization:waf_sqli_xss'
+    'test_waf_reputation_isolation:risk_engine'
+    'test_waf_resource_budget:waf_sqli_xss'
+    'test_waf_sqli_xss:waf_sqli_xss'
   )
 
-  local suites=0 total=0 entry test_name source_name
-  local output summary cases failures
-  local -a extra_env
+  local source_root
 
-  for entry in "${pairs[@]}"; do
-    test_name="${entry%%:*}"
-    source_name="${entry#*:}"
+  if [[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* ]]; then
+    source_root="$(pwd -W)"
+  else
+    source_root="$(pwd -P)"
+  fi
 
-    printf '\n--- %s ---\n' "$test_name"
-
-    extra_env=(
-      -e "LUA_PATH=${remote}/lua/?.lua;;"
-    )
-
-    if [[ "$test_name" == "test_telegram_alert" ]]; then
-      extra_env+=(
-        -e TELEGRAM_BOT_TOKEN=asg-local-synthetic-token
-        -e TELEGRAM_CHAT_ID=0
-      )
-    fi
-
-    if ! output="$(
-      MSYS_NO_PATHCONV=1 docker exec \
-        "${extra_env[@]}" \
-        openresty_gateway \
-        "$luajit" \
-        "$remote/tests/$test_name.lua" \
-        "$remote/lua/$source_name.lua" 2>&1
-    )"; then
-      printf '%s\n' "$output" >&2
-      printf 'FAIL: %s exited nonzero\n' "$test_name" >&2
-      return 1
-    fi
-
-    printf '%s\n' "$output"
-    summary="${output##*$'\n'}"
-
-    if [[ "$summary" =~ ([0-9]+)[[:space:]]passed,[[:space:]]([0-9]+)[[:space:]]failed ]]; then
-      cases="${BASH_REMATCH[1]}"
-      failures="${BASH_REMATCH[2]}"
-
-      if (( 10#$failures != 0 )); then
-        printf 'FAIL: %s reported failures\n' "$test_name" >&2
-        return 1
-      fi
-    elif [[ "$summary" =~ ^([0-9]+)[[:space:]]+.*tests[[:space:]]PASS$ ]]; then
-      cases="${BASH_REMATCH[1]}"
-    else
-      printf 'FAIL: %s missing test summary\n' "$test_name" >&2
-      return 1
-    fi
-
-    (( 10#$cases > 0 )) || {
-      printf 'FAIL: %s reported zero cases\n' "$test_name" >&2
-      return 1
-    }
-
-    suites=$((suites + 1))
-    total=$((total + 10#$cases))
-  done
-
-  printf '\nGateway offline regressions: %d suites, %d cases PASS\n' \
-    "$suites" "$total"
+  run_gateway_suites \
+    "adaptive-security-gateway:local" \
+    "$source_root/nginx/tests" \
+    "$source_root/nginx/lua" \
+    "LOCAL" \
+    "${pairs[@]}"
 }
 
 django_suite() {

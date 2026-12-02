@@ -11,7 +11,9 @@ command -v docker >/dev/null || { echo 'FAILED: Docker CLI missing' >&2; exit 1;
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# Every suite is an isolated LuaJIT process with mocked dependencies.
+source "$ROOT/tests/gateway-suite-runtime.sh"
+
+# Offline LuaJIT and OpenResty runtime regression suites.
 # Mount only code and tests from the currently checked-out commit.
 lua_tests=(
   'test_ip_blacklist:ip_blacklist'
@@ -33,6 +35,17 @@ lua_tests=(
   'test_risk_redis_failure:risk_engine'
   'test_risk_reputation_ttl:risk_engine'
   'test_gateway_fault_guard:gateway_fault_guard'
+  'test_security_terminal:security_terminal'
+  'test_behavior_observer:behavior_observer'
+  'test_gateway_log_privacy:xff_guard'
+  'test_telegram_admission_runtime:telegram_alert'
+  'test_waf_inspection_safety:waf_sqli_xss'
+  'test_waf_multipart_auth:waf_sqli_xss'
+  'test_waf_multipart_parser:waf_multipart'
+  'test_waf_normalization:waf_sqli_xss'
+  'test_waf_reputation_isolation:risk_engine'
+  'test_waf_resource_budget:waf_sqli_xss'
+  'test_waf_sqli_xss:waf_sqli_xss'
 )
 
 # Docker CLI talks to the host Docker Engine through the socket.
@@ -58,73 +71,12 @@ fi
 DOCKER_TESTS_DIR="${DOCKER_WORKSPACE_ROOT}/nginx/tests"
 DOCKER_LUA_DIR="${DOCKER_WORKSPACE_ROOT}/nginx/lua"
 
-printf '\n=== OpenResty LuaJIT regression (%d suites) ===\n' \
-  "${#lua_tests[@]}"
-
-suites=0
-total=0
-
-for pair in "${lua_tests[@]}"; do
-  test_name="${pair%%:*}"
-  source_name="${pair#*:}"
-
-  printf '\n--- %s ---\n' "$test_name"
-
-  extra_env=()
-
-  if [[ "$test_name" == "test_telegram_alert" ]]; then
-    extra_env=(
-      -e TELEGRAM_BOT_TOKEN=asg-ci-synthetic-token
-      -e TELEGRAM_CHAT_ID=0
-    )
-  fi
-
-  if ! output="$(
-    docker run --rm --network none \
-      --workdir /asg \
-      --mount "type=bind,source=${DOCKER_TESTS_DIR},target=/asg/nginx/tests,readonly" \
-      --mount "type=bind,source=${DOCKER_LUA_DIR},target=/asg/nginx/lua,readonly" \
-      -e 'LUA_PATH=/asg/nginx/lua/?.lua;;' \
-      "${extra_env[@]}" \
-      --entrypoint /usr/local/openresty/luajit/bin/luajit \
-      "${GW_IMAGE}:${IMAGE_TAG}" \
-      "/asg/nginx/tests/${test_name}.lua" \
-      "/asg/nginx/lua/${source_name}.lua" 2>&1
-  )"; then
-    printf '%s\n' "$output" >&2
-    printf 'FAIL: %s exited nonzero\n' "$test_name" >&2
-    exit 1
-  fi
-
-  printf '%s\n' "$output"
-  summary="${output##*$'\n'}"
-
-  if [[ "$summary" =~ ([0-9]+)[[:space:]]passed,[[:space:]]([0-9]+)[[:space:]]failed ]]; then
-    cases="${BASH_REMATCH[1]}"
-    failures="${BASH_REMATCH[2]}"
-
-    if (( 10#$failures != 0 )); then
-      printf 'FAIL: %s reported failed cases\n' "$test_name" >&2
-      exit 1
-    fi
-  elif [[ "$summary" =~ ^([0-9]+)[[:space:]]+.*tests[[:space:]]PASS$ ]]; then
-    cases="${BASH_REMATCH[1]}"
-  else
-    printf 'FAIL: %s has no recognized test summary\n' "$test_name" >&2
-    exit 1
-  fi
-
-  (( 10#$cases > 0 )) || {
-    printf 'FAIL: %s reported zero test cases\n' "$test_name" >&2
-    exit 1
-  }
-
-  suites=$((suites + 1))
-  total=$((total + 10#$cases))
-done
-
-printf '\nGateway CI regression: %d suites, %d cases PASS\n' \
-  "$suites" "$total"
+run_gateway_suites \
+  "${GW_IMAGE}:${IMAGE_TAG}" \
+  "$DOCKER_TESTS_DIR" \
+  "$DOCKER_LUA_DIR" \
+  "CI" \
+  "${lua_tests[@]}"
 
 # settings_test extends settings_local but replaces MySQL and Redis with
 # isolated, in-memory backends. Dummy values satisfy startup validation only.

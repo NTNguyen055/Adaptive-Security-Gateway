@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# P0.4: read-only CI runner failure contract (real Docker is NEVER invoked).
+# Read-only CI runner failure contract (real Docker is NEVER invoked).
 # Exercises the currently checked-out tests/run-ci.sh in an isolated temporary copy.
 set -Eeuo pipefail
 
@@ -18,6 +18,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/isolated/tests" "$tmp/bin"
 cp -- "$ROOT/tests/run-ci.sh" "$tmp/isolated/tests/run-ci.sh"
+cp -- "$ROOT/tests/gateway-suite-runtime.sh" \
+  "$tmp/isolated/tests/gateway-suite-runtime.sh"
 
 # Mock only Docker's CLI, NEVER Docker socket or Jenkins/real images.
 # All cases run against a disposable COPY of the actual CI script.
@@ -40,6 +42,16 @@ if [[ "$args" == *'manage.py test docappsystem.tests'* ]]; then
   printf 'Found 114 test(s).\nOK (skipped=12)\n'
 elif [[ "$args" == *'/asg/nginx/tests/test_telegram_alert.lua'* ]]; then
   printf '5 tests PASS\n'
+elif [[ "$args" == *'/asg/nginx/tests/test_waf_normalization.lua'* ]]; then
+  printf 'NORMALIZATION total=1 passed=1 failed=0 errors=0\n'
+elif [[ "$args" == *'/asg/nginx/tests/test_waf_inspection_safety.lua'* ]]; then
+  printf 'INSPECTION total=1 passed=1 failed=0 errors=0\n'
+elif [[ "$args" == *'/asg/nginx/tests/test_waf_resource_budget.lua'* ]]; then
+  printf 'RESOURCE_BUDGET total=1 passed=1 failed=0 errors=0\n'
+elif [[ "$args" == *'/asg/nginx/tests/test_waf_multipart_auth.lua'* ]]; then
+  printf 'COVERAGE total=1 passed=1 failed=0 errors=0\n'
+elif [[ "$args" == *'/asg/nginx/tests/test_waf_multipart_parser.lua'* ]]; then
+  printf 'MULTIPART_PARSER total=1 passed=1 failed=0\n'
 else
   printf '1 passed, 0 failed\n'
 fi
@@ -62,7 +74,8 @@ check() {
 
   if [[ "$expected" == pass ]]; then
     if [[ "$status" -ne 0 ]] \
-       || [[ "$output" != *'Gateway CI regression: 18 suites, 22 cases PASS'* ]] \
+       || [[ "$output" != *'Gateway CI regression: 30 suites, 36 cases PASS'* ]] \
+       || [[ "$output" != *'Gateway CI invocations: 32'* ]] \
        || [[ "$output" != *'JENKINS OFFLINE REGRESSION: PASS'* ]]; then
       printf 'FAIL: positive control: exit=%s\n%s\n' "$status" "$output" >&2
       exit 1
