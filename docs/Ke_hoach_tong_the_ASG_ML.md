@@ -2,196 +2,150 @@
 
 **Đề tài:** Nghiên cứu giải pháp Adaptive Security Gateway phòng chống tấn công lớp 7 dựa trên OpenResty và Machine Learning
 **English:** Research on an Adaptive Security Gateway Solution for Defending Against Layer 7 Attacks Based on OpenResty and Machine Learning
-**Phiên bản kế hoạch:** 2.3 — cập nhật ngày 27/11/2026
-(nghiệm thu kỹ thuật P0.5 trên LOCAL và Jenkins CI)
+**Phiên bản kế hoạch:** 2.4 — cập nhật ngày 02/12/2026 (GMT+7)
+**Repository:** https://github.com/NTNguyen055/Adaptive-Security-Gateway
+**Nhánh phát triển:** `feature/p0-security-baseline`
+**Checkpoint hiện tại:** [`6dccf966b118353081a95253d1b25956aed1d27b`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/6dccf966b118353081a95253d1b25956aed1d27b) — P0.6 source đã push; final LOCAL tests ngày 01/12/2026.
+**Công việc tiếp theo:** Chốt hồ sơ P0.6 → P0.7 Rule-Based Security Benchmark → P0.8 Baseline Versioning & Acceptance.
 
-**Repository tham chiếu:**
-https://github.com/NTNguyen055/Adaptive-Security-Gateway
-
-**Nhánh đang phát triển:** `feature/p0-security-baseline`
-
-**Checkpoint P0.2:** `4e7b350` (21/11/2026)
-
-**Checkpoint source/test P0.3:** `b510488` (22/11/2026)
-
-**Checkpoint P0.5.4 / Rollback:** `1cce9d5`
-
-**Checkpoint kỹ thuật P0.5:**
-`71eafdf7503d5af21cd541f63487eef492a2e5cc`
-(26/11/2026)
-
-**Jenkins CI:** PR-29 Build #6 — SUCCESS.
-
-Đây là các feature checkpoints, chưa phải merge
-`develop` hoặc `main`, chưa nghiệm thu production.
-
-**Nguyên tắc:** Chủ dự án tự sửa mã nguồn, kiểm thử, commit và merge; trợ lý chỉ đọc/review mã nguồn GitHub và đưa đề xuất.
-
-> **Quy tắc trạng thái:** `PASS` = đã có output kiểm thử phù hợp phạm vi được nêu; `TECHNICAL PASS (LOCAL/SHADOW)` = nghiệm thu kỹ thuật trong local, không suy rộng sang production; `FORMAL PENDING` = còn việc đóng hồ sơ/bằng chứng; `CODE` = có source nhưng chưa có đủ chứng cứ vận hành; `REPORTED` = kết quả lịch sử chưa kiểm chứng lại; `OPEN` = chưa nghiệm thu; `PLANNED` = chưa triển khai. Không coi commit, cấu hình hoặc điểm Risk là bằng chứng phát hành ban IP tự động thành công.
+> **Quy tắc trạng thái:** `PASS` chỉ áp dụng cho phạm vi có bằng chứng kiểm thử; `TECHNICAL PASS (LOCAL/SHADOW/CI)` nêu rõ môi trường; `FORMAL PENDING` còn xác nhận/hồ sơ; `CODE/REPORTED` có source hoặc kết quả lịch sử chưa nghiệm thu lại; `OPEN` chưa đạt gate; `PLANNED` chưa triển khai. Feature checkpoint không đồng nghĩa đã merge `develop`/`main`, đã release production hoặc đã đạt Baseline Ready. Người thực hiện tự sửa, kiểm thử, commit, push và merge; trợ lý chỉ đọc/review GitHub.
 
 ## I. TÓM TẮT ĐIỀU HÀNH VÀ MỤC TIÊU NGHIÊN CỨU
 
-Kế hoạch **giữ 4 giai đoạn lớn của tài liệu gốc (29/10/2026)**: (1) hoàn thiện nền tảng bảo mật, (2) triển khai/vận hành AWS, (3) nghiên cứu và tích hợp Machine Learning, (4) thực nghiệm và hoàn thiện luận văn. Để dễ quản lý khối lượng còn lại, các việc được triển khai qua **6 workstream P0–P5**; đây là cách chia tiến độ, **không thay thế** cấu trúc 4 giai đoạn gốc.
+Kế hoạch giữ nguyên **4 giai đoạn lớn** của tài liệu gốc (29/10/2026): hoàn thiện nền tảng bảo mật; triển khai/vận hành AWS; nghiên cứu và tích hợp Machine Learning; thực nghiệm và hoàn thiện luận văn. Các việc được quản lý qua **6 workstream P0–P5**, không thay thế cấu trúc gốc.
 
-**Mục tiêu cuối cùng:** xây dựng và đánh giá một Gateway lớp 7 có khả năng (i) phòng vệ rule-based ổn định trên OpenResty, (ii) phát hiện hành vi bất thường bằng ML đã huấn luyện, (iii) đưa ra phản ứng thích ứng có trạng thái và giới hạn an toàn, (iv) chứng minh hiệu quả, chi phí và khả năng chịu lỗi bằng thực nghiệm có thể tái lập.
+**Mục tiêu cuối cùng:** xây dựng và đánh giá Gateway lớp 7 có khả năng phòng vệ rule-based ổn định trên OpenResty, phát hiện hành vi bất thường bằng ML được huấn luyện, đưa ra phản ứng thích ứng có trạng thái và giới hạn an toàn, chứng minh hiệu quả/chi phí/khả năng chịu lỗi bằng thực nghiệm tái lập.
 
-**Ba câu hỏi nghiên cứu:**
+**Câu hỏi nghiên cứu:**
 
-- **RQ1 — Hiệu quả phát hiện:** Kết hợp Machine Learning có cải thiện Recall/F1 với HTTP Flood và hành vi bot-like so với Rule-Based Gateway hay không, và đánh đổi FPR là bao nhiêu?
-- **RQ2 — Giá trị Adaptive:** Với cùng mô hình ML, chính sách phản ứng thích ứng theo hành vi/risk history có cải thiện thời gian giảm thiểu tấn công, khả năng phục hồi và false positive đối với legitimate burst so với quyết định tĩnh hay không?
-- **RQ3 — Tính khả thi thực tế:** Chi phí p95/p99 latency, throughput, CPU/RAM/Redis và hành vi fallback khi Redis/ML lỗi có chấp nhận được không?
+- **RQ1 — Hiệu quả phát hiện:** Kết hợp ML có cải thiện Recall/F1 với HTTP Flood và bot-like behavior so với Rule-Based Gateway hay không? Đánh đổi FPR là bao nhiêu?
+- **RQ2 — Giá trị Adaptive:** Với cùng mô hình ML, chính sách phản ứng thích ứng theo hành vi/risk history có cải thiện mitigation delay, recovery và false positives đối với legitimate burst so với policy tĩnh không?
+- **RQ3 — Tính khả thi:** Chi phí p95/p99 latency, throughput, CPU/RAM/Redis và fallback khi Redis/ML lỗi có chấp nhận được không?
 
-**Nguyên tắc thiết kế:** Rule-Based luôn là lớp bảo vệ độc lập; ML không được trở thành single point of failure; không sử dụng dữ liệu bệnh nhân thật hoặc token/cookie/password trong dataset/log; không thử flooding gây gián đoạn trên production.
+Rule-Based là lớp bảo vệ độc lập; ML không là single point of failure. Không dùng dữ liệu bệnh nhân thật, token/cookie/password hoặc raw restricted/native logs trong dataset. Chỉ thực nghiệm traffic tấn công trong lab được ủy quyền.
 
 ### I.1. Bản đồ 4 giai đoạn và 6 workstream
 
-| Giai đoạn gốc | Workstream | Trọng tâm | Trạng thái cập nhật 22/11/2026 |
+| Giai đoạn gốc | Workstream | Trọng tâm | Trạng thái 02/12/2026 |
 |---|---|---|---|
-| GĐ1 — Rule-Based Security Baseline | **P0** | Authorization, NAT-aware login security, authorized ban/correlator shadow, CSRF, CI, Risk/TTL, WAF/privacy, benchmark | **P0.1 PASS; P0.2 TECHNICAL PASS (LOCAL/SHADOW), FORMAL PENDING; P0.3 LOCAL TECHNICAL ACCEPTANCE PASS; P0.4–P0.8 OPEN; chưa Baseline Ready** |
-| GĐ2 — AWS Deployment & Operations | **P1** | Rà soát tình trạng triển khai, recovery, rollback, monitoring, chi phí | **Nền tảng có mã và có báo cáo vận hành; cần nghiệm thu chọn lọc** |
-| GĐ3 — ML Research & Hybrid | **P2 + P3 + P4** | Dataset/feature → training → inference + Adaptive Decision | **PLANNED; chưa có bằng chứng triển khai hoàn chỉnh** |
-| GĐ4 — Experiments & Thesis | **P5** | E1–E5; A–D + ablation; báo cáo/slide/demo | **PLANNED; có thiết kế kịch bản, chưa có kết quả cuối** |
+| GĐ1 — Rule-Based Security Baseline | P0 | Authorization, NAT-aware security, CSRF, CI, risk, WAF/privacy, benchmark | P0.1–P0.6 technical PASS theo phạm vi; P0.6 source đã push, hồ sơ chờ xác nhận; P0.7–P0.8 OPEN |
+| GĐ2 — AWS Deployment & Operations | P1 | Preflight, vận hành, recovery, rollback, monitoring, chi phí | Có nền tảng source và lịch sử vận hành; cần nghiệm thu chọn lọc |
+| GĐ3 — ML Research & Hybrid | P2 + P3 + P4 | Dataset/feature → training → inference + Adaptive Decision | Có observer aggregate và reference contract; collector, dataset, model và adaptive enforcement PLANNED |
+| GĐ4 — Experiments & Thesis | P5 | E1–E5; A/B/C0/C1/D; luận văn, slide, demo | Thiết kế đã xác định, chưa có kết quả cuối |
 
 ### I.2. Mốc bắt buộc
 
-1. **Baseline Ready:** P0.1–P0.8 đạt điều kiện nghiệm thu, có test report, cấu hình được phiên bản hóa và benchmark Rule-Based.
-2. **ML Model Ready:** Dataset và schema tái lập; một mô hình được huấn luyện, đánh giá trên test độc lập và đóng gói có version.
-3. **Hybrid Ready:** OpenResty nhận ML signal; chế độ `off/shadow/enforce`; Adaptive Decision và fallback có test.
-4. **Research Validated:** Có số liệu A–D và đối chứng *ML có/không có Adaptive*; đồ thị, phân tích giới hạn, luận văn và demo.
+1. **Baseline Ready:** P0.1–P0.8 được nghiệm thu theo phạm vi, có benchmark Rule-Based, test report và source/config/image versioned.
+2. **Dataset Ready:** Collector/synthetic traffic protocol, schema, coverage, label và split chống leakage tái lập.
+3. **Model Ready:** Ít nhất một ML model đã huấn luyện, calibration/independent evaluation, versioned artifact.
+4. **Hybrid Ready:** `off/shadow/enforce`, ML signal đi vào Gateway, stateful adaptive policy và fallback có test.
+5. **Research Validated:** Số liệu A/B/C0/C1/D, phân tích đóng góp ML/Adaptive, giới hạn, luận văn và demo.
 
-## II. ĐÁNH GIÁ TIẾN ĐỘ THỰC TẾ (CẬP NHẬT ĐẾN NGÀY 22/11/2026)
+## II. ĐÁNH GIÁ TIẾN ĐỘ THỰC TẾ (02/12/2026)
 
-### II.1. Thành phần đã có và bằng chứng
+### II.1. Các checkpoint đã xác nhận
 
-| Nhóm | Nội dung đã thực hiện hoặc có cơ sở | Trạng thái và nguồn bằng chứng |
+| Mốc | Source / evidence | Trạng thái |
 |---|---|---|
-| Local development | Compose local, MySQL, Redis, Django, OpenResty; gateway chỉ publish `127.0.0.1:80/443` | **PASS local:** Redis/App/Gateway đều Healthy sau rollback (21/11); `LOGIN_ACCOUNTING_ENABLED=False`, Correlator Shadow `false` |
-| Authorization P0.1 | `PROFILE`/`CHANGE_PASSWORD`, form/session, `PROFILE_UPDATE` POST-only | **PASS lịch sử:** 8/8 authorization và 84/84 Django regression (18/11); một số manual role flows còn ghi nhận riêng |
-| P0.2.1 — Django login contract | POST-only, nội bộ `X-Login-Status`, xác thực thành công/thất bại | **PASS:** 91/91 Django regression (18/11); valid-account HTTP E2E bổ sung 9/9 (21/11) |
-| P0.2.2 — Gateway login integration | Exact login locations, chặn header nội bộ, canonical/trusted peer IP, kiểm tra CSRF/session qua Gateway | **TECHNICAL PASS local** theo `openresty -t`, valid-account E2E 9/9 và các HTTP tests; còn cần lưu đủ bản HTTP method/status matrix nguyên văn để đóng hồ sơ gốc |
-| P0.2.3 — NAT-aware accounting | Bỏ legacy IP-only failed-login lockout; Redis V3 account+pair counters, bounded backoff, admit/finalize atomic, HMAC pseudonyms | **TECHNICAL PASS local:** V3 isolated E2E 11/11; Redis atomic/CAS tests theo kết quả đã báo cáo; không phát hành IP ban từ thất bại đăng nhập |
-| P0.2.4 / A3.1–A3.4 | Ban authorization, Redis V2 TTL+metadata, legacy audit, Security Correlator Shadow và E2E | **TECHNICAL PASS local/shadow:** Gateway LuaJIT 145/145 (13 suites), authorized-ban HTTP 10/10, blacklist HTTP 13/13, Redis CAS 16/16, shadow 8 events/3 windows/2 classes; tự động ban từ correlator vẫn fail-closed |
-| Git checkpoint P0.2 | `feature/p0-security-baseline`; A3.3 `263ea9e`; A3.4 `4e7b350` (14 file) | **FORMAL ACCEPTANCE PASS (LOCAL/SHADOW), HTTP contract reconciled; Redis AOF recovery 13/13 PASS:** P0.2 source tại `4e7b350` (21/11); các cập nhật tài liệu P0.2 đang được rà soát/chuẩn bị commit riêng sau P0.3, không gộp kết quả thử nghiệm giữa các SHA |
-| P0.3 — CSRF & Authentication Request Security | Origin/Referer/CSRF, logout POST-only, session, HTTP methods, RBAC Admin/Doctor, proxy trust boundary | **LOCAL TECHNICAL ACCEPTANCE PASS:** HTTP Method Inventory 16/16; Role Matrix 14/14; CSRF/Auth 20/20 (đều nằm trong Django regression 114 discovered / 102 PASS / 12 skipped); HTTPS E2E 37/37, Proxy Trust 19/19, Admin/Doctor E2E 36/36; checkpoint source/test `b510488`; tài liệu đã push tại `7c51a35` |
-| Lua historical tests | 97/97 Lua; 17/17 Django isolated (17/11) | **REPORTED lịch sử**, không cộng vào 145 tests mới |
-| Jenkins / DockerHub | CI và image workflow có trong repository | **CODE + REPORTED:** chưa có CI artifact cho tất cả thay đổi P0.2 tại SHA này; P0.4 vẫn OPEN |
-| AWS / RDS / S3 / TLS | Cấu hình hạ tầng và tài liệu vận hành trước đây | **CODE + REPORTED:** chưa nghiệm thu lại production/AWS trong phiên P0.2; P1 không được mặc định PASS |
-| ML / Adaptive | Dataset, ML inference, policy thích ứng và thí nghiệm A–D/C0/C1 | **PLANNED**, không có bằng chứng đã huấn luyện/tích hợp model từ P0.2 |
-| Risk Configuration & Reputation | Strict validator, risk thresholds, bounded TTL, decay, atomic Redis CAS | 15/15 validator tests; 347/347 LuaJIT cases; 67/67 Redis live checks |
-| Gateway Fault Handling | Required/optional controls, dual-layer rate fallback, decision preservation | 33/33 fault guard unit cases; 17/17 isolated HTTPS scenarios |
-| Security Observability | AUD-01, terminal attribution, Security JSON, Shadow, Prometheus | 12/12 terminal scenarios; 6/6 monitoring checks; Grafana 10/10 panels |
-| Runtime & Rollback Safety | Source-based rollback candidate, image identity, isolated tests | 13/13 rollback scenarios; AUD-01 runtime synchronized |
-| Jenkins CI | PR-29 Build #6, source `71eafdf` | 8 successful, 6 skipped, 0 failed; 142 archived files |
-| P0.5 Acceptance | Risk, Reputation, Fault Handling, HTTPS Enforcement | TECHNICAL PASS (LOCAL + CI); documentation closure pending |
+| P0.1 — Authorization | 8/8 authorization; 84/84 Django regression ngày 18/11 | PASS lịch sử |
+| P0.2 — NAT-aware Login & Ban Policy | `4e7b350` (21/11); formal acceptance 22/11; AOF recovery 13/13 theo báo cáo | FORMAL PASS (LOCAL/SHADOW); không bật auto ban từ correlator |
+| P0.3 — CSRF & Auth Request | `b510488`, docs `7c51a35`; 114 discovered / 102 PASS / 12 skips; HTTPS 37/37, proxy 19/19, roles 36/36 | LOCAL TECHNICAL PASS |
+| P0.4 — CI & Regression | Jenkins PR-29 #1, source `8786e191955f6087ed0ca6f6ccf63251c7f5dc54`; 18 Lua suites/299 checks, Django 102 PASS/12 skips, CI negative contract 5/5 | TECHNICAL PASS theo revision lịch sử |
+| P0.5 — Risk & Fault Handling | Rollback `1cce9d5`; `71eafdf7503d5af21cd541f63487eef492a2e5cc`; Jenkins PR-29 #6 SUCCESS, 8 successful/6 skipped/0 failed, 142 archived files | LOCAL + CI TECHNICAL PASS; báo cáo hiện ghi formal closure pending |
+| P0.6 — WAF hardening | `266c6def33aa2bc17f8854211a156611010686bf` | Checkpoint detector/inspection/pipeline |
+| P0.6 — Final source | `6dccf966b118353081a95253d1b25956aed1d27b`; 69 files (40 modified, 29 new), +7.251/−1.019 | Source push verified; SCOPED LOCAL TECHNICAL PASS, hồ sơ chờ commit/owner acceptance |
+| LOCAL cuối P0.6 | Candidate `sha256:565033e94352cd0548b806809fd0d1caa72c53369d69207241a258107fa4f8c3`; final WAF, auth, upload, health PASS | Không phải production/CI acceptance |
 
-**Nguồn nghiệm thu:** P0.2 tại `docs/P0_2_SECURITY_ACCEPTANCE_2026-11-21.md` (file local sẽ commit riêng), source/checkpoint `4e7b350`, log local 18–21/11; P0.3 tại `docs/P0_3_SECURITY_ACCEPTANCE_2026-11-22.md` và `docs/HTTP_METHOD_INVENTORY_P03.md`, source/test `b510488`, tài liệu tại `7c51a35`, log local ngày 22/11. Các báo cáo này không phải artifact do GitHub Actions/Jenkins tự sinh.
+Các báo cáo nghiệm thu là nguồn chi tiết theo từng mốc, không cộng các bộ regression lặp lại thành số lượng tests độc lập. Hồ sơ P0.2 đã hợp nhất Security Correlator, P0.3 đã hợp nhất HTTP Method Inventory, P0.5 đã hợp nhất Risk Configuration Policy và HTTPS Fault Lab. Không tiếp tục tham chiếu các file độc lập đã được hợp nhất như thể chúng còn tồn tại.
 
-**Lưu ý lịch sử:** Các tuyên bố về `develop`, AWS và IP-only lockout ở bản kế hoạch v2.0 phản ánh lần review 18/11; không được áp dụng nguyên trạng cho feature branch `4e7b350`. Bản v2.1 lấy kiến trúc NAT-aware/issuer/correlator thực tế làm cơ sở kỹ thuật mới.
+### II.2. Những điều chưa được phép tuyên bố
 
-### II.2. Các phạm vi chưa được phép tuyên bố PASS / việc đóng hồ sơ
-
-- **P0.2 có TECHNICAL PASS trong local/shadow, nhưng formal closure còn cần:** commit/push tài liệu kế hoạch/Correlator và báo cáo nghiệm thu sau review; đối chiếu log HTTP method/status matrix P0.2 (đặc biệt `405/403/302`) và Redis recovery/AOF nếu là gate bắt buộc của checklist gốc. Các HTTP Method tests P0.3 không tự động thay thế log lịch sử P0.2. Không điền PASS cho thử nghiệm chưa có log tương ứng.
-- **Automatic ban từ Correlator chưa được phép bật:** `security_correlator.verify()` chủ động trả lỗi do thiếu independent confirmed-exploit verifier và NAT/CGNAT low-collateral assessment. E2E ban 10/10 dùng Redis EVAL với incident **synthetic**, chỉ chứng minh persistence/enforcement/expiry, **không** chứng minh trusted correlator issuance production.
-- **Shadow Policy mismatch 403/503** đã quan sát khi WAF chặn trước JWT; đây là độ lệch so sánh do short-circuit cần regression/phân loại, không phải khẳng định live Gateway đã trả 503.
-- **P0.3 đã đạt LOCAL TECHNICAL ACCEPTANCE PASS** tại source/test checkpoint `b510488`, với tài liệu nghiệm thu được push đến `7c51a35` (22/11/2026). **P0.4–P0.8 vẫn OPEN** (CI, Risk/TTL tổng thể, WAF privacy, benchmark và Baseline Ready). Không suy ra hiệu năng, FPR hay production readiness từ các unit/E2E PASS.
-- **Credentials local đã chia sẻ** trước đây cần rotation theo quy trình có kiểm soát; không lưu bí mật vào source, báo cáo hoặc Git. Chưa có bằng chứng việc rotation đã hoàn thành.
+- P0.6 chưa có combined CI status mới được trả về ngày 02/12. Jenkins SUCCESS của P0.5 không chuyển sang commit mới. `tests/run-unit.sh` hiện có 21 LuaJIT suites; WAF runner riêng 9 invocations; các lab/privacy/lifecycle/reference suites cần kiểm tra CI wiring tại P0.8.
+- WAF FPR 0% và recall 100% chỉ trên corpus tuning/regression; 4 diagnostic probes vẫn match. Chưa có held-out WAF evaluation hoặc benchmark tải lớn.
+- Native Nginx context (LOG-03) vẫn REVIEW; dữ liệu restricted audit không phải dữ liệu huấn luyện. Scheduler Ready sau final deployment chưa chứng minh chu kỳ mới hoặc vận hành dài hạn.
+- Behavioral metrics là aggregate observations, không phải per-client windows hoặc model predictions. `feature_reference.py` kiểm chứng semantics trên synthetic fixtures, chưa có dataset thật.
+- Correlator `verify()` vẫn fail-closed khi thiếu independent evidence/NAT assessment. Không dùng một WAF event, login failure hoặc ML score đơn lẻ làm quyền cấp ban dài hạn.
+- Credentials từng được chia sẻ cần rotation có kiểm soát; chưa có chứng cứ hoàn tất. Không tuyên bố AWS/TLS/recovery production PASS từ các kết quả LOCAL.
 
 ## III. GIAI ĐOẠN 1 — P0: HOÀN TẤT SECURITY BASELINE
 
-**Mục tiêu:** chốt phiên bản Rule-Based Gateway chính xác, có thể lặp lại, không gây hồi quy Django và có dữ liệu đo baseline phục vụ so sánh ML. **P0.2 đạt nghiệm thu kỹ thuật trong local/shadow ở checkpoint `4e7b350`**, còn formal closure; **P0.3 đạt LOCAL TECHNICAL ACCEPTANCE PASS tại source/test checkpoint `b510488`**. Không mở rộng quyền automatic ban khi chuyển sang P0.4–P0.8.
+**Mục tiêu:** chốt baseline rule-based đủ ổn định, bảo vệ các luồng hợp lệ và có số liệu đối chứng cho nghiên cứu ML. Ưu tiên kết thúc P0 đúng phạm vi, không kéo dài hardening vô hạn bằng tính năng tùy chọn.
 
-| Mã | Nội dung thực tế / file trọng điểm | Trạng thái cập nhật 22/11/2026 | Giới hạn và điều kiện đóng |
+| Mã | Nội dung | Trạng thái | Điều kiện còn lại |
 |---|---|---|---|
-| **P0.1** | Authorization: Django views/templates, tests | **PASS** | 8/8 P0.1; 84/84 regression; manual Admin/Doctor nếu cần ghi riêng |
-| **P0.2.1** | Django login status, `@require_POST`, session/auth | **PASS** | 91/91 Django tests (18/11); valid-account E2E bổ sung |
-| **P0.2.2** | Gateway login HTTP contract, internal-header stripping, trusted client IP | **TECHNICAL PASS local; hồ sơ method matrix cần đối chiếu** | `openresty -t`; V3 login 9/9; log `405/403/302` cần lưu nếu là gate nguyên văn |
-| **P0.2.3** | NAT-aware account/pair accounting tại `docappsystem/docappsystem/login_accounting.py`; `brute_force_login.lua` giữ telemetry/fallback | **TECHNICAL PASS local** | Redis atomic admit/finalize, bounded backoff, no legacy IP-only punishment; không giữ lại yêu cầu khóa toàn bộ IP tại ngưỡng 5 thất bại |
-| **P0.2.4 / A3.1–A3.4** | IP ban authorization, issuer, blacklist read/enforcement, correlator shadow, legacy audit, live integration | **TECHNICAL PASS local/shadow** | 145/145 LuaJIT; ban 10/10, blacklist 13/13, CAS 16/16, valid login 9/9, correlator shadow 8/3/2; recovery/AOF archive nếu là gate |
-| **P0.2 — tổng thể** | NAT-aware login security + authorized ban storage + WAF shadow correlation | **FORMAL ACCEPTANCE PASS (LOCAL/SHADOW), HTTP contract reconciled; Redis AOF recovery 13/13 PASS** | Đồng bộ tài liệu, đối chiếu checklist còn thiếu, không suy rộng production |
-| **P0.3** | CSRF/Origin/Referer, session/logout POST-only, HTTP Method Inventory, Admin/Doctor RBAC và Proxy Trust | **LOCAL TECHNICAL ACCEPTANCE PASS** | Django 114 discovered / 102 PASS / 12 skipped; HTTP Method Inventory 16/16; Authenticated HTTPS 37/37, Proxy Trust 19/19, Admin/Doctor HTTPS 36/36; `docs/P0_3_SECURITY_ACCEPTANCE_2026-11-22.md`; source/test `b510488`, docs `7c51a35` |
-| **P0.4** | Django/Lua/Gateway tests trong Jenkins CI, artifact reports | **TECHNICAL ACCEPTANCE PASS, Jenkins 18 Lua suites / 299 cases, Django 102 PASS/ 12 skipped, CI runner negative contract 5/5 PASS.** | CI trên commit mới chạy suite cần thiết và lưu artifact |
-| **P0.5** | Risk weights, Redis reputation/decay, TTL, ban/unban policy | **OPEN** | Tổng kiểm toán policy/TTL và độ nhất quán cho baseline, không tái sử dụng IP lockout gây hại NAT |
-| **P0.6** | WAF SQLi/XSS false positives, log privacy | **OPEN** | Rà soát raw query/payload trong error logs và retention |
-| **P0.7** | Rule-Based benchmark trong local lab | **OPEN** | p50/p95/p99, RPS, CPU/RAM, legitimate burst và FP/FN có nhãn |
-| **P0.8** | Baseline version/tag, test matrix, báo cáo và config snapshot | **OPEN** | Gate Baseline Ready yêu cầu P0.1–P0.8, không chỉ P0.2 |
+| P0.1 | Authorization, profile/password, POST-only update | PASS | Giữ regression |
+| P0.2 | Login HTTP contract, NAT-aware V3, authorized ban, correlator Shadow | FORMAL PASS LOCAL/SHADOW | Không mở rộng auto ban; production rollout riêng |
+| P0.3 | CSRF, auth methods, session/logout, role/proxy | TECHNICAL PASS LOCAL | Giữ regression |
+| P0.4 | Jenkins CI và fail-closed regression runner | TECHNICAL PASS lịch sử | CI mới tại revision P0.8 |
+| P0.5 | Risk, reputation, decay/TTL, fault guard, rollback | TECHNICAL PASS LOCAL + CI | Xác nhận hồ sơ nếu còn formal pending |
+| P0.6 | WAF, privacy, telemetry | TECHNICAL PASS SCOPED LOCAL | Owner residual review và documentation commit |
+| **P0.7** | **Rule-Based Security Benchmark** | **NEXT** | Đo độc lập, performance, legitimate burst, availability |
+| **P0.8** | **Baseline Versioning & Acceptance** | **OPEN** | CI evidence, config/image manifest, test matrix, owner acceptance và baseline tag |
 
-### III.1. P0.2 — Kiến trúc đã triển khai và bằng chứng
+### III.1. P0.2 — Kiến trúc và ranh giới an toàn
 
-**Luồng đăng nhập với V3 ON trong local E2E:** `POST /doLogin/` → OpenResty xác thực nguồn IP và kiểm tra prelogin → Django `LoginAccounting.admit()` atomic → Django authenticate → `LoginAccounting.finalize()` atomic → **chỉ khi finalize success được xác nhận mới tạo Django session** → các header `X-Login-*` nội bộ không được đưa cho client. Khi Redis trả lỗi/không xác nhận trạng thái, luồng liên quan fail-closed thay vì âm thầm tạo session.
+POST `/doLogin/` → Gateway xác thực source → V3 `admit()` → Django authenticate → `finalize()` atomic → chỉ tạo session khi finalize success được xác nhận; internal headers bị loại khỏi client response. V3 dùng account/pair HMAC pseudonyms và bounded backoff, không khôi phục IP-only failed-login lockout. Khi Redis không xác nhận trạng thái liên quan, fail-closed theo contract. Final authentication E2E P0.6 tạm bật V3 và rollback `LOGIN_ACCOUNTING_ENABLED=False`.
 
-**Nguyên tắc NAT-aware:** failed-login accounting theo account+source (HMAC pseudonyms trong `bf:v3:*`, Redis DB0), kèm bounded backoff và telemetry spraying; **không** biến đếm sai mật khẩu thành `blacklist:<IP>`, IP lockout hoặc reputation penalty chỉ vì cùng IP. Một backoff tài khoản vẫn có thể tạm trì hoãn người dùng hợp lệ khi tài khoản bị tấn công; đây là rủi ro chấp nhận có giới hạn, không phải bảo đảm zero-DoS.
+Ban authority tách `ip_ban_authorizer.lua` → `ip_ban_issuer.lua` → `ip_blacklist.lua`; Redis `SET NX EX` lưu `ban:v2:ip:<ip>` TTL tối đa 300s và metadata; manual/legacy/V2 tách biệt. Correlator Shadow tối thiểu 8 requests / 3 windows 60s / 2 WAF classes trong 5 buckets, không chứng minh exploit thành công hoặc quyền ban. Synthetic ban E2E chứng minh persistence/enforcement/expiry, không phải production issuance.
 
-**Phân quyền ban IP:** `ip_ban_authorizer.lua` là contract xét điều kiện → `ip_ban_issuer.lua` kiểm tra lại và ghi `ban:v2:ip:<ip>` bằng Redis atomic `SET NX EX`, TTL tối đa 300s và metadata cùng key → `ip_blacklist.lua` đọc/thực thi. Manual ban trong `blacklist_ips` và Legacy TTL key `blacklist:<ip>` là hai quyền khác nhau; script audit Legacy **chỉ đọc**, không tự xóa/chuyển đổi trạng thái không rõ provenance.
+**Nguồn chi tiết:** [P0.2 Security Acceptance](P0_2_SECURITY_ACCEPTANCE_2026-11-21.md), [P0.3 Security Acceptance](P0_3_SECURITY_ACCEPTANCE_2026-11-22.md).
 
-**Security Correlator:** `security_signal_adapter` gắn nguồn WAF theo step, `security_shadow.log()` chuyển request-verified traces sang `security_correlator.lua`, theo dõi tối thiểu **8 requests / 3 cửa sổ 60s / 2 lớp WAF** trong 5 buckets gần nhất. Kết quả **`SUSPICIOUS_SHADOW`** không chứng minh exploit đã thành công, hai detector độc lập hay IP an toàn để ban. `verify()` vẫn fail-closed cho mọi incident; không có automatic issuance production từ correlator.
+### III.2. P0.5 — Risk, Reputation, Fault Handling & Observability
 
-| Bằng chứng kiểm thử | Kết quả đã báo cáo | Phạm vi diễn giải |
+Risk request-scoped khác persistent reputation; strict config validation, bounded TTL và atomic CAS. Required controls fail-closed, optional controls degraded, dual rate limiter fallback và preserved block/limit. Báo cáo lịch sử: validator 15/15, LuaJIT 347/347, Redis live 67/67, fault lab 17/17, terminal 12/12, monitoring 6/6, Grafana 10/10 panels, rollback 13/13. Không cộng trùng checks, không coi số liệu này chạy lại tại P0.6.
+
+**Nguồn chi tiết:** [P0.4 CI & Regression](P0_4_SECURITY_ACCEPTANCE_2026-11-22.md), [P0.5 Security Acceptance](P0_5_SECURITY_ACCEPTANCE_2026-11-27.md).
+
+### III.3. P0.6 — WAF False Positives, Log Privacy & Telemetry
+
+| Checkpoint | Bằng chứng chủ yếu | Kết luận |
 |---|---|---|
-| Gateway LuaJIT offline regression | **145/145 PASS**, 13 suites | Bao gồm correlator 23/23 và issuer 12/12; không phải toàn bộ Django/Jenkins |
-| Redis + HTTP authorized-ban lifecycle | **10/10 PASS** | Synthetic Redis EVAL, TTL/metadata/HTTP 403/expiry; không phải correlator production issue |
-| HTTP Legacy/manual blacklist | **13/13 PASS** | Manual ban/unban, Legacy TTL auto, khôi phục HTTP 200 |
-| Reputation Redis CAS concurrency | **16/16 PASS** | Reject stale update, retry đúng snapshot, không ghi đè state |
-| Valid-account V3 HTTP E2E | **9/9 PASS** | Django session, success marker, spoofed `X-Real-IP` bị Gateway thay thế, rollback flag OFF |
-| V3 NAT-aware login HTTP E2E | **11/11 PASS** (giai đoạn A3.3) | Account/pair counters, shared-IP không bị ban; số liệu thuộc lần chạy khác |
-| Correlator Shadow HTTP | **PASS: 8 events, 3 windows, 2 classes** | Docker logs `[SECURITY_CORRELATOR] ... automatic_ban=disabled` |
-| Final local rollback | **PASS** | Gateway/App/Redis Healthy; `LOGIN_ACCOUNTING_ENABLED=False`, `SECURITY_CORRELATOR_SHADOW_ENABLED=false` |
+| .1–.2 Audit & detector | 57 benign gates + 32 attacks; RED FP=8/FN=1 → GREEN FP=0/FN=0 | PASS regression; không independent test |
+| .3 Inspection/pipeline | Normalization 18/18, safety 21/21, budget 11/11, multipart parser 21/21, auth coverage 17/17, reputation 8/8 | PASS contracts |
+| .4.1–.3 Privacy/lifecycle | Managed logs, central event, Django privacy, rotation/pruning, scheduler smoke | LOCAL PASS; LOG-03 residual |
+| .4.4 Terminal semantics | 40 Python, 242 LuaJIT, 9 terminal probes, 17 fault cases, 14 event requests/10 audit events, 3 live probes | Scoped PASS |
+| .4.5 Behavioral | 13 reference, 8 verifier, 21 LuaJIT; 15 probes/13 in-scope; 3/3 live | Scoped PASS; 67 bounded label combinations, no per-client history |
+| .4.6 Final review | Finding disposition, source/evidence review, residual risk register | Review complete; owner acceptance pending |
+| .5 Final Integration | 197/197 mandatory WAF checks; 19/19 auth E2E; upload + cleanup PASS; image/health PASS | Final LOCAL PASS 01/12 |
 
-**Lưu ý các khoảng trống cần bảo quản:** Kết quả `openresty -t` và E2E được chủ dự án cung cấp; báo cáo nghiệm thu chưa phải Jenkins CI artifact. Bộ HTTP `405/403/302` đầy đủ và bản Redis AOF/recovery nguyên gốc chưa được đối chiếu trong checkpoint này; không dùng bảng trên thay thế chúng. Log WAF/OpenResty có thể chứa query/payload và thông tin định danh trong `docker logs`, cần redaction trước khi lưu lâu dài.
+**Source chính:** `6dccf966b118353081a95253d1b25956aed1d27b` push ngày 02/12. Source và test runners nằm trong repository; kết quả từng batch gắn đúng image/checkpoint. Full contract, confusion matrix, findings, runbook và residual risks được chuyển vào [P0.6 Security Acceptance](P0_6_SECURITY_ACCEPTANCE_2026-12-02.md). Behavioral Telemetry Contract version 1 nằm ở mục 8 của báo cáo đó; không nhân bản toàn bộ đặc tả trong kế hoạch.
 
-**Nguồn tham chiếu P0.2 cố định:** SHA `4e7b350` (21/11/2026), `docs/SECURITY_CORRELATOR.md`, `docs/P0_2_SECURITY_ACCEPTANCE_2026-11-21.md`. **Nguồn P0.3:** source/test `b510488`, tài liệu `7c51a35`, `docs/P0_3_SECURITY_ACCEPTANCE_2026-11-22.md`. Không gắn nhãn ML production, full automatic IP ban hoặc global Rule-Based Baseline Ready.
+**Kế thừa sang ML:** Security JSON v3 phân biệt actual enforcement/HTTP outcome và risk `final/partial/not_evaluated/unavailable`; observer độc lập access logs với six pipelines; missing không bằng zero; V3 login outcomes không suy ra từ HTTP 403; không dùng policy/risk/WAF làm ground truth. Per-client collector và windows thật thuộc P2.
 
-### III.2. P0.5 — Risk Scoring, Reputation, Fault Handling & Observability
+### III.4. P0.7 — Rule-Based Security Benchmark (công việc kế tiếp)
 
-**Trạng thái:** TECHNICAL ACCEPTANCE PASS (LOCAL + CI); FORMAL CLOSURE PENDING.
+Mục đích là đo chất lượng baseline đã xây dựng, không tiếp tục tối ưu detector bằng chính test set hoặc coi regression PASS là số liệu hiệu năng. Chỉ dùng synthetic workloads trong LOCAL lab cô lập; freeze source, image, hardware/container resource limits, policy flags, thresholds, traffic seed và tool version trước khi đo.
 
-P0.5 đã hoàn thiện nền tảng đánh giá rủi ro và khả năng chịu lỗi của Rule-Based Gateway, với checkpoint kỹ thuật `71eafdf7503d5af21cd541f63487eef492a2e5cc`.
+| Bước | Công việc thực hiện | Sản phẩm/gate |
+|---|---|---|
+| P0.7.1 — Benchmark protocol & environment | Kiểm kê tool sẵn có, tài nguyên máy, cấu hình Gateway/App/Redis, health; chọn request mix đại diện, warm-up, thời lượng và repetitions trước khi chạy; tách traffic generator khỏi target nếu khả thi | Protocol, manifest và kịch bản đo; không thay đổi source giữa các nhóm |
+| P0.7.2 — Independent WAF evaluation | Tạo held-out benign/attack corpus chưa dùng tuning, nhãn độc lập; clinical-like synthetic text, credentials/form/multipart hợp lệ, SQLi/XSS và policy probes; tách malformed/unsupported khỏi attack labels | Corpus version + confusion matrix, FPR/recall/precision/F1; báo cáo scope, errors và policy probes riêng |
+| P0.7.3 — Performance baseline | So A (Django trực tiếp chỉ trong lab) với B (Rule-Based Gateway, ML off); normal traffic, tăng tải có kiểm soát, legitimate burst; đo p50/p95/p99, throughput/RPS, CPU/RAM/Redis, HTTP outcome | Raw measurements + aggregate statistics; cùng workload/resource/seed; tối thiểu 3 repetitions là đề xuất, không phải test đã chạy |
+| P0.7.4 — Security under load & collateral | Controlled HTTP Flood và normal traffic đồng thời; so shared peer/NAT và different peers nếu mô phỏng được; WAF/limit/block, upstream success và recovery; giữ safety stop | Legitimate success/latency, attack mitigation, FP/FN theo nhãn, recovery delay; phân biệt 403/429/503 |
+| P0.7.5 — Observability/quality overhead | Arrival/completion/size counts, bounded series, counter reset/loss, observer cost, Redis/Gateway resource pressure; không dùng scrape làm per-client vector | Coverage theo protocol, overhead và limitations; không suy diễn missing=zero |
+| P0.7.6 — Consolidation | Đối chiếu kết quả với RQ3, ghi workload/hardware/seed và deviations, xác định lỗi bắt buộc sửa | P0.7 report + reproducible scripts/config + candidate baseline |
 
-Các chức năng đã được nghiệm thu trong phạm vi tương ứng:
+**Quy tắc đánh giá:** chọn ngưỡng chấp nhận và safety stop sau khi xác định tài nguyên/mục tiêu demo, trước khi xem kết quả chính; không đặt số p99/RPS tùy tiện để ép PASS. Báo cáo median và biến thiên qua các lượt chạy; không lấy một lần tốt nhất làm kết luận. Không gọi block rate là FPR. Nếu phát hiện lỗi security nghiêm trọng, sửa có regression rồi dùng revision mới và held-out set phù hợp; không chỉnh rules theo independent test rồi vẫn gọi test đó độc lập. Không sử dụng production để tạo tải.
 
-- Risk Configuration Validation: strict thresholds, decay toggle và decay factor.
-- Request Risk và Persistent IP Reputation được phân tách; Risk Engine không có thẩm quyền tự cấp IP ban.
-- Reputation TTL giới hạn 3600/7200 giây; time-based decay theo chu kỳ 300 giây.
-- Redis atomic CAS, concurrent update handling và request-only fallback khi Redis gặp lỗi.
-- Gateway Fault Guard: required control fail-closed, optional degradation, dual-layer rate limiting fallback và decision preservation.
-- Terminal Decision Recorder: ghi nhận HTTP 403/429/503 thông qua Security JSON, Shadow và Prometheus.
-- HTTPS Fault Lab cô lập và mandatory Jenkins runtime security gate.
-- Source-based rollback candidate và kiểm chứng Docker image identity.
+**Gate P0.7:** có protocol, data, scripts, source/config/image identity, kết quả independent detector và performance/security workload đủ để tái lập; residual limitations được ghi, không yêu cầu kết quả tuyệt đối 100%.
 
-| Checkpoint | Kết quả nghiệm thu |
-|---|---|
-| P0.5.5.1 — Final Source & Policy Audit | LOCAL TECHNICAL PASS |
-| P0.5.5.2 — Redis Live Integration | 67/67 checks PASS |
-| P0.5.5.3 — HTTPS Security Regression | 17/17 isolated scenarios; 44/44 HTTP live checks |
-| P0.5.5.4 — Observability & Shadow Verification | 12/12 observability; 6/6 monitoring checks; 10/10 Grafana panels |
-| P0.5.5.5 — Final Acceptance & Documentation | Jenkins PR-29 #6 SUCCESS; documentation closure pending |
+### III.5. P0.8 — Baseline Versioning & Acceptance
 
-**Regression evidence:** 19 LuaJIT suites với 347/347 cases PASS trên LOCAL và CI; Risk Configuration 15/15; Gateway Fault Wiring 10/10; Fault Lab Helpers 21/21; Django CI 114 discovered, 102 PASS, 12 skipped.
+| Bước | Công việc | Điều kiện đóng |
+|---|---|---|
+| P0.8.1 | Kiểm tra final source và CI wiring: 21 LuaJIT suites, WAF `resty` runner, Django, fault/terminal/behavioral/privacy/lifecycle coverage theo mức tự động hóa phù hợp | CI gate phân biệt unit, isolated runtime, manual LOCAL; không bỏ qua lỗi bằng cách parse PASS sai |
+| P0.8.2 | Jenkins chạy revision baseline được chốt; lưu artifacts/source/image identity, log và skip reasons; không triển khai production từ feature branch | CI evidence mới, không tái sử dụng PR-29 #6 cho SHA khác |
+| P0.8.3 | Tổng hợp P0.1–P0.7, owner residual review, baseline config manifest, runbook rollback và data privacy | Báo cáo baseline, hồ sơ P0.6/P0.7, known limitations |
+| P0.8.4 | Chốt commit/tag theo quy ước repo, review PR theo `feature → develop → main`; chỉ merge/release sau gate tương ứng | Baseline Ready có SHA/tag, không mặc định production ready |
 
-**Các giới hạn cần bảo toàn:**
+### III.6. Điều kiện đóng Baseline Ready
 
-- Automatic IP Ban từ Correlator chưa được kích hoạt.
-- Shadow/live policy divergence phải được xử lý trước khi promote sang enforcement.
-- Partial Risk Score và Final Risk Score cần được phân biệt trước khi dùng làm ML feature.
-- Production preflight đã có source integration nhưng chưa được nghiệm thu runtime trên EC2 trong giai đoạn này.
-- Chưa có số liệu chính thức về detector FPR, throughput hoặc availability under attack.
-- Không đánh đồng HTTP 503 do lỗi security infrastructure với attack evidence.
-
-**Báo cáo nghiệm thu:** [P0_5_SECURITY_ACCEPTANCE_2026-11-27.md](P0_5_SECURITY_ACCEPTANCE_2026-11-27.md).
-
-Sau khi đóng hồ sơ P0.5, tiếp tục P0.6 — WAF False Positives & Log Privacy, P0.7 — Rule-Based Security Benchmark và P0.8 — Baseline Versioning & Acceptance.
-
-### III.3. Điều kiện đóng Baseline Ready
-
-- [ ] P0.1–P0.8 có test report và owner xác nhận, bao gồm toàn bộ P0.2 end-to-end.
-- [ ] Không có bypass nghiêm trọng trên authentication/authorization, CSRF, security pipeline.
-- [ ] Redis account/pair accounting, ban TTL, rollback và shared NAT có test matrix/báo cáo; không yêu cầu IP-only lockout kiểu cũ.
-- [ ] Django, Lua, Jenkins và Docker integration tests được ghi log, không chỉ tổng số PASS.
-- [ ] Có baseline benchmark, cấu hình versioned, tài liệu rule/reputation/alert và tag Rule-Based.
-- [ ] Phân biệt partial/final/unavailable risk score trước khi dùng dữ liệu risk cho benchmark và ML.
-- [ ] WAF false-positive regression và log privacy được nghiệm thu.
-- [ ] Đánh giá legitimate traffic khi bị tấn công đồng thời, gồm shared-IP và different-IP.
-- [ ] Các lỗi availability không bị gán nhãn attack trong dataset.
-- [ ] Baseline config, source SHA và image manifest được phiên bản hóa.
+- [ ] P0.1–P0.6 có hồ sơ và owner xác nhận các giới hạn; P0.7 benchmark có evidence.
+- [ ] Không còn security regression nghiêm trọng trong các contract được nghiệm thu; NAT-aware ban boundaries được bảo toàn.
+- [ ] CI mới trên revision được chốt; logs/artifacts và skip reasons rõ, không cộng trùng test counts.
+- [ ] Source SHA, config không chứa secret, image identity, benchmark protocol và baseline tag được versioned.
+- [ ] Legitimate burst/shared-IP/different-IP và dependency failure được đánh giá; HTTP status/risk không bị gán trực tiếp thành attack label.
+- [ ] Native log residual, retention, observation coverage và missingness có disposition rõ trước P2.
 
 ## IV. GIAI ĐOẠN 2 — P1: AWS VẬN HÀNH & KHẢ NĂNG PHỤC HỒI
 
@@ -221,7 +175,7 @@ Sau khi đóng hồ sơ P0.5, tiếp tục P0.6 — WAF False Positives & Log Pr
 ```text
 Client / HTTP traffic
     → OpenResty (WAF/JWT/RateLimit/BruteForce/Blacklist)
-    → Telemetry + Redis window features (10s/60s)
+    → Bounded per-client collector + window features (10s/60s)
     → ML inference (async / cached score; internal only)
     → Rule score + ML score + reputation + state history
     → Adaptive Decision Policy (guardrails/hysteresis/TTL)
@@ -231,20 +185,24 @@ Client / HTTP traffic
 
 ### V.2. P2 — Dataset & Feature Engineering
 
-**Đầu bài ưu tiên:** HTTP Flood lớp 7, phân biệt `normal`/`attack`; thêm `legitimate burst` làm nhóm kiểm chứng đặc biệt. Bot-like behavior và login abuse có thể bổ sung vào lab khi nguồn lực cho phép.
+**Đầu bài ưu tiên:** HTTP Flood lớp 7, phân biệt `normal`/`attack`, legitimate burst là nhóm kiểm chứng riêng. Bot-like behavior và login abuse bổ sung theo khả năng thu dữ liệu. Không coi SQLi/XSS regression corpus là toàn bộ dataset ML hành vi.
+
+**Nguồn contract chính thức:** mục 8 của [P0.6 Security Acceptance](P0_6_SECURITY_ACCEPTANCE_2026-12-02.md) — Behavioral Telemetry and Feature Contract v1. Live observer chỉ có aggregate metrics; reference `tests/behavioral/feature_reference.py` dùng synthetic observations thuộc một group được caller xác nhận.
 
 | Nhóm | Công việc | Điều kiện bàn giao |
 |---|---|---|
-| P2.1 Dataset Protocol | Chọn public dataset hợp lệ + synthetic lab traffic; mô tả nguồn/nhãn/quyền sử dụng | Dataset card và định nghĩa nhãn |
-| P2.2 Telemetry | Thu request metadata và kết quả security decision (allow/limit/block) không lộ PII | Schema + log/feature sample |
-| P2.3 Window Aggregation | Cửa sổ 10s/60s, per canonical IP hoặc client-session phù hợp; đủ mẫu/TTL | Reproducible aggregation tests |
-| P2.4 Feature Schema | `requests_per_10s`, `requests_per_60s`, `avg_interarrival_ms`, `interarrival_std_ms`, `unique_uri_count`, `http_4xx_ratio`, `http_5xx_ratio`, `avg_request_size`, `user_agent_change_count`, `login_failure_count` | Feature spec, types, missing policy |
-| P2.5 Split & Version | Chia train/validation/test theo thời gian/client/source độc lập; kiểm tra leakage | Versioned dataset, script tiền xử lý |
-| P2.6 Statistical Comparator (optional) | Z-score theo feature (ví dụ RPS/window), baseline 7 ngày chỉ khi có dữ liệu; test `sigma=0`, concept drift | Một báo cáo thống kê đối chứng, **không** yêu cầu module production |
+| P2.1 Dataset Protocol | Định nghĩa controlled workloads và ground truth độc lập; chọn public dataset có quyền sử dụng nếu schema tương thích; không mặc định phải có public dataset | Dataset card, nhãn, source/seed/time/group, privacy review |
+| P2.2 Collector & Grouping | Thiết kế canonical peer hoặc verified session group, đánh giá NAT/shared-IP; keyed scoped rotating identifiers nếu cần, không plain hash IP; bounded state/TTL, max groups/entries, overflow, dedup, watermark, late events, backpressure và loss policy | Collector có quality/coverage contract, không raw identity xuất ra dataset |
+| P2.3 Traffic Capture | Synthetic normal/legitimate burst/controlled HTTP Flood; bot/login abuse khi đủ điều kiện; tách arrival/completion event time và availability time; không lấy raw restricted/native logs | Versioned raw observations đã minimization, provenance và explicit missing/loss |
+| P2.4 Window & Feature Extraction | Completed epoch-aligned half-open 10s/60s windows, online/offline parity với reference; không dùng current response, chỉ sử dụng events đã có trước prediction cutoff | 10-feature schema, tests boundary/null/ordering/late event, sample vectors |
+| P2.5 Split & Version | Chia train/validation/test theo time/source/group độc lập, chống overlap window leakage; fit preprocessing chỉ trên train, chọn threshold trên validation | Versioned dataset, preprocessing scripts, hold-out untouched |
+| P2.6 Statistical Comparator (optional) | Z-score baseline theo feature; test sigma=0, drift, calibration nếu có dữ liệu; không yêu cầu service production | Comparator offline nếu đủ thời gian |
 
-**Giới hạn nghiên cứu:** Không dùng HTTP 4xx/5xx của request đang dự đoán trước khi response tồn tại; nếu dùng chỉ số phản hồi thì lấy từ *window đã hoàn thành*. Với nhiều IP chung NAT cần mô tả bias; dữ liệu bệnh nhân thật, token, cookie và payload nhạy cảm phải loại bỏ. `BASELINE_MIN_SAMPLES=5`, Z=2/3/4 và risk +15/+35/+60 từ cấu hình cũ **chỉ là giả thuyết khởi tạo**, không phải ngưỡng đã được hiệu chuẩn.
+**Mười features v1:** `requests_per_10s`, `requests_per_60s`, `avg_interarrival_ms`, `interarrival_std_ms`, `unique_uri_count`, `http_4xx_ratio`, `http_5xx_ratio`, `avg_request_size`, `user_agent_change_count`, `login_failure_count`. `unique_uri_count` là distinct normalized-path tokens, không gồm query; interarrival std là population SD; request size là Nginx request length theo completion, không phải Content-Length; login failure chỉ từ sync-v3 assertion có provenance. Định nghĩa đầy đủ và missing-value policy nằm trong report mục 8.
 
-**Gate P2 — Dataset Ready:** Có định nghĩa nhãn, schema chung online/offline, split chống leakage, sample tests và quyền sử dụng dữ liệu rõ.
+Arrival và completion coverage độc lập; không biến `null` thành 0; zero chỉ dùng khi count có coverage được xác nhận. Nếu cần imputation ở P3, chính sách fit trên train và quality flags phải được versioned. Không dùng WAF action, risk score hoặc HTTP outcome của current request làm label/predictor. Không dùng aggregate scrape counts làm per-client vectors. Dữ liệu nhãn scenario do generator/control plane xác nhận; phân biệt event-time với thời điểm thật sự có dữ liệu trước inference. `BASELINE_MIN_SAMPLES=5`, Z=2/3/4 và risk +15/+35/+60 cũ chỉ là giả thuyết chưa hiệu chuẩn.
+
+**Gate P2 — Dataset Ready:** collector bounded và có chất lượng được kiểm chứng, schema chung online/offline, dataset card/labels/rights, split chống leakage, đủ samples theo workload và test độc lập được khóa.
 
 ### V.3. P3 — ML Training, Calibration & Independent Evaluation
 
@@ -276,9 +234,9 @@ Client / HTTP traffic
 
 ### V.5. Cấu hình môi trường và feature flags
 
-Các nhóm `ADAPTIVE_*` và `BASELINE_*` trong `.env` cũ hiện **chưa có implementation được xác nhận trên `develop`**. Quyết định quản lý cấu hình: chỉ giữ biến thực sự được code sử dụng; xóa nhóm biến chưa dùng khỏi file đang vận hành **sau khi người quản lý xác nhận và tự chỉnh**, bổ sung lại khi có implementation, test và tài liệu. **Không đánh dấu đã xóa** nếu chưa có bằng chứng.
+Giữ các nhóm `ADAPTIVE_*`/`BASELINE_*` theo định hướng đồ án và quản lý chúng như cấu hình dự kiến nếu chưa có implementation được xác nhận. Không bật enforcement hoặc tuyên bố chức năng hoạt động chỉ vì biến tồn tại. Tách config hiện hành và experimental, có strict validation/defaults, owner review và rollout/rollback khi P4 triển khai; không xóa biến theo suy đoán.
 
-Giữ `RISK_LIMIT_THRESHOLD=50`, `RISK_BLOCK_THRESHOLD=80` như baseline hiện hành trước khi hiệu chuẩn; giữ nguyên decay hiện tại trong P0.2. Các tên biến tương lai như `ML_MODE`, `ADAPTIVE_POLICY_ENABLED`, `MODEL_VERSION` chỉ được thêm lúc tích hợp P4, tránh config giả.
+Giữ `RISK_LIMIT_THRESHOLD=50`, `RISK_BLOCK_THRESHOLD=80` làm baseline tham chiếu trước hiệu chuẩn, xác minh config thực tế và decay từng môi trường khi chốt P0.7/P0.8. Không đổi ngưỡng giữa các cấu hình đối chứng nếu không thuộc treatment được định nghĩa. Các biến như `ML_MODE`, `ADAPTIVE_POLICY_ENABLED`, `MODEL_VERSION` là đề xuất tên tương lai, chỉ được dùng khi implementation/test/docs tương ứng đã có.
 
 ## VI. GIAI ĐOẠN 4 — P5: THỰC NGHIỆM, ĐÁNH GIÁ VÀ BÁO CÁO
 
@@ -303,6 +261,7 @@ Giữ khung **A–D** từ kế hoạch gốc, **tách cấu hình C thành hai 
 | C0 | Rule-Based + ML **fusion tĩnh** (không điều chỉnh theo lịch sử/window) | Đo giá trị ML tách biệt với Adaptive |
 | C1 | Rule-Based + ML + **Adaptive Decision** | Đo đóng góp riêng của tính thích ứng |
 | D | Như C1 nhưng ML service không khả dụng | Fallback/reliability |
+| Optional | B1: Rule-Based + behavioral adaptive policy, ML off | Tách giá trị ML khỏi adaptation không dùng ML nếu đủ thời gian |
 | Optional | Z-score statistical comparator trên cùng dataset | So sánh thống kê đơn giản với ML |
 
 Không coi các cấu hình C0/C1 là thay đổi mục tiêu gốc: chúng là *ablation* bên trong mục C. Mọi phép so sánh phải dùng workload/seed/hardware tương đương, nhiều lần chạy và đo biến thiên. Phân biệt metric ở **đơn vị traffic window (ML classification)** với **đơn vị HTTP request (gateway decision)**.
@@ -321,94 +280,75 @@ Không coi các cấu hình C0/C1 là thay đổi mục tiêu gốc: chúng là 
 
 **Điều kiện đóng P5 — Research Validated:** Có raw measurements, script và cấu hình tái lập; đánh giá ML test độc lập, bảng đối chiếu A–D/C0–C1, phân tích kết quả không cải thiện, privacy review, báo cáo các chương 1–5, slide và demo (không sử dụng số liệu minh họa làm kết quả thật).
 
-## VII. LỊCH ƯU TIÊN RÚT GỌN (KHOẢNG 5 TUẦN, CÓ THỂ ĐIỀU CHỈNH)
+## VII. LỊCH ƯU TIÊN RÚT GỌN (5 TUẦN TƯƠNG ĐỐI TỪ 02/12/2026)
 
-**Lưu ý:** Đây là lịch đề xuất tương đối, không phải deadline chính thức của trường. Tại mốc 22/11, P0.3 đã có **LOCAL TECHNICAL ACCEPTANCE PASS**, P0.2 còn formal closure; ưu tiên P0.2 evidence reconciliation, P0.4 CI và P0.5–P0.8. Không coi toàn bộ P0 đã hoàn tất.
+Lịch dưới đây là đề xuất để ưu tiên critical path, không phải deadline chính thức của trường. Không kéo dài P0.6 bằng việc chạy lại các suite đã PASS chỉ để cập nhật tài liệu. Chỉ lặp test khi có thay đổi source/config, gap bằng chứng thực sự hoặc gate mới cần kết quả.
 
-| Tuần tương đối | Trọng tâm critical path | Có thể song song (không mở rộng hạ tầng) | Mốc đầu ra |
+| Khoảng thời gian dự kiến | Critical path | Việc song song | Mốc đầu ra |
 |---|---|---|---|
-| **W1** | Chốt hồ sơ/evidence còn thiếu của P0.2; hoàn thiện checkpoint P0.3 đã PASS; mở P0.4 CI | Định nghĩa dataset/labels và feature schema P2 | Hồ sơ P0.2 đối chiếu gate, P0.3 local acceptance và CI scope rõ |
-| **W2** | P0.5–P0.8, benchmark Rule-Based | Thu synthetic normal/burst/attack lab, chia split | **Baseline Ready** + dataset bản đầu |
-| **W3** | P2 finalize + P3 Random Forest train/evaluate | P1 chọn lọc: health/recovery/rollback evidence, không dựng hạ tầng mới | **Dataset Ready + Model Ready** |
-| **W4** | P4 inference, shadow, fallback, Adaptive Decision MVP | Chạy so sánh A/B/C0 và chỉnh documentation | **Hybrid Ready** (lab trước prod) |
-| **W5** | P5 thí nghiệm A/B/C0/C1/D, số liệu và luận văn | P1 demo-readiness, slide, video/demo script | **Research Validated** |
+| W1 — 02–08/12 | Chốt docs P0.6; P0.7 protocol, independent WAF evaluation, performance/security benchmark; P0.8 CI/versioning | P2 dataset protocol và collector design | Baseline Ready nếu đạt gates; không ép PASS theo ngày |
+| W2 — 09–15/12 | P2 bounded collector, traffic generation, feature extraction, data quality/split | P1 preflight/monitoring/recovery có trọng tâm | Dataset Ready |
+| W3 — 16–22/12 | P3 Random Forest, calibration, independent test; bắt đầu inference service | P1 rollback/restore chọn lọc, chuẩn bị P5 workload | Model Ready + inference candidate |
+| W4 — 23–29/12 | P4 OpenResty integration, off/shadow/enforce, stateful Adaptive Decision, fallback và safety tests | P5 A/B/C0 measurements, tài liệu kỹ thuật | Hybrid Ready trong lab |
+| W5 — 30/12–05/01/2027 | P5 A/B/C0/C1/D, repeated experiments, phân tích RQ1–RQ3 | P1 demo readiness, luận văn, slide, demo | Research Validated nếu có đủ evidence |
 
-**Quy tắc giảm phạm vi khi trễ:** Bỏ XGBoost trước → bỏ module Z-score production (giữ comparator offline nếu có) → bỏ global adaptive-threshold auto-tuning → tối ưu mức độ chi tiết AWS rebuild. **Không bỏ** test độc lập ML, fallback, Rule-Based baseline, Adaptive Decision evidence và thực nghiệm C0/C1.
+Nếu trễ: bỏ XGBoost trước → bỏ Z-score production (giữ offline nếu có) → bỏ global adaptive threshold auto-tuning → giảm phạm vi AWS rebuild không cần thiết. Không bỏ independent test, ML model thật, adaptive state transitions, fallback, Rule-Based benchmark và C0/C1 ablation. Không dùng ngày dự kiến thay cho acceptance gate.
 
 ## VIII. QUẢN TRỊ THAY ĐỔI, BẰNG CHỨNG VÀ WORKFLOW
 
 ### VIII.1. Quy tắc thực hiện
 
-- Repository GitHub chỉ để **read/review**; người thực hiện đồ án tự sửa code, chạy tests, commit, merge theo `feature → develop → main`.
-- Mọi thay đổi code cần chỉ rõ file/vị trí/lý do/đoạn sửa/test; không gắn nhãn PASS nếu chưa thấy log.
-- Mỗi mốc nghiệm thu có **commit SHA**, ngày, lệnh chạy, môi trường và bản tóm tắt PASS/FAIL.
-- Phân biệt kết quả được báo cáo trong tài liệu cũ với kết quả chạy mới trên feature; không cộng sai test suites khác nhau.
-- Production và local `.env` tách biệt; không đưa credentials/secret vào repo, report hoặc log. Benchmark/flood chỉ trong lab được phép.
+- GitHub chỉ đọc/review; chủ dự án tự chỉnh sửa, kiểm thử, commit và merge theo workflow `feature → develop → main`. Không force push hoặc release từ feature branch ngoài gate.
+- File mới chuẩn hóa UTF-8/LF, formatting nhất quán, có mô tả chức năng; file hiện có ghi path/vị trí/before-after/lý do/impact hoặc cung cấp full replacement đã review. Giữ Coding Standards và Vertical Spacing Standards đã thống nhất.
+- Mỗi checkpoint lưu source SHA, image identity, ngày, lệnh, môi trường, expected/observed, PASS/FAIL và giới hạn. Không cộng lặp số tests, không suy rộng LOCAL sang production.
+- Tách code commit và documentation commit nếu phù hợp; report nghiệm thu là nguồn chi tiết duy nhất, kế hoạch là nguồn tiến độ/lộ trình. Không xóa file đã hợp nhất trước khi kiểm tra references; giữ lịch sử Git.
+- Không lưu secret, `.env` thật, raw logs, patient data, private keys, database dump hoặc artifacts chưa giảm dữ liệu nhạy cảm vào Git. Dùng synthetic fixtures trong lab.
+- Kiểm thử tinh gọn: không rebuild/recreate khi không cần; kiểm tra candidate identity, tránh scheduler/lifecycle đồng thời, xác nhận rollback/cleanup. Không tự xóa persistent lock hoặc che dấu REVIEW.
 
-### VIII.2. Cấu trúc bằng chứng khuyến nghị (chưa tự tạo trong repo)
+### VIII.2. Evidence organization (đề xuất, không khẳng định các thư mục đã tồn tại)
 
 ```text
-docs/evidence/
-  p0/security-tests/YYYY-MM-DD/
-  p0/rule-based-baseline/
-  p1/operations-recovery/
-  p2/dataset-card-and-schema/
-  p3/ml-training-and-evaluation/
-  p4/hybrid-shadow-enforce-fallback/
-  p5/experiments-A-B-C0-C1-D/
+docs/
+  Ke_hoach_tong_the_ASG_ML.md
+  P0_2_SECURITY_ACCEPTANCE_2026-11-21.md
+  P0_3_SECURITY_ACCEPTANCE_2026-11-22.md
+  P0_4_SECURITY_ACCEPTANCE_2026-11-22.md
+  P0_5_SECURITY_ACCEPTANCE_2026-11-27.md
+  P0_6_SECURITY_ACCEPTANCE_2026-12-02.md
+  evidence/   # chỉ evidence đã giảm dữ liệu nhạy cảm và được duyệt
+    p0/rule-based-baseline/
+    p1/operations-recovery/
+    p2/dataset-card-and-schema/
+    p3/ml-training-and-evaluation/
+    p4/hybrid-shadow-enforce-fallback/
+    p5/experiments-A-B-C0-C1-D/
 ```
 
-Mỗi thư mục nên có README ngắn: mục tiêu, môi trường, lệnh, phiên bản, input, output, PASS/FAIL và liên kết artefact; dữ liệu nhạy cảm được loại bỏ trước khi lưu.
+Bản gốc của logs/artifacts được lưu theo quyền truy cập và retention phù hợp ngoài source nếu chứa dữ liệu nhạy cảm. Mỗi evidence bundle ghi version, input, output, environment, reproducibility và provenance. Không giả định GitHub đã lưu toàn bộ output LOCAL.
 
-### VIII.3. Bảng theo dõi tức thời và hành động kế tiếp
+### VIII.3. Bảng hành động kế tiếp
 
-| Mốc | Trạng thái cập nhật 22/11 | Bằng chứng đã có | Bước tiếp theo |
-|---|---|---|---|
-| P0.1 | **PASS lịch sử** | 8/8 + 84/84; anonymous 302 | Giữ regression, bổ sung manual roles nếu cần |
-| P0.2.1 | **PASS** | 91/91 Django tests (18/11); valid-account 9/9 (21/11) | Gắn báo cáo và log theo mốc |
-| P0.2.2 | **TECHNICAL PASS local; FORMAL PENDING** | `openresty -t`, V3 E2E/header/trusted IP | Đối chiếu/lưu HTTP method/status matrix 405/403/302 |
-| P0.2.3 | **TECHNICAL PASS local** | NAT-aware V3, Redis atomic, shared-IP tests | Không khôi phục IP-only lockout; tài liệu hóa rollout flag |
-| P0.2.4 / A3.1–A3.4 | **TECHNICAL PASS local/shadow** | LuaJIT 145/145; ban 10/10; blacklist 13/13; CAS 16/16; valid login 9/9; shadow 8/3/2 | Kiểm tra AOF/recovery evidence nếu là gate; đồng bộ docs |
-| P0.2 tổng thể | **TECHNICAL PASS (LOCAL/SHADOW) / FORMAL PENDING** | Commit `4e7b350`, báo cáo ASG/P0.2/ACC-01 | Chốt hồ sơ P0.2; không bật automatic issuance |
-| P0.3 | **LOCAL TECHNICAL ACCEPTANCE PASS** | Django regression 114 tests (102 PASS, 12 skipped); HTTP Method Inventory 16/16; HTTPS E2E 37/37, Proxy 19/19, Admin/Doctor 36/36; SHA `b510488` và docs `7c51a35` | Giữ regression; không suy rộng production |
-| P0.4–P0.8 | **OPEN** | Kế hoạch CI, Risk/TTL, WAF/privacy, benchmark, baseline tag | Thực hiện từng gate và lưu evidence |
-| P1 | **PARTIAL / REPORTED** | Compose/Jenkins/AWS code và lịch sử vận hành | Recovery/rollback/monitoring demo readiness |
-| P2 | **PLANNED** | Dataset protocol/feature proposal | Tạo dataset card và schema không PII |
-| P3 | **PLANNED** | Model/evaluation plan | Train sau khi Dataset Ready |
-| P4 | **PLANNED** | Hybrid/Adaptive MVP plan | Enforce chỉ sau model, safety, fallback tests |
-| P5 | **PLANNED** | E1–E5 và cấu hình A–D/C0/C1 | Thu số liệu thực nghiệm có thể tái lập |
-
-**Chốt thay đổi:** P0.2 giữ phạm vi kỹ thuật local/shadow theo log và source checkpoint; P0.3 được nghiệm thu local theo các bộ test độc lập đã cung cấp. Không suy rộng sang production/AWS, CI trên GitHub, ML hoặc merge code.
+| Ưu tiên | Hành động | Trạng thái/đầu ra |
+|---|---|---|
+| Ngay | Review hai tài liệu P0.6, xác nhận residual risks và commit/push docs; bỏ contract độc lập nếu còn ở LOCAL sau reference check | Documentation closure pending |
+| Tiếp theo | P0.7.1 benchmark protocol + kiểm kê công cụ/hạ tầng LOCAL | NEXT; không triển khai thêm ML trước khi chốt mục tiêu đo |
+| Sau đó | P0.7.2–.6 independent evaluation, benchmark, evidence | OPEN |
+| Sau P0.7 | P0.8 CI coverage, final baseline version/tag, acceptance | OPEN; chưa Baseline Ready |
+| Song song có giới hạn | P1 production guardrails/recovery và P2 collector/data protocol | PARTIAL/PLANNED; không trì hoãn toàn bộ P2 do AWS |
+| Khi Dataset Ready | P3 model training/validation/test | PLANNED |
+| Khi Model Ready | P4 hybrid/adaptive policy + fallback | PLANNED |
+| Khi Hybrid Ready | P5 experiments và luận văn | PLANNED |
 
 ## IX. NGUỒN TÀI LIỆU VÀ NHẬT KÝ CẬP NHẬT
 
-**Nguồn nội bộ được đối chiếu:** (1) `Ke_hoach_trien_khai_chi_tiet_Do_an_tot_nghiep(1).docx` — kế hoạch 4 giai đoạn lưu ngày 29/10/2026; (2) `Markdown đã dán (1).md` — bản đánh giá điều chỉnh ngày 18/11/2026; (3) `README.revised.md`; (4) `LOCAL_DEVELOPMENT.revised.md`; (5) trao đổi/outputs kiểm thử P0.1, P0.2.1 trong phiên làm việc; (6) review đọc-only một số file `develop` trên GitHub (ngày 18/11/2026). Các thông tin runtime AWS chưa được đo lại trong tài liệu này.
+**Nguồn:** Kế hoạch gốc 4 giai đoạn ngày 29/10/2026, kế hoạch v2.3 tại checkpoint `6dccf96` (blob `060b2413be8634964e2acfc6010230b71e18b908`), các báo cáo P0.2–P0.5 trên GitHub, output LOCAL P0.6 ngày 27/11–01/12, Behavioral Telemetry Contract v1 do chủ dự án cung cấp, review GitHub read-only 02/12. Báo cáo P0.6 mới là nơi lưu toàn bộ contract và evidence inventory. Các source/result lịch sử không phải bằng chứng mới của production.
 
-**Nhật ký 18/11/2026 — v2.0:**
+| Phiên bản | Ngày | Thay đổi |
+|---|---|---|
+| v2.0 | 18/11/2026 | Điều chỉnh 4 giai đoạn/6 workstreams, P0.1/P0.2.1 PASS; Adaptive MVP có state và C0/C1 đối chứng; Z-score optional |
+| v2.1 | 21/11/2026 | P0.2 NAT-aware/authorized ban/correlator Shadow; source `4e7b350`, giới hạn automatic issuance |
+| v2.2 | 22/11/2026 | P0.3 local technical acceptance; source `b510488`, docs `7c51a35`, HTTP/CSRF/role/proxy evidence |
+| v2.3 | 27/11/2026 | P0.5 Risk, Fault Handling và Jenkins PR-29 #6; source `71eafdf`, rollback `1cce9d5`; hồ sơ formal closure pending |
+| v2.4 | 02/12/2026 | P0.6 final LOCAL PASS; remote `6dccf96` verified; hợp nhất Behavioral Telemetry Contract vào report riêng; đồng bộ P0.2–P0.6 states và bỏ references tới docs đã hợp nhất; cụ thể hóa P0.7/P0.8 và P2 collector; lập lại lịch 5 tuần theo tiến độ hiện tại |
 
-1. Cập nhật tiến độ P0.1 (8/8, 84/84) và P0.2.1 (91/91, 19.981 giây); P0.2.2 vẫn OPEN.
-2. Không khôi phục lại workstream AWS từ đầu; chuyển sang nghiệm thu vận hành chọn lọc.
-3. Bổ sung mục tiêu Adaptive Decision MVP **có trạng thái và có đối chứng C0/C1**; khẳng định rõ Adaptive không mặc định là thay global thresholds theo timer.
-4. Đưa Z-score Behavioral Baseline thành comparator thống kê tùy chọn; feature extraction và ML model được huấn luyện vẫn là cốt lõi.
-5. Không coi cờ `ADAPTIVE_*`/`BASELINE_*` chưa sử dụng là chức năng đã chạy; tránh đưa cấu hình chưa có implementation vào production.
-6. Giữ cấu trúc 4 giai đoạn gốc và 6 workstream thực thi P0–P5, ưu tiên bảo đảm chất lượng nghiên cứu và tiến độ.
-
-**Nhật ký 21/11/2026 — v2.1 (P0.2 technical acceptance):**
-
-1. GitHub remote branch `feature/p0-security-baseline` xác nhận commit A3.4 `4e7b350`, parent `263ea9e` (A3.3); 14 file thay đổi, không suy ra đã merge `develop`/`main`.
-2. Cập nhật A3.1–A3.4: Risk Engine không tự ban; issuer chỉ ghi ban đã được policy cho phép, Redis TTL <=300s, phân biệt manual/legacy/V2; correlator Shadow là *evidence aggregation*, `verify()` fail-closed.
-3. Ghi nhận 145/145 Gateway LuaJIT, authorized ban 10/10, blacklist 13/13, Redis CAS 16/16, valid-account V3 9/9 và Correlator Shadow 8 events/3 windows/2 classes; Redis/Django/Gateway healthy và flags được rollback về OFF.
-4. Sửa phần mô tả IP-only lockout không còn tương thích NAT-aware V3; ghi rõ ranh giới local/shadow, synthetic EVAL test, các cảnh báo về shared NAT và dữ liệu log.
-5. Đánh dấu `P0.2 = TECHNICAL PASS (LOCAL/SHADOW) / FORMAL PENDING` tại mốc lịch sử 21/11; khi đó P0.3–P0.8 vẫn OPEN (trạng thái P0.3 đã được cập nhật trong nhật ký ngày 22/11 bên dưới).
-6. Phát hành tham chiếu báo cáo ASG/P0.2/ACC-01 (`P0_2_SECURITY_ACCEPTANCE_2026-11-21.md`), giữ phân biệt evidence thực tế với đề xuất nghiên cứu P2–P5.
-
-**Nhật ký 22/11/2026 — v2.2 (P0.3 local technical acceptance):**
-
-1. P0.3 đã hoàn thiện CSRF, Origin/Referer, logout POST-only, HTTP methods, session, role separation và proxy trust trong local lab.
-2. HTTP Method Inventory trải qua RED baseline (**100 assertion failures, 12 errors** ở 11 test methods) rồi GREEN (**16/16 test methods PASS**) sau method hardening; các subtests không được tính là lỗ hổng độc lập.
-3. Django full offline regression: **114 discovered / 102 executed PASS / 12 intentional skips**. Các nhóm 20 CSRF/Auth, 14 Role Matrix và 16 Inventory **đã nằm trong** 114, không cộng lặp.
-4. HTTPS E2E: authenticated flow **37/37**, proxy trust **19/19**, Admin/Doctor sessions **36/36**; chỉ xác nhận local lab, không phải production hoặc browser automation.
-5. Source/test checkpoint: `b510488`; P0.3 documentation được hoàn thiện/push tại `7c51a35` trên `feature/p0-security-baseline`. Báo cáo: `docs/P0_3_SECURITY_ACCEPTANCE_2026-11-22.md`; inventory: `docs/HTTP_METHOD_INVENTORY_P03.md`.
-6. Kết luận: **P0.3 LOCAL TECHNICAL ACCEPTANCE PASS**; **P0.2 FORMAL PENDING** tới khi đối chiếu evidence HTTP method matrix lịch sử và Redis recovery/AOF theo checklist gốc; **P0.4–P0.8 OPEN**, Rule-Based Baseline Ready chưa đạt.
-
-**Lần cập nhật tiếp theo:** Commit/push ba tài liệu P0.2 cùng script test maintenance sau review; ghi SHA mới mà không thay checkpoint P0.2 `4e7b350` hoặc P0.3 `b510488`; hoàn tất các gate lịch sử của P0.2 trước formal closure; tiếp tục P0.4–P0.8.
+**Quyết định hiện tại:** hoàn thành hồ sơ P0.6 và chuyển sang P0.7, không mở rộng WAF/privacy khi không có lỗi mới cần sửa. Giữ trọng tâm OpenResty + ML + Adaptive Decision; chưa tuyên bố Baseline Ready, CI mới, production acceptance, trained model hoặc research validated.
