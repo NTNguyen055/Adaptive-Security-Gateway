@@ -175,7 +175,6 @@ def Search_Doctor(request):
             messages.info(request, "Search against " + query)
             return render(request, 'admin/search-doctor.html', {'searchdoc': searchdoc, 'query': query})
         else:
-            print("No Record Found")
             return render(request, 'admin/search-doctor.html', {})
 
 @admin_required

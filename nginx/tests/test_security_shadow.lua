@@ -521,6 +521,68 @@ correlator.observe = original_observe
 config.SECURITY_CORRELATOR_SHADOW_ENABLED = "false"
 config.SECURITY_SHADOW_LOG_ALL = "false"
 
+-- =============================================================================
+-- EXCEPTION LOG PRIVACY
+-- =============================================================================
+
+local adapter = require "security_signal_adapter"
+local original_begin_step = adapter.begin_step
+
+local privacy_marker =
+    "ASG_PRIVATE_SHADOW_ERROR_7F33"
+
+ctx = reset("main", "/api/private")
+
+adapter.begin_step = function()
+    error(privacy_marker)
+end
+
+local privacy_ok = shadow.run(waf, ctx)
+
+adapter.begin_step = original_begin_step
+
+local privacy_output = table.concat(logs, "\n")
+
+check(
+    "privacy: instrumentation failure preserves WAF execution",
+    privacy_ok == true
+        and ctx.security.waf_sqli == true
+        and ctx.security.block == true
+)
+
+check(
+    "privacy: instrumentation error remains observable",
+    privacy_output:find("begin_step_failed", 1, true) ~= nil
+)
+
+check(
+    "privacy: raw instrumentation exception excluded",
+    privacy_output:find(privacy_marker, 1, true) == nil
+)
+
+shadow.log()
+
+-- =============================================================================
+-- CANONICAL TERMINAL TELEMETRY
+-- =============================================================================
+
+config.SECURITY_SHADOW_LOG_ALL = "true"
+ctx = reset("assets", "/static/test.css")
+ctx.security.risk_action = "limit"
+ngx.ctx.asg_terminal = { action = "pass", risk_state = "final" }
+ngx.var.log_security_reason = "none"
+shadow.log()
+check("terminal: asset pass is authoritative", last_log():find("legacy_action=ALLOW", 1, true) ~= nil)
+check("terminal: risk quality is recorded", last_log():find("terminal_risk_state=final", 1, true) ~= nil)
+
+ctx = reset("main", "/profile/")
+ctx.security.waf_inspection_status = 400
+ngx.status = 400
+ngx.ctx.asg_terminal = { action = "reject", risk_state = "not_evaluated" }
+shadow.log()
+check("terminal: inspection records reject", last_log():find("terminal_action=reject", 1, true) ~= nil)
+check("terminal: inspection remains ineligible", last_log():find("correlator_eligible=false", 1, true) ~= nil)
+
 -- No test can call Redis or Telegram: those services are not mocked/loaded.
 os.getenv = original_getenv
 print(string.format("%d security shadow integration tests PASS", total))

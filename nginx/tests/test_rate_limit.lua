@@ -9,18 +9,33 @@ ngx = {
     ERR = 3,
     WARN = 4,
     var = { realip_remote_addr = "192.0.2.10", remote_addr = "192.0.2.10" },
-    log = function(...) end,
+
+    log = function(level, ...)
+        local parts = {}
+
+        for index = 1, select("#", ...) do
+            parts[index] = tostring(select(index, ...))
+        end
+
+        state.logs[#state.logs + 1] =
+            table.concat(parts)
+    end,
+
     timer = {
         at = function()
             error("unexpected async blacklist timer")
         end,
     },
+
     shared = {},
 }
+
 package.loaded["redis_helper"] = nil
+
 package.preload["redis_helper"] = function()
     error("Local Rate Limiter must not depend on Redis")
 end
+
 package.preload["resty.limit.req"] = function()
     return {
         new = function(dict_name, rate, burst)
@@ -64,10 +79,31 @@ local function request(mode, ip, initial_risk)
 end
 
 local function run_case(name, fn)
-    local success, err = pcall(fn)
+    state.logs = {}
+
+    local success, err = pcall(function()
+        fn()
+
+        local output = table.concat(state.logs, "\n")
+
+        local forbidden = {
+            "192.0.2.10",
+            "192.0.2.50",
+            "synthetic limiter error",
+        }
+
+        for _, value in ipairs(forbidden) do
+            check(
+                output:find(value, 1, true) == nil,
+                "sensitive metadata present in Rate Limiter log"
+            )
+        end
+    end)
+
     if success then
         passed = passed + 1
         print("PASS  " .. name)
+
     else
         failed = failed + 1
         print("FAIL  " .. name .. ": " .. tostring(err))

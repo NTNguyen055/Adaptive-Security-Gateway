@@ -62,13 +62,11 @@ import json
 import re
 import sys
 
-label, request_id, path, status, mode, peer_ip = sys.argv[1:]
-
+label, request_id, path, status, mode = sys.argv[1:]
 
 def reject(reason):
     print(f"DIAGNOSTIC {label} request_id={request_id} {reason}", file=sys.stderr)
     sys.exit(1)
-
 
 def unique_object(pairs):
     result = {}
@@ -78,7 +76,6 @@ def unique_object(pairs):
         result[key] = value
     return result
 
-
 try:
     record = json.load(sys.stdin, object_pairs_hook=unique_object)
 except (ValueError, TypeError):
@@ -87,14 +84,27 @@ except (ValueError, TypeError):
 if not isinstance(record, dict):
     reject("access JSON is not an object")
 
+route_classes = {
+    "/login/": "login",
+    "/doLogin/": "dologin",
+}
+
+if path not in route_classes:
+    reject("unexpected authentication route")
+
 method = "GET" if path == "/login/" else "POST"
+
 checks = {
+    "schema_version": 3,
     "request_id": request_id,
-    "path": path,
+    "route_class": route_classes[path],
     "status": int(status),
     "method": method,
-    "client_ip": peer_ip,
 }
+
+if {"client_ip", "path", "user_agent"}.intersection(record):
+    reject("raw metadata present in access record")
+
 for field, expected in checks.items():
     if record.get(field) != expected:
         reject(f"access field mismatch: {field}")
@@ -123,7 +133,7 @@ elif mode in ("waf", "inspection"):
             reject("WAF action or reason mismatch")
 else:
     reject("unknown verification mode")
-' "$label" "$request_id" "$path" "$expected" "$mode" "$ip" ||
+' "$label" "$request_id" "$path" "$expected" "$mode" ||
         fail "$label: access evidence verification failed"
 }
 
@@ -179,7 +189,7 @@ verify_evidence() {
     for attempt in {1..12}; do
         if access="$(docker exec "$gateway_id" grep -F \
             "\"request_id\":\"$request_id\"" \
-            /usr/local/openresty/nginx/logs/security.json.log)"; then
+            /usr/local/openresty/nginx/logs/security.v2.json.log)"; then
             break
         else
             grep_status=$?
@@ -760,7 +770,7 @@ pass 'AUTH-08: Gateway rejections did not count as failed logins'
 # Only an explicit grep no-match from the container is success. A Docker
 # transport failure must not be mistaken for grep exit 1.
 if docker exec "$gateway_id" sh -c '
-    grep -Fqi -- "$1" /usr/local/openresty/nginx/logs/security.json.log
+    grep -Fqi -- "$1" /usr/local/openresty/nginx/logs/security.v2.json.log
     case $? in
         0) exit 10 ;;
         1) exit 0 ;;

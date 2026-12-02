@@ -4,8 +4,6 @@ local ngx        = ngx
 local tonumber   = tonumber
 local math_min   = math.min
 local redis_helper = require "redis_helper"
-local telegram_alert = require "telegram_alert"
-
 
 -- ============================================================
 -- CONFIG: VALIDATION
@@ -396,11 +394,7 @@ function _M.run(ctx)
 
         ngx.var.log_security_block = "limit"
 
-        ngx.log(
-            ngx.INFO,
-            "[RISK] Rate-only mitigation; no reputation update ip=",
-            ip
-        )
+        ngx.log(ngx.INFO, "[RISK] Rate-only mitigation; no reputation update")
 
         return
     end
@@ -454,14 +448,7 @@ function _M.run(ctx)
         ngx.var.log_security_block =
             ctx.security.risk_action
 
-        ngx.log(
-            ngx.INFO,
-            "[RISK] Context-only request; skip reputation update ip=",
-            ip,
-            " signals=[",
-            table.concat(signals, ","),
-            "]"
-        )
+        ngx.log(ngx.INFO, "[RISK] Context-only request; skip reputation update")
 
         return
     end
@@ -471,7 +458,7 @@ function _M.run(ctx)
     local red, err = redis_helper.get_redis(0)
 
     if not red then
-        ngx.log(ngx.WARN, "[RISK] Redis unavailable: ", tostring(err))
+        ngx.log(ngx.WARN, "[RISK] Redis unavailable")
         decide_without_reputation(ctx, base_risk, cfg, "redis_risk_fail")
         return
     end
@@ -486,7 +473,7 @@ function _M.run(ctx)
         local reputation_raw, rep_err = red:get(key)
         if reputation_raw == nil then
             discard_connection(red)
-            ngx.log(ngx.ERR, "[RISK] Reputation read failed: ", tostring(rep_err))
+            ngx.log(ngx.ERR, "[RISK] Reputation read failed")
             decide_without_reputation(ctx, base_risk, cfg, "redis_risk_error")
             return
         end
@@ -516,7 +503,7 @@ function _M.run(ctx)
                 last_seen_raw, last_seen_err = red:get(timestamp_key)
                 if last_seen_raw == nil then
                     discard_connection(red)
-                    ngx.log(ngx.ERR, "[RISK] Timestamp read failed: ", tostring(last_seen_err))
+                    ngx.log(ngx.ERR, "[RISK] Timestamp read failed")
                     decide_without_reputation(ctx, base_risk, cfg, "redis_risk_error")
                     return
                 end
@@ -528,9 +515,12 @@ function _M.run(ctx)
                         local factor = bounded_decay_factor(cfg.decay_factor)
                         reputation = reputation * math.pow(1 - factor, periods)
                         if reputation < 1 then reputation = 0 end
-                        ngx.log(ngx.INFO, "[RISK] Time decay ip=", ip,
+                        ngx.log(
+                            ngx.INFO,
+                            "[RISK] Time decay",
                             " periods=", periods,
-                            " reputation=", string.format("%.2f", reputation))
+                            " reputation=", string.format("%.2f", reputation)
+                        )
                     end
                 end
                 -- Legacy scores without timestamps are retained until expiry or
@@ -543,7 +533,11 @@ function _M.run(ctx)
         -- If reputation is already above block threshold, keep that score for the current request.
         if reputation >= cfg.block_threshold then
             final_risk = reputation
-            ngx.log(ngx.WARN, "[RISK] High reputation score detected for IP ", ip, " - reputation=", reputation)
+            ngx.log(
+                ngx.WARN,
+                "[RISK] High reputation score",
+                " reputation=", reputation
+            )
         end
 
         -- =========================================================================
@@ -555,7 +549,7 @@ function _M.run(ctx)
         local bf_history, bf_err = red:get(bf_history_key)
         if bf_history == nil then
             discard_connection(red)
-            ngx.log(ngx.ERR, "[RISK] Brute-force history read failed: ", tostring(bf_err))
+            ngx.log(ngx.ERR, "[RISK] Brute-force history read failed")
             decide_without_reputation(ctx, base_risk, cfg, "redis_risk_error")
             return
         end
@@ -595,11 +589,14 @@ function _M.run(ctx)
                 committed_update = true
             elseif committed == 0 then
                 -- Another request changed this snapshot. Re-read and recompute.
-                ngx.log(ngx.INFO, "[RISK] Reputation CAS contention ip=", ip,
-                    " attempt=", attempt)
+                ngx.log(
+                    ngx.INFO,
+                    "[RISK] Reputation CAS contention",
+                    " attempt=", attempt
+                )
             else
                 discard_connection(red)
-                ngx.log(ngx.ERR, "[RISK] Atomic reputation EVAL failed: ", tostring(write_err))
+                ngx.log(ngx.ERR, "[RISK] Atomic reputation EVAL failed")
                 decide_without_reputation(ctx, base_risk, cfg, "redis_risk_error")
                 return
             end
@@ -611,7 +608,7 @@ function _M.run(ctx)
         if committed_update then break end
     end
     if not committed_update then
-        ngx.log(ngx.ERR, "[RISK] CAS retries exhausted ip=", ip)
+        ngx.log(ngx.ERR, "[RISK] CAS retries exhausted")
         redis_helper.close(red)
         decide_without_reputation(ctx, base_risk, cfg, "redis_risk_contention")
         return
@@ -620,38 +617,33 @@ function _M.run(ctx)
 
     -- Log chi tiết (Forensics) - Nên bọc lại để không log rác với traffic sạch
     if final_risk >= 0.01 then
-        ngx.log(ngx.INFO,
-            "[RISK] ip=", ip,
+        ngx.log(
+            ngx.INFO,
+            "[RISK] Evaluation",
             " base=", string.format("%.1f", base_risk),
             " rep=", string.format("%.1f", reputation),
             " bonus=", bonus,
-            " final=", string.format("%.1f", final_risk),
-            " signals=[", table.concat(signals, ","), "]"
+            " final=", string.format("%.1f", final_risk)
         )
     end
 
     -- ── DECISION (Quyết định hành động) ───────────────────────
     -- ACTION CORE: Phán quyết cuối cùng của Risk Engine.
     if final_risk >= cfg.block_threshold then
-        ngx.log(ngx.WARN, "[RISK] BLOCK ip=", ip, " final=", string.format("%.1f", final_risk), " signals=[", table.concat(signals, ","), "]")
+        ngx.log(
+            ngx.WARN,
+            "[RISK] BLOCK",
+            " final=", string.format("%.1f", final_risk)
+        )
 
         ctx.security.risk_action = "block"
 
-        -- Định nghĩa biến local ở đây để tránh lỗi nil
-        local attack_types_str = table.concat(signals, ", ")
-        if attack_types_str == "" then attack_types_str = "unknown" end
-
-        -- Trực tiếp bắn Alert qua Telegram ngay khi một IP đạt ngưỡng Block.
-        telegram_alert.send({
-            ip = ip,
-            attack_type = attack_types_str,
-            score = final_risk,
-            reason = "Request bị từ chối vì mức rủi ro cao; không phát hành IP ban",
-            details = "signals=" .. attack_types_str
-        })
-
     elseif final_risk >= cfg.limit_threshold then
-        ngx.log(ngx.WARN, "[RISK] LIMIT ip=", ip, " final=", string.format("%.1f", final_risk))
+        ngx.log(
+            ngx.WARN,
+            "[RISK] LIMIT",
+            " final=", string.format("%.1f", final_risk)
+        )
         ctx.security.risk_action = "limit"
     end
 

@@ -20,8 +20,13 @@ local function block_request(ctx, ip, reason, origin)
     ctx.security.risk = 100
     ctx.security.ban_origin = origin
     ctx.security.signals[#ctx.security.signals + 1] = reason
-    ngx.log(ngx.WARN, "[BLACKLIST] blocked ip=", ip,
-        " origin=", origin, " reason=", reason)
+
+    ngx.log(
+        ngx.WARN,
+        "[BLACKLIST] blocked",
+        " origin=", origin,
+        " reason=", reason
+    )
 end
 
 local function discard_connection(red)
@@ -98,7 +103,7 @@ function M.run(ctx)
     local red, err = redis_helper.get_redis(0)
     if not red then
         ctx.security.redis_bl_fail = true
-        ngx.log(ngx.WARN, "[BLACKLIST] Redis unavailable: ", tostring(err))
+        ngx.log(ngx.WARN, "[BLACKLIST] Redis unavailable")
         if cached == 1 then
             block_request(ctx, ip, "ip_blacklist_cached", "cached_unverified")
         end
@@ -115,8 +120,7 @@ function M.run(ctx)
     if not valid_replies(results) then
         discard_connection(red)
         ctx.security.redis_bl_error = true
-        ngx.log(ngx.ERR, "[BLACKLIST] Invalid Redis pipeline: ",
-            tostring(pipe_err))
+        ngx.log(ngx.ERR, "[BLACKLIST] Invalid Redis pipeline")
         if cached == 1 then
             block_request(ctx, ip, "ip_blacklist_cached", "cached_unverified")
         end
@@ -131,8 +135,7 @@ function M.run(ctx)
     if results[3] ~= ngx.null and not authorized then
         -- Malformed/indefinite authorized records cannot create an IP ban.
         ctx.security.redis_bl_error = true
-        ngx.log(ngx.ERR,
-            "[BLACKLIST] Invalid authorized-ban record for ip=", ip)
+        ngx.log(ngx.ERR, "[BLACKLIST] Invalid authorized-ban record")
     end
 
     if manual or authorized or legacy then

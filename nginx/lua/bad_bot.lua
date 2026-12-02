@@ -6,14 +6,10 @@ local ngx      = ngx
 -- Alias hàm math.min để tối ưu hiệu năng.
 local math_min = math.min
 
--- [FIX] Dùng SHA-256 thay cho MD5 để đồng nhất với jwt_auth.lua.
+-- Dùng SHA-256 thay cho MD5 để đồng nhất với jwt_auth.lua.
 -- MD5 có collision risk và không nên dùng dù chỉ cho cache key.
 local resty_sha256 = require "resty.sha256"
 local resty_str    = require "resty.string"
-
--- Giới hạn độ dài User-Agent khi ghi log.
--- Tránh log quá dài gây phình file error.log.
-local MAX_UA_LOG = 120
 
 -- =============================================================================
 -- UA LISTS — DANH SÁCH NHẬN DIỆN USER-AGENT
@@ -104,15 +100,6 @@ end
 -- =============================================================================
 function _M.run(ctx)
 
-    -- Lấy IP thật của client.
-    -- Ưu tiên:
-    -- 1. security context
-    -- 2. real_ip module
-    -- 3. remote_addr
-    local ip = (ctx.security and ctx.security.client_ip)
-               or ngx.var.remote_addr
-               or ngx.var.realip_remote_addr
-
     -- Lấy User-Agent từ HTTP Header.
     local ua = ngx.var.http_user_agent
 
@@ -148,11 +135,7 @@ function _M.run(ctx)
 
         table.insert(ctx.security.signals, "empty_ua")
 
-        ngx.log(
-            ngx.WARN,
-            "[BAD_BOT] Empty UA ip=",
-            ip
-        )
+        ngx.log(ngx.WARN, "[BAD_BOT] Empty UA")
 
         return
     end
@@ -217,13 +200,7 @@ function _M.run(ctx)
                     "bad_bot_scanner:" .. scanner_name
                 )
 
-                ngx.log(
-                    ngx.WARN,
-                    "[BAD_BOT] Scanner(CACHED) ip=",
-                    ip,
-                    " matched=",
-                    scanner_name
-                )
+                ngx.log(ngx.WARN, "[BAD_BOT] Scanner detected (cached)")
 
                 return
 
@@ -348,15 +325,7 @@ function _M.run(ctx)
             "bad_bot_scanner:" .. matched_scanner
         )
 
-        ngx.log(
-            ngx.WARN,
-            "[BAD_BOT] Scanner ip=",
-            ip,
-            " matched=",
-            matched_scanner,
-            " ua=",
-            ua:sub(1, MAX_UA_LOG)
-        )
+        ngx.log(ngx.WARN, "[BAD_BOT] Scanner detected")
 
         if cache then
             cache:set(
@@ -394,15 +363,7 @@ function _M.run(ctx)
             "bad_bot_headless:" .. matched_headless
         )
 
-        ngx.log(
-            ngx.WARN,
-            "[BAD_BOT] Headless ip=",
-            ip,
-            " matched=",
-            matched_headless,
-            " ua=",
-            ua:sub(1, MAX_UA_LOG)
-        )
+        ngx.log(ngx.WARN, "[BAD_BOT] Headless detected")
 
         if cache then
             cache:set(
@@ -448,15 +409,7 @@ function _M.run(ctx)
             "dev_tool:" .. matched_dev
         )
 
-        ngx.log(
-            ngx.INFO,
-            "[BAD_BOT] DevTool ip=",
-            ip,
-            " matched=",
-            matched_dev,
-            " ua=",
-            ua:sub(1, MAX_UA_LOG)
-        )
+        ngx.log(ngx.INFO, "[BAD_BOT] DevTool detected")
 
         if cache then
             cache:set(
@@ -512,13 +465,7 @@ function _M.run(ctx)
         "ua_unknown"
     )
 
-    ngx.log(
-        ngx.INFO,
-        "[BAD_BOT] Unknown UA ip=",
-        ip,
-        " ua=",
-        ua:sub(1, MAX_UA_LOG)
-    )
+    ngx.log(ngx.INFO, "[BAD_BOT] Unknown UA")
 
     if cache then
         cache:set(

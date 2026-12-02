@@ -65,20 +65,14 @@ local function mark_accounting_degraded(reason)
         if ok then
             ngx.log(
                 ngx.ERR,
-                "[BRUTE_FORCE] Accounting degraded for up to ",
-                ACCOUNTING_DEGRADED_TTL,
-                "s; reason=",
-                tostring(reason)
+                "[BRUTE_FORCE] Accounting degraded",
+                " ttl_seconds=", ACCOUNTING_DEGRADED_TTL
             )
 
             return false, "accounting degraded"
         end
 
-        ngx.log(
-            ngx.ERR,
-            "[BRUTE_FORCE] Degraded latch write failed: ",
-            tostring(err)
-        )
+        ngx.log(ngx.ERR, "[BRUTE_FORCE] Degraded latch write failed")
     end
 
     ngx.log(
@@ -124,13 +118,7 @@ local function track_persistent_attempt(ip, attempt_count, red)
     local history, err = red:get(history_key)
 
     if not history then
-        ngx.log(
-            ngx.WARN,
-            "[BRUTE_FORCE] Cannot read attempt history for IP ",
-            ip,
-            ": ",
-            tostring(err)
-        )
+        ngx.log(ngx.WARN, "[BRUTE_FORCE] Cannot read attempt history")
         return false
     end
 
@@ -165,23 +153,11 @@ local function track_persistent_attempt(ip, attempt_count, red)
     )
 
     if not ok then
-        ngx.log(
-            ngx.WARN,
-            "[BRUTE_FORCE] Cannot save attempt history for IP ",
-            ip,
-            ": ",
-            tostring(set_err)
-        )
+        ngx.log(ngx.WARN, "[BRUTE_FORCE] Cannot save attempt history")
         return false
     end
 
-    ngx.log(
-        ngx.DEBUG,
-        "[BRUTE_FORCE] History tracked for IP ",
-        ip,
-        " - entry: ",
-        new_entry
-    )
+    ngx.log(ngx.DEBUG, "[BRUTE_FORCE] History tracked")
 
     return true
 end
@@ -213,11 +189,7 @@ function _M.record_failed_attempt(ctx)
     local red, err = redis_helper.get_redis(0)
 
     if not red then
-        ngx.log(
-            ngx.ERR,
-            "[BRUTE_FORCE] Accounting Redis unavailable: ",
-            tostring(err)
-        )
+        ngx.log(ngx.ERR, "[BRUTE_FORCE] Accounting Redis unavailable")
 
         return _M.record_failed_attempt_fallback(
             ctx,
@@ -235,11 +207,7 @@ function _M.record_failed_attempt(ctx)
     local count = tonumber(count_raw)
 
     if not count or count < 1 or count % 1 ~= 0 then
-        ngx.log(
-            ngx.ERR,
-            "[BRUTE_FORCE] Invalid counter response: ",
-            tostring(counter_err)
-        )
+        ngx.log(ngx.ERR, "[BRUTE_FORCE] Invalid counter response")
 
         redis_helper.close(red)
 
@@ -269,10 +237,8 @@ function _M.record_failed_attempt(ctx)
     if count == cfg.max_attempts then
         ngx.log(
             ngx.WARN,
-            "[BRUTE_FORCE] Shared-IP failure threshold observed ip=",
-            ip,
-            " count=",
-            count,
+            "[BRUTE_FORCE] Shared-IP failure threshold observed",
+            " count=", count,
             "; no IP ban issued"
         )
 
@@ -280,20 +246,12 @@ function _M.record_failed_attempt(ctx)
             telegram_alert.send,
             {
                 ip = ip,
-                attack_type =
-                    "Repeated Login Failures (observe-only)",
-                details =
-                    "Source failure threshold observed; " ..
-                    "no IP lockout or blacklist issued"
+                event = "legacy_login_threshold",
             }
         )
 
         if not ok or result == false then
-            ngx.log(
-                ngx.ERR,
-                "[BRUTE_FORCE] Observation alert failed: ",
-                tostring(result)
-            )
+            ngx.log(ngx.ERR, "[BRUTE_FORCE] Observation alert failed")
         end
     end
 
@@ -319,11 +277,7 @@ function _M.record_successful_login(ctx)
     local red, err = redis_helper.get_redis(0)
 
     if not red then
-        ngx.log(
-            ngx.WARN,
-            "[BRUTE_FORCE] Redis unavailable when recording successful login: ",
-            tostring(err)
-        )
+        ngx.log(ngx.WARN, "[BRUTE_FORCE] Redis unavailable when recording successful login")
         return false
     end
 
@@ -339,22 +293,11 @@ function _M.record_successful_login(ctx)
     redis_helper.close(red)
 
     if not ok then
-        ngx.log(
-            ngx.ERR,
-            "[BRUTE_FORCE] Failed to record successful login for IP ",
-            ip,
-            ": ",
-            tostring(set_err)
-        )
+        ngx.log(ngx.ERR, "[BRUTE_FORCE] Failed to record successful login")
         return false
     end
 
-    ngx.log(
-        ngx.INFO,
-        "[BRUTE_FORCE] Successful login recorded for IP ",
-        ip,
-        " (failed counter preserved)"
-    )
+    ngx.log(ngx.INFO, "[BRUTE_FORCE] Successful login recorded; failed counter preserved")
 
     return true
 end
@@ -404,11 +347,7 @@ function _M.check_prelogin(ctx)
     local red, err = redis_helper.get_redis(0)
 
     if not red then
-        ngx.log(
-            ngx.ERR,
-            "[BRUTE_FORCE] Redis unavailable at pre-login: ",
-            tostring(err)
-        )
+        ngx.log(ngx.ERR, "[BRUTE_FORCE] Redis unavailable at pre-login")
 
         return nil, "accounting Redis unavailable"
     end
@@ -420,11 +359,7 @@ function _M.check_prelogin(ctx)
     redis_helper.close(red)
 
     if raw == nil then
-        ngx.log(
-            ngx.ERR,
-            "[BRUTE_FORCE] Failure-counter read unavailable: ",
-            tostring(read_err)
-        )
+        ngx.log(ngx.ERR, "[BRUTE_FORCE] Failure-counter read unavailable")
 
         return nil, "accounting counter unavailable"
     end

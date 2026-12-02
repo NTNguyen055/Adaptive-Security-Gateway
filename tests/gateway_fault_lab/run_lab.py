@@ -43,7 +43,7 @@ CASES = [
 ]
 
 SECURITY_JSON_PATH = (
-    "/usr/local/openresty/nginx/logs/security.json.log"
+    "/usr/local/openresty/nginx/logs/security.v2.json.log"
 )
 
 TERMINAL_EXPECTATIONS = {
@@ -245,7 +245,8 @@ def verify_terminal_metrics(before_text, after_text,
         risk_after
     )
 
-    expected_risk_change = 0 if status == 503 else 1
+    # Every case in TERMINAL_EXPECTATIONS exits through a fault path.
+    expected_risk_change = 0
 
     status_change = metric_delta(
         requests_before,
@@ -273,23 +274,9 @@ def verify_terminal_metrics(before_text, after_text,
         f"Unexpected risk histogram delta: {total_risk_change}"
     )
 
-    if status in {403, 429}:
+    for name in ("pass", "block", "limit", "unavailable", "reject", "not_evaluated"):
         require(
-            metric_delta(
-                risk_before, risk_after, action=action
-            ) == 1,
-            "Risk histogram action attribution mismatch"
-        )
-
-    for name in ("pass", "block", "limit", "unavailable"):
-        expected = int(
-            status != 503 and name == action
-        )
-
-        require(
-            metric_delta(
-                risk_before, risk_after, action=name
-            ) == expected,
+            metric_delta(risk_before, risk_after, action=name) == 0,
             f"Unexpected risk histogram delta for action={name}"
         )
 
@@ -379,7 +366,7 @@ def verify_shadow_record(logs, request_id,
 
 def verify_json_record(records, request_id,
                        route, method,
-                       status, action, reason):
+                       status, action, reason, risk_state):
 
     matches = [
         record for record in records
@@ -393,12 +380,33 @@ def verify_json_record(records, request_id,
 
     record = matches[0]
 
+    route_classes = {
+        "/login/": "login",
+        "/doLogin/": "dologin",
+        "/profile/": "profile",
+        "/static/fault-lab.css": "static",
+        "/media/fault-lab.png": "media",
+    }
+
+    require(
+        route in route_classes,
+        "Unexpected fault-lab route"
+    )
+
+    require(
+        not {"client_ip", "path", "user_agent"}.intersection(record),
+        "Raw metadata present in security JSON"
+    )
+
     expected = {
-        "path": route,
+        "schema_version": 3,
+        "route_class": route_classes[route],
         "method": method,
         "status": status,
         "action": action,
         "reason": reason,
+        "decision_source": "login_accounting" if reason == "login_accounting_unavailable" else "fault_guard",
+        "risk_state": risk_state,
     }
 
     for key, value in expected.items():
@@ -407,14 +415,8 @@ def verify_json_record(records, request_id,
             f"Security JSON mismatch for {key}"
         )
 
-    score = record.get("risk_score")
-
-    require(
-        type(score) in (int, float)
-        and math.isfinite(score)
-        and 0 <= score <= 100,
-        "Invalid security JSON risk score"
-    )
+    require("risk_score" in record and record["risk_score"] is None,
+            "Missing/invalid risk must not become a numeric score")
 
     return record
 
@@ -537,7 +539,9 @@ class Lab:
 
         status, action, reason = TERMINAL_EXPECTATIONS[cid]
 
-        # Capture terminal decision and Shadow evidence after log phase.
+        # Terminal diagnostics now run in log phase, after response delivery.
+        self.wait(lambda: "[GATEWAY][DECISION] status=" in self.logs(self.gateway),
+                  cid + " terminal decision")
         logs = self.logs(self.gateway)
 
         request_id = find_terminal_decision(
@@ -549,7 +553,7 @@ class Lab:
             request_id
         )
 
-        (folder / "security.json.log").write_text(
+        (folder / "security.v2.json.log").write_text(
             json_text, encoding="utf-8"
         )
 
@@ -560,7 +564,8 @@ class Lab:
             method,
             status,
             action,
-            reason
+            reason,
+            "unavailable" if cid in {"E2E-10", "E2E-11", "E2E-12"} else "not_evaluated"
         )
 
         # Read Shadow log after the access log becomes visible.
@@ -746,12 +751,8 @@ class Lab:
                     "Terminal expectation status mismatch"
                 )
 
-                find_terminal_decision(
-                    logs,
-                    expected_status,
-                    expected_action,
-                    expected_reason
-                )
+                # The final log phase can complete after curl returns.
+                # verify_observability() waits for the correlated decision.
 
             if not triggers:
                 require("FAULT_LAB_TRIGGER" not in logs and not guard_lines, "Unexpected fault in baseline/recovery")
@@ -850,7 +851,8 @@ def main():
         # Match image bytes to working-tree source; CRLF is normalized only for comparison.
         files = {CONF: ROOT / "nginx/nginx.conf"}
         files.update({LUA + x + ".lua": ROOT / "nginx/lua" / (x + ".lua") for x in (
-            "gateway_fault_guard", "rate_limit", "rate_limit_redis", "risk_engine", "security_shadow",
+            "gateway_fault_guard", "security_terminal", "metrics_labels", "security_event",
+            "rate_limit", "rate_limit_redis", "risk_engine", "security_shadow",
             "ip_blacklist", "xff_guard", "geo_block", "bad_bot", "waf_sqli_xss", "jwt_auth", "redis_helper", "brute_force_login")})
         hashes = {}
         base = None

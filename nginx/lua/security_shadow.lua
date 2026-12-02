@@ -16,9 +16,23 @@ local function enabled()
     return (os.getenv("SECURITY_SHADOW_ENABLED") or "false"):lower() == "true"
 end
 
-local function log_error(message)
-    -- Never propagate a shadow instrumentation error into live enforcement.
-    pcall(ngx.log, ngx.ERR, "[SECURITY_SHADOW] ", tostring(message))
+local SAFE_ERROR_CODES = {
+    start_failed = true,
+    begin_step_failed = true,
+    end_step_failed = true,
+    unregistered_module = true,
+    adapter_finish_failed = true,
+    correlator_crashed = true,
+    correlator_error = true,
+    log_failed = true,
+}
+
+local function log_error(code)
+    if type(code) ~= "string" or not SAFE_ERROR_CODES[code] then
+        code = "instrumentation_failure"
+    end
+
+    pcall(ngx.log, ngx.ERR, "[SECURITY_SHADOW] ", code)
 end
 
 -- Called from trusted init_by_lua_block, never from client-supplied data.
@@ -76,7 +90,7 @@ function M.start(ctx, route)
 
     end)
 
-    if not ok then log_error(err) end
+    if not ok then log_error("start_failed") end
 
 end
 
@@ -93,7 +107,7 @@ function M.run(module, ctx)
             step = result
         else
             state.instrumentation_error = "begin_step_failed"
-            log_error(problem or result)
+            log_error("begin_step_failed")
         end
     else
         state.instrumentation_error = "unregistered_module"
@@ -105,7 +119,7 @@ function M.run(module, ctx)
         local ok, ended, problem = pcall(adapter.end_step, state.trace, step, ctx, result[1])
         if not ok or not ended then
             state.instrumentation_error = "end_step_failed"
-            log_error(problem or ended)
+            log_error("end_step_failed")
         end
     end
     return unpack(result, 1, result.n)
@@ -142,6 +156,7 @@ function M.log()
         local terminal_status = security.gateway_terminal_status
         local legacy_reason = ngx.var.log_security_reason
         local inspection_status = security.waf_inspection_status
+        local terminal = ngx.ctx.asg_terminal
 
         local gateway_faulted =
             security.gateway_degraded == true
@@ -157,6 +172,8 @@ function M.log()
                 " route=", state.route,
                 " request_id=", tostring(ngx.var.request_id or "-"),
                 " expected_status=", tostring(inspection_status),
+                " terminal_action=", terminal and terminal.action or "not_evaluated",
+                " terminal_risk_state=", terminal and terminal.risk_state or "not_evaluated",
                 " final_http=", tostring(ngx.status),
                 " partial=true",
                 " policy_evaluated=false",
@@ -200,9 +217,9 @@ function M.log()
             end
         end
 
-        local report, problem = adapter.finish(state.trace, state.ctx)
+        local report, problem = adapter.finish(state.trace, state.ctx, terminal)
         if not report then
-            log_error("adapter_finish_failed: " .. tostring(problem))
+            log_error("adapter_finish_failed")
             return
         end
 
@@ -254,9 +271,7 @@ function M.log()
                 log_error("correlator_crashed")
 
             elseif not summary then
-                log_error(
-                    "correlator_error: " .. tostring(correlation_err)
-                )
+                log_error("correlator_error")
 
             elseif summary.notify then
                 ngx.log(
@@ -290,12 +305,29 @@ function M.log()
             old_action, old_status = "THROTTLE", 429
         end
 
+        if terminal then
+            if terminal.action == "pass" then
+                old_action, old_status = "ALLOW", nil
+            elseif terminal.action == "block" then
+                old_action, old_status = "BLOCK_REQUEST", 403
+            elseif terminal.action == "limit" then
+                old_action, old_status = "THROTTLE", 429
+            elseif terminal.action == "unavailable" then
+                old_action, old_status = "UNAVAILABLE", 503
+            else
+                log_error("adapter_finish_failed")
+                return
+            end
+        end
+
         local status_diff = (old_status ~= policy.http_status)
         local action_diff = (old_action ~= policy.action)
         -- Some legacy reasons (risk_block/risk_limit/other) have no deterministic
         -- policy equivalent; report them as unmapped, not as mismatches.
         local comparable = type(legacy_reason) == "string"
             and legacy_reason ~= "-" and legacy_reason ~= ""
+            and legacy_reason ~= "none"
+            and legacy_reason ~= "no_gateway_decision"
             and legacy_reason ~= "risk_block" and legacy_reason ~= "risk_limit"
             and legacy_reason ~= "other"
         local reason_diff = comparable and
@@ -368,11 +400,12 @@ function M.log()
             " errors=", #report.errors,
             " error_codes=", (#error_codes > 0)
                 and table.concat(error_codes, ",") or "-",
+            " terminal_risk_state=", terminal and terminal.risk_state or "not_evaluated",
             " final_http=", final_http
         )
     end)
 
-    if not ok then log_error(err) end
+    if not ok then log_error("log_failed") end
 end
 
 return M

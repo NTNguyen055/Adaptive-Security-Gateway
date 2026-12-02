@@ -86,7 +86,7 @@ class ObservabilityHelperTests(unittest.TestCase):
                 decision_count=1, risk_count=None):
 
         if risk_count is None:
-            risk_count = int(status != 503)
+            risk_count = 0
 
         return "\n".join([
             f'nginx_http_requests_total'
@@ -202,7 +202,7 @@ class ObservabilityHelperTests(unittest.TestCase):
             "", text, 403, "block", "waf_sqli"
         )
 
-        self.assertEqual(result["risk_histogram_delta"], 1)
+        self.assertEqual(result["risk_histogram_delta"], 0)
 
     def test_preserved_limit_metrics(self):
         text = self.metrics(
@@ -213,7 +213,7 @@ class ObservabilityHelperTests(unittest.TestCase):
             "", text, 429, "limit", "rate_limit_hard"
         )
 
-        self.assertEqual(result["risk_histogram_delta"], 1)
+        self.assertEqual(result["risk_histogram_delta"], 0)
 
     def test_terminal_decision_requires_unique_record(self):
         line = (
@@ -268,13 +268,16 @@ class ObservabilityHelperTests(unittest.TestCase):
 
     def test_security_json_terminal_correlation(self):
         text = (
-            '{"request_id":"' + self.request_id + '",'
-            '"path":"/login/",'
+            '{"schema_version":3,'
+            '"request_id":"' + self.request_id + '",'
+            '"route_class":"login",'
             '"method":"GET",'
             '"status":503,'
             '"action":"unavailable",'
             '"reason":"login_accounting_unavailable",'
-            '"risk_score":0}'
+            '"decision_source":"login_accounting",'
+            '"risk_state":"not_evaluated",'
+            '"risk_score":null}'
         )
 
         records = parse_security_json(text)
@@ -286,7 +289,8 @@ class ObservabilityHelperTests(unittest.TestCase):
             "GET",
             503,
             "unavailable",
-            "login_accounting_unavailable"
+            "login_accounting_unavailable",
+            "not_evaluated"
         )
 
         self.assertEqual(record["status"], 503)
@@ -299,7 +303,8 @@ class ObservabilityHelperTests(unittest.TestCase):
                 "GET",
                 503,
                 "unavailable",
-                "login_accounting_unavailable"
+                "login_accounting_unavailable",
+                "not_evaluated"
             )
 
 if __name__ == '__main__':

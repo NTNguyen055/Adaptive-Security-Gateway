@@ -12,8 +12,12 @@ local REASON_PRIORITY = {
 }
 
 function _M.action(value)
-    if value == "block" or value == "limit" then return value end
-    return "pass"
+    if value == "pass" or value == "block" or value == "limit"
+        or value == "reject" or value == "unavailable"
+    then
+        return value
+    end
+    return "not_evaluated"
 end
 
 function _M.reason(signals, action)

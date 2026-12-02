@@ -23,11 +23,23 @@ ngx = {
     WARN = 4,
     INFO = 6,
     null = {},
+
     now = function()
         return 1000
     end,
+
     var = { realip_remote_addr = ip, remote_addr = ip },
-    log = function(...) end,
+
+    log = function(level, ...)
+        local parts = {}
+
+        for index = 1, select("#", ...) do
+            parts[index] = tostring(select(index, ...))
+        end
+
+        state.logs[#state.logs + 1] =
+            table.concat(parts)
+    end,
 }
 
 local red = {}
@@ -122,6 +134,7 @@ end
 local function reset()
     state = {
         kv = {},
+        logs = {},
         reads = 0,
         writes = 0,
         connects = 0,
@@ -149,10 +162,31 @@ end
 
 local function case(name, fn)
     reset()
-    local ok, err = pcall(fn)
+
+    local ok, err = pcall(function()
+        fn()
+
+        local output = table.concat(state.logs, "\n")
+
+        local forbidden = {
+            ip,
+            "connection refused",
+            "read timeout",
+            "write timeout",
+        }
+
+        for _, value in ipairs(forbidden) do
+            check(
+                output:find(value, 1, true) == nil,
+                "sensitive metadata present in Risk Engine log"
+            )
+        end
+    end)
+
     if ok then
         passed = passed + 1
         print("PASS  " .. name)
+
     else
         failed = failed + 1
         print("FAIL  " .. name .. ": " .. tostring(err))

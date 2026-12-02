@@ -386,6 +386,61 @@ case("Pipeline rejects malformed module list", function()
     check(guard.run_pipeline(ctx(), nil, shadow, good_risk) == 503, "invalid module list passed")
 end)
 
+case("Module exception does not expose sensitive metadata", function()
+    local marker = "ASG_PRIVATE_MODULE_ERROR_7F31"
+    local request = ctx()
+
+    local status = guard.run_module(
+        jwt,
+        request,
+        failing_shadow(marker)
+    )
+
+    check(status == 503, "required control did not fail closed")
+
+    check(
+        request.security.gateway_degraded == true,
+        "degradation state missing"
+    )
+
+    local output = table.concat(logs, "\n")
+
+    check(
+        output:find("module=jwt_auth", 1, true) ~= nil,
+        "fault attribution missing"
+    )
+
+    check(
+        output:find(marker, 1, true) == nil,
+        "raw module exception leaked"
+    )
+end)
+
+case("Risk exception does not expose sensitive metadata", function()
+    local marker = "ASG_PRIVATE_RISK_ERROR_7F32"
+    local request = ctx()
+
+    local status = guard.run_risk(request, {
+        run = function()
+            error(marker)
+        end,
+    })
+
+    check(status == 503, "risk failure did not fail closed")
+
+    local output = table.concat(logs, "\n")
+
+    check(
+        output:find("module=risk_engine", 1, true) ~= nil,
+        "fault attribution missing"
+    )
+
+    check(
+        output:find(marker, 1, true) == nil,
+        "raw risk exception leaked"
+    )
+end)
+
 print(
     string.format(
         "Gateway Fault Guard tests: %d passed, %d failed, %d total",

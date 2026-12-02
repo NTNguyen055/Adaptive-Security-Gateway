@@ -93,7 +93,7 @@ def doLogin(request):
             admission = accounting.admit(client_ip, email)
 
         except (AccountingError, ValueError):
-            logger.exception(
+            logger.error(
                 "[LOGIN_ACCOUNTING] Admission failed"
             )
             return authentication_unavailable()
@@ -147,7 +147,7 @@ def doLogin(request):
             )
 
         except (AccountingError, ValueError):
-            logger.exception(
+            logger.error(
                 "[LOGIN_ACCOUNTING] Finalization failed"
             )
             return authentication_unavailable()
@@ -159,8 +159,7 @@ def doLogin(request):
 
         if not confirmed:
             logger.error(
-                "[LOGIN_ACCOUNTING] Unexpected finalization: %s",
-                result,
+                "[LOGIN_ACCOUNTING] Unexpected finalization"
             )
             return authentication_unavailable()
 
@@ -229,7 +228,6 @@ def PROFILE_UPDATE(request):
         last_name = request.POST.get('last_name')
         email = request.POST.get('email')
         username = request.POST.get('username')
-        print(profile_pic)
 
         try:
             customuser = CustomUser.objects.get(id = request.user.id)

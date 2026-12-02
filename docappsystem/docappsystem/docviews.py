@@ -25,6 +25,10 @@ from django.views.decorators.http import (
     require_safe,
 )
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 # View đăng ký bác sĩ
 @require_http_methods(["GET", "POST"])
 def DOCSIGNUP(request):
@@ -169,8 +173,11 @@ def View_Appointment(request):
 
         context = {'view_appointment': view_appointment}
 
-    except Exception as e:
-        context = {'error_message': str(e)}
+    except Exception:
+        logger.error("Appointment listing unavailable")
+        context = {
+            "error_message": "Unable to load appointments. Please try again later.",
+        }
 
     return render(request, 'doc/view_appointment.html', context)
 

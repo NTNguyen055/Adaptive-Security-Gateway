@@ -176,8 +176,8 @@ case("High scanner risk creates bounded reputation without an IP ban", function(
     check(ttl("risk:v1:" .. ip) == 7200,
         "Elevated reputation TTL must be 7200 seconds")
 
-    check(#state.alerts == 1,
-        "High scanner risk alert expected")
+    check(#state.alerts == 0,
+        "Risk Engine must not send direct notifications")
 end)
 
 case("moderate scanner creates bounded reputation but no ban", function()

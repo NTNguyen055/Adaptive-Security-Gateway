@@ -108,7 +108,17 @@ ngx = {
     time = function()
         return state.now
     end,
-    log = function(...) end,
+
+    log = function(level, ...)
+        local parts = {}
+
+        for index = 1, select("#", ...) do
+            parts[index] = tostring(select(index, ...))
+        end
+
+        state.logs[#state.logs + 1] =
+            table.concat(parts)
+    end,
 }
 
 function ngx.req.clear_header(name)
@@ -141,6 +151,7 @@ local function reset()
     state.now = 1000
     state.secret = "test-secret"
     state.headers = {}
+    state.logs = {}
     state.load_calls = 0
     state.verify_calls = 0
     ngx.shared.jwt_cache = new_cache()
@@ -166,6 +177,22 @@ end
 local function eq(actual, expected, name)
     if actual ~= expected then
         error((name or "value") .. " expected=" .. tostring(expected) .. " actual=" .. tostring(actual), 2)
+    end
+end
+
+local function check_log_privacy(expected, forbidden)
+    local output = table.concat(state.logs, "\n")
+
+    ok(
+        output:find(expected, 1, true) ~= nil,
+        "expected security event missing"
+    )
+
+    for _, value in ipairs(forbidden) do
+        ok(
+            output:find(value, 1, true) == nil,
+            "sensitive metadata present in explicit log"
+        )
     end
 end
 
@@ -287,6 +314,68 @@ local tests = {
             local ctx = call("wrong.alg.token")
             ok(ctx.security.block and ctx.security.jwt_alg_attack)
             eq(state.verify_calls, 0, "should reject before verification")
+        end,
+    },
+    {
+        "missing JWT does not expose request metadata",
+        function()
+            local marker = "ASG_PRIVATE_ROUTE_7F31"
+            local ip = "192.0.2.91"
+
+            local ctx = call(
+                nil,
+                ip,
+                "/api/" .. marker
+            )
+
+            ok(ctx.security.block and ctx.security.jwt_missing)
+
+            check_log_privacy(
+                "[JWT] Missing token",
+                { ip, marker }
+            )
+        end,
+    },
+    {
+        "invalid JWT does not expose validation details",
+        function()
+            local ip = "192.0.2.92"
+            local ctx = call("invalid.sig.value", ip)
+
+            ok(ctx.security.block and ctx.security.jwt_invalid)
+
+            check_log_privacy(
+                "[JWT] Invalid signature",
+                {
+                    ip,
+                    "invalid.sig.value",
+                    "synthetic invalid signature",
+                }
+            )
+        end,
+    },
+    {
+        "cached JWT replay does not expose IP identity",
+        function()
+            local original_ip = "192.0.2.93"
+            local changed_ip = "192.0.2.94"
+
+            call("valid.token.sig", original_ip)
+
+            local ctx, headers =
+                call("valid.token.sig", changed_ip)
+
+            ok(ctx.security.block and ctx.security.jwt_replay)
+            eq(headers["X-User-ID"], nil, "replay identity")
+
+            check_log_privacy(
+                "[JWT] Cached token IP mismatch",
+                {
+                    original_ip,
+                    changed_ip,
+                    "valid.token.sig",
+                }
+            )
         end,
     },
 }

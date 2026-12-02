@@ -57,6 +57,18 @@ package.loaded.redis_helper = {
     end,
 }
 
+package.loaded.telegram_alert = {
+    send = function(payload)
+        state.alerts[#state.alerts + 1] = payload
+
+        if state.alert_crash then
+            error("synthetic notification failure")
+        end
+
+        return true
+    end,
+}
+
 local writer = assert(loadfile(source))()
 
 local function verified_candidate()
@@ -86,6 +98,7 @@ end
 local function reset()
     state = {
         evals = {},
+        alerts = {},
         connections = 0,
         pooled = 0,
         closed = 0,
@@ -192,47 +205,81 @@ end)
 
 test("Verified campaign creates exactly one bounded Redis key", function()
     trusted(verified_candidate)
+
     local result, err = writer.issue_verified({})
+
     assert(err == nil and result.status == "ISSUED")
     assert(result.ttl_seconds == 300)
+
     assert(#state.evals == 1 and state.pooled == 1 and state.closed == 0)
     assert(state.cache_deleted[1] == "bl:" .. ip)
+
+    assert(#state.alerts == 1)
+    assert(state.alerts[1].event == "authorized_ip_ban")
+    assert(state.alerts[1].ip == ip)
+    assert(state.alerts[1].ttl == 300)
 end)
 
 test("Existing ban is not renewed or overwritten", function()
     trusted(verified_candidate)
     state.eval_reply = 0
+
     local result, err = writer.issue_verified({})
+
     assert(err == nil and result.status == "ALREADY_ACTIVE")
     assert(#state.cache_deleted == 0 and state.pooled == 1)
+    assert(#state.alerts == 0)
 end)
 
 test("Redis connection failure never claims issuance", function()
     trusted(verified_candidate)
     state.redis_down = true
+
     local result, err = writer.issue_verified({})
+
     assert(result == nil and err:find("ban_storage_unavailable:", 1, true))
     assert(#state.evals == 0 and #state.cache_deleted == 0)
+    assert(#state.alerts == 0)
 end)
 
 test("Redis EVAL failure discards connection and fails closed", function()
     trusted(verified_candidate)
     state.eval_error = true
+
     local result, err = writer.issue_verified({})
+
     assert(result == nil and err:find("ban_storage_unconfirmed:", 1, true))
     assert(state.closed == 1 and state.pooled == 0)
     assert(#state.cache_deleted == 0)
+    assert(#state.alerts == 0)
 end)
 
 test("Malformed Redis EVAL response never claims success", function()
     trusted(verified_candidate)
     state.eval_reply = "OK"
+
     local result = writer.issue_verified({})
+
     assert(result == nil and state.closed == 1)
+    assert(#state.alerts == 0)
+end)
+
+test("Notification failure cannot undo confirmed issuance", function()
+    trusted(verified_candidate)
+    state.alert_crash = true
+
+    local result, err = writer.issue_verified({})
+
+    assert(err == nil)
+    assert(result.status == "ISSUED")
+    assert(#state.evals == 1)
+    assert(#state.alerts == 1)
+    assert(state.cache_deleted[1] == "bl:" .. ip)
 end)
 
 package.loaded.security_correlator = nil
 print(string.format("IP Ban Issuer tests: %d passed, %d failed, %d total", passed, failed, passed + failed))
+
 if failed > 0 then
     os.exit(1)
 end

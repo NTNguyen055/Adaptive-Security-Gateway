@@ -43,6 +43,8 @@ gateway_suite() {
     'test_risk_redis_failure:risk_engine'
     'test_risk_reputation_ttl:risk_engine'
     'test_gateway_fault_guard:gateway_fault_guard'
+    'test_security_terminal:security_terminal'
+    'test_behavior_observer:behavior_observer'
   )
 
   local suites=0 total=0 entry test_name source_name

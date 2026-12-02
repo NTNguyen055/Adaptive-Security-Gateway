@@ -284,7 +284,7 @@ class LoginAccounting:
             )
         if result in ('BACKOFF', 'SATURATED'):
             return Admission(result)
-        raise AccountingError(f'Unexpected admission result: {result}')
+        raise AccountingError('Unexpected admission result')
 
     def finalize(
         self, client_ip: str, email: str, token: str, outcome: str
@@ -307,6 +307,10 @@ class LoginAccounting:
             )
         except (redis.RedisError, ValueError, TypeError) as exc:
             raise AccountingError('Finalization state unavailable') from exc
-        if result == 'DUPLICATE' or result.startswith('OK:'):
+
+        if isinstance(result, str) and (
+            result == 'DUPLICATE' or result.startswith('OK:')
+        ):
             return result
-        raise AccountingError(f'Finalization not confirmed: {result}')
+
+        raise AccountingError('Finalization not confirmed')

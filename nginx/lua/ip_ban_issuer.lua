@@ -71,12 +71,14 @@ local function notify_l1(ip)
     end
 end
 
-local function audit(level, code, ip, incident, ttl)
+local function audit(level, code, _ip, _incident, ttl)
     if ngx and ngx.log then
-        ngx.log(level, "[AUTHORIZED_BAN] outcome=", code,
-            " ip=", tostring(ip or "unknown"),
-            " incident=", tostring(incident or "none"),
-            " ttl=", tostring(ttl or 0))
+        ngx.log(
+            level,
+            "[AUTHORIZED_BAN]",
+            " outcome=", code,
+            " ttl=", tostring(ttl or 0)
+        )
     end
 end
 
@@ -137,6 +139,24 @@ function M.issue_verified(incident)
 
     notify_l1(ip)
     audit(ngx.WARN, "ISSUED", ip, incident_id, ttl)
+
+    -- Notify only after confirmed issuance.
+    -- Notification failure cannot undo a committed ban.
+    local alert_ok, alert_result = pcall(function()
+        return require("telegram_alert").send({
+            ip = ip,
+            event = "authorized_ip_ban",
+            ttl = ttl,
+        })
+    end)
+
+    if not alert_ok or alert_result == false then
+        ngx.log(
+            ngx.ERR,
+            "[AUTHORIZED_BAN] Notification failed"
+        )
+    end
+
     return {
         status = "ISSUED",
         ip = ip,

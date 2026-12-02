@@ -27,7 +27,7 @@ local function get_limiter()
     local l, err = limit_req.new("limit_req_store", cfg.rate, cfg.burst)
     
     if not l then
-        ngx.log(ngx.ERR, "[RATE_LIMIT] Init failed: ", err)
+        ngx.log(ngx.ERR, "[RATE_LIMIT] Init failed")
         return nil
     end
 
@@ -73,22 +73,15 @@ function _M.run(ctx)
 
             table.insert(ctx.security.signals, "rate_limit_hard")
 
-            ngx.log(
-                ngx.WARN,
-                "[RATE_LIMIT] HARD Block ip=",
-                ip
-            )
+            ngx.log(ngx.WARN, "[RATE_LIMIT] HARD Block")
+
             return
         end
 
         -- Operational failure, not evidence of abusive traffic.
         ctx.security.local_rl_error = true
 
-        ngx.log(
-            ngx.ERR,
-            "[RATE_LIMIT] Error: ",
-            tostring(err)
-        )
+        ngx.log(ngx.ERR, "[RATE_LIMIT] Limiter unavailable")
 
         return
     end
@@ -102,10 +95,8 @@ function _M.run(ctx)
 
         ngx.log(
             ngx.WARN,
-            "[RATE_LIMIT] BURST Block ip=",
-            ip,
-            " delay_ms=",
-            string.format("%.0f", delay * 1000)
+            "[RATE_LIMIT] BURST Block",
+            " delay_ms=", string.format("%.0f", delay * 1000)
         )
         return
     end

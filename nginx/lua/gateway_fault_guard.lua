@@ -1,4 +1,4 @@
--- P0.5.4: centralized exception policy for trusted Gateway module calls.
+-- Centralized exception policy for trusted Gateway module calls.
 -- No Redis writes, blacklist mutations, ngx.exit, or Telegram calls.
 -- Keep module failures separate from malicious-client evidence.
 -- LuaJIT / Lua 5.1 compatible.
@@ -52,11 +52,17 @@ local function prior_denial(ctx)
     return nil
 end
 
-local function log_failure(scope, name, err)
-    -- Logs are internal only. Never place exception strings into HTTP responses.
-    pcall(ngx.log, ngx.ERR,
-        "[GATEWAY][FAULT][", scope, "] module=", tostring(name),
-        " error=", tostring(err))
+local function log_failure(scope, name, _err)
+    -- Preserve bounded fault metadata without exposing raw exceptions.
+    pcall(
+        ngx.log,
+        ngx.ERR,
+        "[GATEWAY][FAULT][",
+        scope,
+        "] module=",
+        name,
+        " error=control_failure"
+    )
 end
 
 local function mark_fault(ctx, name)
@@ -134,10 +140,16 @@ function M.run_risk(ctx, engine)
     if not valid_security(ctx) or type(engine) ~= "table"
         or type(engine.run) ~= "function" then
         log_failure("risk", "risk_engine", "invalid_gateway_contract")
+        mark_fault(ctx, "risk_engine")
         return prior_denial(ctx) or 503
     end
+    ctx.security.risk_evaluation_started = true
+    ctx.security.risk_evaluation_completed = false
     local ok, err = pcall(engine.run, ctx)
-    if ok then return nil end
+    if ok then
+        ctx.security.risk_evaluation_completed = true
+        return nil
+    end
     log_failure("risk", "risk_engine", err)
     mark_fault(ctx, "risk_engine")
     return prior_denial(ctx) or 503

@@ -220,7 +220,7 @@ esac
 access=""
 for attempt in {1..12}; do
     if access="$(docker exec "$gateway_id" grep -F "\"request_id\":\"$request_id\"" \
-        /usr/local/openresty/nginx/logs/security.json.log)"; then
+        /usr/local/openresty/nginx/logs/security.v2.json.log)"; then
         break
     else
         [[ $? -eq 1 ]] || fail 'Access log read error'
@@ -234,15 +234,36 @@ import re
 import sys
 
 record = json.load(sys.stdin)
-expected = {"request_id": sys.argv[1], "client_ip": sys.argv[2],
-            "path": "/profile/update/", "method": "POST", "status": 302}
-assert all(record.get(k) == v for k, v in expected.items()), "Access identity mismatch"
+
+expected = {
+    "schema_version": 3,
+    "request_id": sys.argv[1],
+    "route_class": "profile_update",
+    "method": "POST",
+    "status": 302,
+}
+
+assert all(
+    record.get(key) == value
+    for key, value in expected.items()
+), "Access identity mismatch"
+
+assert not {
+    "client_ip",
+    "path",
+    "user_agent",
+}.intersection(record), "Raw metadata present in access record"
+
 assert re.fullmatch(r"[0-9]+\.[0-9]{3}", record.get("upstream_time_seconds", "")), "Missing upstream"
-assert record.get("action") not in ("block", "limit", "unavailable"), "Unexpected enforcement"
+assert record.get("action") == "pass", "Unexpected enforcement"
+
 print("PASS HTTPS upload correlated with upstream response")
-' "$request_id" "$ip" || fail 'Access evidence mismatch'
+' "$request_id" || fail 'Access evidence mismatch'
+
 app_helper verify "$run" "$session"
+
 [[ "$(redis_cli EXISTS "risk:v1:$ip" "risk:v1:last_seen:$ip" \
     "blacklist:$ip" "ban:v2:ip:$ip")" == 0 ]] || fail 'Unexpected reputation or ban state'
+
 [[ "$(redis_cli SISMEMBER blacklist_ips "$ip")" == 0 ]] || fail 'Unexpected manual ban'
 printf 'PASS HTTPS multipart request_id=%s; no reputation or ban state\n' "$request_id"

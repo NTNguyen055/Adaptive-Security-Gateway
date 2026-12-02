@@ -1,4 +1,4 @@
--- P0.2.4-A2: in-process normalizer for existing OpenResty security modules.
+-- In-process normalizer for existing OpenResty security modules.
 -- PASSIVE / SHADOW ONLY. Do not use this module to replace live enforcement yet.
 -- No ngx, Redis, HTTP, network, or global state. LuaJIT / Lua 5.1 compatible.
 -- Capture a detector's output immediately after its protected pcall returns;
@@ -299,7 +299,7 @@ end
 
 -- Call after modules and risk_engine to produce a compare-only report.
 -- No live response/header/Redis/blacklist writes occur here.
-function M.finish(trace, ctx)
+function M.finish(trace, ctx, terminal)
     if type(trace) ~= "table" or type(ctx) ~= "table"
         or type(ctx.security) ~= "table" or trace.pending then
         return nil, "invalid_report_state"
@@ -315,8 +315,13 @@ function M.finish(trace, ctx)
     if trace.ban_origin then
         ip_ban = {active=true, verified=true, origin=trace.ban_origin}
     end
-    local score = security.risk_final
-    if score == nil then score = security.risk end
+    local score
+    if terminal then
+        score = terminal.score
+    else
+        score = security.risk_final
+        if score == nil then score = security.risk end
+    end
     local input = {
         signals=trace.signals,
         required_control_failed=trace.required_control_failed,
