@@ -2,11 +2,12 @@
 
 **Đề tài:** Nghiên cứu giải pháp Adaptive Security Gateway phòng chống tấn công lớp 7 dựa trên OpenResty và Machine Learning
 **English:** Research on an Adaptive Security Gateway Solution for Defending Against Layer 7 Attacks Based on OpenResty and Machine Learning
-**Phiên bản kế hoạch:** 2.4 — cập nhật ngày 02/12/2026 (GMT+7)
+**Phiên bản kế hoạch:** 2.5 — cập nhật ngày 02/12/2026 (GMT+7)
 **Repository:** https://github.com/NTNguyen055/Adaptive-Security-Gateway
 **Nhánh phát triển:** `feature/p0-security-baseline`
-**Checkpoint hiện tại:** [`6dccf966b118353081a95253d1b25956aed1d27b`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/6dccf966b118353081a95253d1b25956aed1d27b) — P0.6 source đã push; final LOCAL tests ngày 01/12/2026.
-**Công việc tiếp theo:** Chốt hồ sơ P0.6 → P0.7 Rule-Based Security Benchmark → P0.8 Baseline Versioning & Acceptance.
+**Checkpoint source P0.6 (LOCAL):** [`6dccf966b118353081a95253d1b25956aed1d27b`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/6dccf966b118353081a95253d1b25956aed1d27b) — final LOCAL tests ngày 01/12/2026.
+**Checkpoint CI đã nghiệm thu:** [`207da31863ec32f7344479b2f08429fd310b67ea`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/207da31863ec32f7344479b2f08429fd310b67ea) — Jenkins PR-29 #10 SUCCESS, artifacts verified ngày 02/12/2026.
+**Công việc tiếp theo:** P0.7.1 Benchmark Protocol & Environment — READY/NEXT; hoàn tất owner review và commit/push hồ sơ P0.6 song song → P0.7 Rule-Based Security Benchmark → P0.8 Baseline Versioning & Acceptance.
 
 > **Quy tắc trạng thái:** `PASS` chỉ áp dụng cho phạm vi có bằng chứng kiểm thử; `TECHNICAL PASS (LOCAL/SHADOW/CI)` nêu rõ môi trường; `FORMAL PENDING` còn xác nhận/hồ sơ; `CODE/REPORTED` có source hoặc kết quả lịch sử chưa nghiệm thu lại; `OPEN` chưa đạt gate; `PLANNED` chưa triển khai. Feature checkpoint không đồng nghĩa đã merge `develop`/`main`, đã release production hoặc đã đạt Baseline Ready. Người thực hiện tự sửa, kiểm thử, commit, push và merge; trợ lý chỉ đọc/review GitHub.
 
@@ -28,7 +29,7 @@ Rule-Based là lớp bảo vệ độc lập; ML không là single point of fail
 
 | Giai đoạn gốc | Workstream | Trọng tâm | Trạng thái 02/12/2026 |
 |---|---|---|---|
-| GĐ1 — Rule-Based Security Baseline | P0 | Authorization, NAT-aware security, CSRF, CI, risk, WAF/privacy, benchmark | P0.1–P0.6 technical PASS theo phạm vi; P0.6 source đã push, hồ sơ chờ xác nhận; P0.7–P0.8 OPEN |
+| GĐ1 — Rule-Based Security Baseline | P0 | Authorization, NAT-aware security, CSRF, CI, risk, WAF/privacy, benchmark | P0.1–P0.6 technical PASS theo phạm vi; P0.6 LOCAL + CI và artifacts PASS, formal closure pending; P0.7.1 READY/NEXT, P0.8 OPEN |
 | GĐ2 — AWS Deployment & Operations | P1 | Preflight, vận hành, recovery, rollback, monitoring, chi phí | Có nền tảng source và lịch sử vận hành; cần nghiệm thu chọn lọc |
 | GĐ3 — ML Research & Hybrid | P2 + P3 + P4 | Dataset/feature → training → inference + Adaptive Decision | Có observer aggregate và reference contract; collector, dataset, model và adaptive enforcement PLANNED |
 | GĐ4 — Experiments & Thesis | P5 | E1–E5; A/B/C0/C1/D; luận văn, slide, demo | Thiết kế đã xác định, chưa có kết quả cuối |
@@ -53,14 +54,17 @@ Rule-Based là lớp bảo vệ độc lập; ML không là single point of fail
 | P0.4 — CI & Regression | Jenkins PR-29 #1, source `8786e191955f6087ed0ca6f6ccf63251c7f5dc54`; 18 Lua suites/299 checks, Django 102 PASS/12 skips, CI negative contract 5/5 | TECHNICAL PASS theo revision lịch sử |
 | P0.5 — Risk & Fault Handling | Rollback `1cce9d5`; `71eafdf7503d5af21cd541f63487eef492a2e5cc`; Jenkins PR-29 #6 SUCCESS, 8 successful/6 skipped/0 failed, 142 archived files | LOCAL + CI TECHNICAL PASS; báo cáo hiện ghi formal closure pending |
 | P0.6 — WAF hardening | `266c6def33aa2bc17f8854211a156611010686bf` | Checkpoint detector/inspection/pipeline |
-| P0.6 — Final source | `6dccf966b118353081a95253d1b25956aed1d27b`; 69 files (40 modified, 29 new), +7.251/−1.019 | Source push verified; SCOPED LOCAL TECHNICAL PASS, hồ sơ chờ commit/owner acceptance |
-| LOCAL cuối P0.6 | Candidate `sha256:565033e94352cd0548b806809fd0d1caa72c53369d69207241a258107fa4f8c3`; final WAF, auth, upload, health PASS | Không phải production/CI acceptance |
+| P0.6 — Final source | `6dccf966b118353081a95253d1b25956aed1d27b`; 69 files (40 modified, 29 new), +7.251/−1.019 | Source push verified; SCOPED LOCAL TECHNICAL PASS tại checkpoint lịch sử; CI acceptance ở revision sau |
+| LOCAL cuối P0.6 | Candidate `sha256:565033e94352cd0548b806809fd0d1caa72c53369d69207241a258107fa4f8c3`; final WAF, auth, upload, health PASS | LOCAL scope, không phải production |
+| CI remediation #8 → #9 | `35707dd` parity FAIL; `9259a0c` runtime-aware runners, CI unit PASS nhưng Redis readiness FAIL | Hai lỗi test infrastructure, đã khắc phục tại #10 |
+| P0.6 — CI acceptance #10 | `207da31863ec32f7344479b2f08429fd310b67ea`; 30 suites/32 invocations/699 cases, Django 119 PASS/12 skips, 52 preflight tests, fault lab 17/17, observability 12/12 | CI TECHNICAL PASS; 8 successful/6 conditional skips/0 failing |
+| P0.6 — Artifact verification | `BuildArtifacts.zip`, 142 files; source/image identity, summary và raw evidence khớp; SHA-256 trong report mục 9.1 | ARTIFACT VERIFICATION PASS; owner acknowledgement và docs v1.1/v2.5 commit/push pending |
 
 Các báo cáo nghiệm thu là nguồn chi tiết theo từng mốc, không cộng các bộ regression lặp lại thành số lượng tests độc lập. Hồ sơ P0.2 đã hợp nhất Security Correlator, P0.3 đã hợp nhất HTTP Method Inventory, P0.5 đã hợp nhất Risk Configuration Policy và HTTPS Fault Lab. Không tiếp tục tham chiếu các file độc lập đã được hợp nhất như thể chúng còn tồn tại.
 
 ### II.2. Những điều chưa được phép tuyên bố
 
-- P0.6 chưa có combined CI status mới được trả về ngày 02/12. Jenkins SUCCESS của P0.5 không chuyển sang commit mới. `tests/run-unit.sh` hiện có 21 LuaJIT suites; WAF runner riêng 9 invocations; các lab/privacy/lifecycle/reference suites cần kiểm tra CI wiring tại P0.8.
+- P0.6 CI PASS áp dụng cho PR head `207da318` (PR-29 #10); 30 suites/32 invocations gồm WAF 9 invocations, terminal/observer/privacy/runtime tests. Không suy ra full CI coverage của tất cả manual labs, real auth/upload, feature reference, privacy/lifecycle hoặc 12 Django opt-in skips. P0.8 xác minh lại coverage và evidence trên revision baseline cuối; không dùng SUCCESS lịch sử cho SHA khác.
 - WAF FPR 0% và recall 100% chỉ trên corpus tuning/regression; 4 diagnostic probes vẫn match. Chưa có held-out WAF evaluation hoặc benchmark tải lớn.
 - Native Nginx context (LOG-03) vẫn REVIEW; dữ liệu restricted audit không phải dữ liệu huấn luyện. Scheduler Ready sau final deployment chưa chứng minh chu kỳ mới hoặc vận hành dài hạn.
 - Behavioral metrics là aggregate observations, không phải per-client windows hoặc model predictions. `feature_reference.py` kiểm chứng semantics trên synthetic fixtures, chưa có dataset thật.
@@ -76,10 +80,10 @@ Các báo cáo nghiệm thu là nguồn chi tiết theo từng mốc, không c�
 | P0.1 | Authorization, profile/password, POST-only update | PASS | Giữ regression |
 | P0.2 | Login HTTP contract, NAT-aware V3, authorized ban, correlator Shadow | FORMAL PASS LOCAL/SHADOW | Không mở rộng auto ban; production rollout riêng |
 | P0.3 | CSRF, auth methods, session/logout, role/proxy | TECHNICAL PASS LOCAL | Giữ regression |
-| P0.4 | Jenkins CI và fail-closed regression runner | TECHNICAL PASS lịch sử | CI mới tại revision P0.8 |
+| P0.4 | Jenkins CI và fail-closed regression runner | TECHNICAL PASS; CI integration tái xác nhận tại #10 | CI mới tại revision P0.8; mock fail-closed 5/5 LOCAL |
 | P0.5 | Risk, reputation, decay/TTL, fault guard, rollback | TECHNICAL PASS LOCAL + CI | Xác nhận hồ sơ nếu còn formal pending |
-| P0.6 | WAF, privacy, telemetry | TECHNICAL PASS SCOPED LOCAL | Owner residual review và documentation commit |
-| **P0.7** | **Rule-Based Security Benchmark** | **NEXT** | Đo độc lập, performance, legitimate burst, availability |
+| P0.6 | WAF, privacy, telemetry | TECHNICAL PASS SCOPED LOCAL + CI; ARTIFACT PASS | Owner residual review và documentation commit/push (formal closure) |
+| **P0.7** | **Rule-Based Security Benchmark** | **READY / NEXT (.1)** | Đo độc lập, performance, legitimate burst, availability |
 | **P0.8** | **Baseline Versioning & Acceptance** | **OPEN** | CI evidence, config/image manifest, test matrix, owner acceptance và baseline tag |
 
 ### III.1. P0.2 — Kiến trúc và ranh giới an toàn
@@ -107,14 +111,15 @@ Risk request-scoped khác persistent reputation; strict config validation, bound
 | .4.5 Behavioral | 13 reference, 8 verifier, 21 LuaJIT; 15 probes/13 in-scope; 3/3 live | Scoped PASS; 67 bounded label combinations, no per-client history |
 | .4.6 Final review | Finding disposition, source/evidence review, residual risk register | Review complete; owner acceptance pending |
 | .5 Final Integration | 197/197 mandatory WAF checks; 19/19 auth E2E; upload + cleanup PASS; image/health PASS | Final LOCAL PASS 01/12 |
+| CI acceptance bổ sung | PR-29 #10: parity 30/30, 699/699 Gateway, 17/17 fault lab, 142 artifacts verified; 0 failing checks | Scoped CI PASS 02/12; chi tiết remediation/evidence tại report mục 9.1 |
 
-**Source chính:** `6dccf966b118353081a95253d1b25956aed1d27b` push ngày 02/12. Source và test runners nằm trong repository; kết quả từng batch gắn đúng image/checkpoint. Full contract, confusion matrix, findings, runbook và residual risks được chuyển vào [P0.6 Security Acceptance](P0_6_SECURITY_ACCEPTANCE_2026-12-02.md). Behavioral Telemetry Contract version 1 nằm ở mục 8 của báo cáo đó; không nhân bản toàn bộ đặc tả trong kế hoạch.
+**Source chính:** `6dccf966b118353081a95253d1b25956aed1d27b` push ngày 02/12; CI acceptance revision `207da318` sau runtime-aware integration và Redis readiness fixes. Source và test runners nằm trong repository; kết quả từng batch gắn đúng image/checkpoint. Build #10 [Console Output](https://jenkins-datn.duckdns.org/job/asg-multibranch/job/PR-29/10/console) và [Artifacts](https://jenkins-datn.duckdns.org/job/asg-multibranch/job/PR-29/10/artifact/) là evidence tại PR head, không phải production release. Full contract, confusion matrix, findings, runbook và residual risks được chuyển vào [P0.6 Security Acceptance](P0_6_SECURITY_ACCEPTANCE_2026-12-02.md). Behavioral Telemetry Contract version 1 nằm ở mục 8 của báo cáo đó; không nhân bản toàn bộ đặc tả trong kế hoạch.
 
 **Kế thừa sang ML:** Security JSON v3 phân biệt actual enforcement/HTTP outcome và risk `final/partial/not_evaluated/unavailable`; observer độc lập access logs với six pipelines; missing không bằng zero; V3 login outcomes không suy ra từ HTTP 403; không dùng policy/risk/WAF làm ground truth. Per-client collector và windows thật thuộc P2.
 
-### III.4. P0.7 — Rule-Based Security Benchmark (công việc kế tiếp)
+### III.4. P0.7 — Rule-Based Security Benchmark (READY / NEXT)
 
-Mục đích là đo chất lượng baseline đã xây dựng, không tiếp tục tối ưu detector bằng chính test set hoặc coi regression PASS là số liệu hiệu năng. Chỉ dùng synthetic workloads trong LOCAL lab cô lập; freeze source, image, hardware/container resource limits, policy flags, thresholds, traffic seed và tool version trước khi đo.
+Mục đích là đo chất lượng baseline đã xây dựng, không tiếp tục tối ưu detector bằng chính test set hoặc coi regression PASS là số liệu hiệu năng. Bắt đầu P0.7.1 từ source CI checkpoint `207da318`; freeze benchmark revision/image/config riêng và ghi digest/versions thực tế (không mặc định CI image còn tồn tại hoặc rebuild cho kết quả byte-identical). P0.7.1 READY, chưa có protocol/measurements mới được nghiệm thu; formal documentation closure P0.6 không yêu cầu lặp CI đã PASS. Chỉ dùng synthetic workloads trong LOCAL lab cô lập; freeze source, image, hardware/container resource limits, policy flags, thresholds, traffic seed và tool version trước khi đo.
 
 | Bước | Công việc thực hiện | Sản phẩm/gate |
 |---|---|---|
@@ -133,8 +138,8 @@ Mục đích là đo chất lượng baseline đã xây dựng, không tiếp t�
 
 | Bước | Công việc | Điều kiện đóng |
 |---|---|---|
-| P0.8.1 | Kiểm tra final source và CI wiring: 21 LuaJIT suites, WAF `resty` runner, Django, fault/terminal/behavioral/privacy/lifecycle coverage theo mức tự động hóa phù hợp | CI gate phân biệt unit, isolated runtime, manual LOCAL; không bỏ qua lỗi bằng cách parse PASS sai |
-| P0.8.2 | Jenkins chạy revision baseline được chốt; lưu artifacts/source/image identity, log và skip reasons; không triển khai production từ feature branch | CI evidence mới, không tái sử dụng PR-29 #6 cho SHA khác |
+| P0.8.1 | Kiểm tra final source và CI wiring từ baseline đã có 30 LuaJIT/resty suites, 32 invocations; Django, fault/terminal/behavioral/privacy/lifecycle và reference coverage theo mức tự động hóa phù hợp | CI gate phân biệt unit, isolated runtime, manual LOCAL; review skips/gaps; không bỏ qua lỗi bằng cách parse PASS sai |
+| P0.8.2 | Jenkins chạy revision baseline được chốt; lưu artifacts/source/image identity, log và skip reasons; không triển khai production từ feature branch | CI evidence mới, không tái sử dụng PR-29 #6 hoặc #10 cho SHA khác |
 | P0.8.3 | Tổng hợp P0.1–P0.7, owner residual review, baseline config manifest, runbook rollback và data privacy | Báo cáo baseline, hồ sơ P0.6/P0.7, known limitations |
 | P0.8.4 | Chốt commit/tag theo quy ước repo, review PR theo `feature → develop → main`; chỉ merge/release sau gate tương ứng | Baseline Ready có SHA/tag, không mặc định production ready |
 
@@ -286,7 +291,7 @@ Lịch dưới đây là đề xuất để ưu tiên critical path, không ph�
 
 | Khoảng thời gian dự kiến | Critical path | Việc song song | Mốc đầu ra |
 |---|---|---|---|
-| W1 — 02–08/12 | Chốt docs P0.6; P0.7 protocol, independent WAF evaluation, performance/security benchmark; P0.8 CI/versioning | P2 dataset protocol và collector design | Baseline Ready nếu đạt gates; không ép PASS theo ngày |
+| W1 — 02–08/12 | P0.6 CI/artifacts đã PASS 02/12, chốt docs/owner review; P0.7 protocol, independent WAF evaluation, performance/security benchmark; P0.8 CI/versioning | P2 dataset protocol và collector design | Baseline Ready nếu đạt gates; không ép PASS theo ngày |
 | W2 — 09–15/12 | P2 bounded collector, traffic generation, feature extraction, data quality/split | P1 preflight/monitoring/recovery có trọng tâm | Dataset Ready |
 | W3 — 16–22/12 | P3 Random Forest, calibration, independent test; bắt đầu inference service | P1 rollback/restore chọn lọc, chuẩn bị P5 workload | Model Ready + inference candidate |
 | W4 — 23–29/12 | P4 OpenResty integration, off/shadow/enforce, stateful Adaptive Decision, fallback và safety tests | P5 A/B/C0 measurements, tài liệu kỹ thuật | Hybrid Ready trong lab |
@@ -330,8 +335,8 @@ Bản gốc của logs/artifacts được lưu theo quyền truy cập và reten
 
 | Ưu tiên | Hành động | Trạng thái/đầu ra |
 |---|---|---|
-| Ngay | Review hai tài liệu P0.6, xác nhận residual risks và commit/push docs; bỏ contract độc lập nếu còn ở LOCAL sau reference check | Documentation closure pending |
-| Tiếp theo | P0.7.1 benchmark protocol + kiểm kê công cụ/hạ tầng LOCAL | NEXT; không triển khai thêm ML trước khi chốt mục tiêu đo |
+| Ngay (hồ sơ) | Review report v1.1/plan v2.5, owner xác nhận residual risks và commit/push docs; bỏ contract độc lập nếu còn ở LOCAL sau reference check | CI/artifacts PASS; formal documentation closure pending; không cần rerun thủ công chỉ vì docs |
+| Tiếp theo | P0.7.1 benchmark protocol + kiểm kê công cụ/hạ tầng LOCAL | READY/NEXT; freeze source/image/config; không triển khai thêm ML trước khi chốt mục tiêu đo |
 | Sau đó | P0.7.2–.6 independent evaluation, benchmark, evidence | OPEN |
 | Sau P0.7 | P0.8 CI coverage, final baseline version/tag, acceptance | OPEN; chưa Baseline Ready |
 | Song song có giới hạn | P1 production guardrails/recovery và P2 collector/data protocol | PARTIAL/PLANNED; không trì hoãn toàn bộ P2 do AWS |
@@ -341,7 +346,7 @@ Bản gốc của logs/artifacts được lưu theo quyền truy cập và reten
 
 ## IX. NGUỒN TÀI LIỆU VÀ NHẬT KÝ CẬP NHẬT
 
-**Nguồn:** Kế hoạch gốc 4 giai đoạn ngày 29/10/2026, kế hoạch v2.3 tại checkpoint `6dccf96` (blob `060b2413be8634964e2acfc6010230b71e18b908`), các báo cáo P0.2–P0.5 trên GitHub, output LOCAL P0.6 ngày 27/11–01/12, Behavioral Telemetry Contract v1 do chủ dự án cung cấp, review GitHub read-only 02/12. Báo cáo P0.6 mới là nơi lưu toàn bộ contract và evidence inventory. Các source/result lịch sử không phải bằng chứng mới của production.
+**Nguồn:** Kế hoạch gốc 4 giai đoạn ngày 29/10/2026, kế hoạch v2.3 tại checkpoint `6dccf96` (blob `060b2413be8634964e2acfc6010230b71e18b908`), các báo cáo P0.2–P0.5 trên GitHub, output LOCAL P0.6 ngày 27/11–01/12, Behavioral Telemetry Contract v1 do chủ dự án cung cấp, review GitHub read-only 02/12. Báo cáo P0.6 là nơi lưu toàn bộ contract và evidence inventory. V2.5 bổ sung Console Output PR-29 #10, PR Checks, BuildArtifacts.zip và review offline 02/12/2026; chi tiết/hash/giới hạn tại report v1.1 mục 9.1. Các source/result lịch sử không phải bằng chứng mới của production.
 
 | Phiên bản | Ngày | Thay đổi |
 |---|---|---|
@@ -350,5 +355,6 @@ Bản gốc của logs/artifacts được lưu theo quyền truy cập và reten
 | v2.2 | 22/11/2026 | P0.3 local technical acceptance; source `b510488`, docs `7c51a35`, HTTP/CSRF/role/proxy evidence |
 | v2.3 | 27/11/2026 | P0.5 Risk, Fault Handling và Jenkins PR-29 #6; source `71eafdf`, rollback `1cce9d5`; hồ sơ formal closure pending |
 | v2.4 | 02/12/2026 | P0.6 final LOCAL PASS; remote `6dccf96` verified; hợp nhất Behavioral Telemetry Contract vào report riêng; đồng bộ P0.2–P0.6 states và bỏ references tới docs đã hợp nhất; cụ thể hóa P0.7/P0.8 và P2 collector; lập lại lịch 5 tuần theo tiến độ hiện tại |
+| v2.5 | 02/12/2026 | Chốt scoped LOCAL + CI Technical Acceptance và artifact verification của P0.6 tại `207da318`/PR-29 #10; đồng bộ 30 suites/32 invocations/699 cases, fault lab 17/17, 142 artifacts; giữ formal closure/LOG-03 residual; P0.7.1 READY/NEXT, cập nhật P0.8 và giữ lịch 5 tuần |
 
-**Quyết định hiện tại:** hoàn thành hồ sơ P0.6 và chuyển sang P0.7, không mở rộng WAF/privacy khi không có lỗi mới cần sửa. Giữ trọng tâm OpenResty + ML + Adaptive Decision; chưa tuyên bố Baseline Ready, CI mới, production acceptance, trained model hoặc research validated.
+**Quyết định hiện tại:** chuyển trọng tâm sang P0.7.1, hoàn thiện owner review và commit/push hồ sơ P0.6; không mở rộng WAF/privacy khi không có lỗi mới cần sửa. Giữ trọng tâm OpenResty + ML + Adaptive Decision; CI PASS chỉ cho revision đã nghiệm thu, chưa tuyên bố Baseline Ready, production acceptance, trained model hoặc research validated.

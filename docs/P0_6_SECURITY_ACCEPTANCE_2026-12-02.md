@@ -3,14 +3,15 @@
 **Đề tài:** Nghiên cứu giải pháp Adaptive Security Gateway phòng chống tấn công lớp 7 dựa trên OpenResty và Machine Learning
 
 **Mã hồ sơ:** ASG/P0.6/ACC-01
-**Phiên bản:** 1.0 — lập hồ sơ ngày 02/12/2026 (GMT+7)
-**Ngày hoàn thành kiểm thử kỹ thuật:** 01/12/2026
+**Phiên bản:** 1.1 — cập nhật nghiệm thu CI và artifacts ngày 02/12/2026 (GMT+7)
+**Ngày hoàn thành kiểm thử LOCAL:** 01/12/2026; kiểm thử bổ sung CI fixes và Jenkins acceptance: 02/12/2026
 **Repository:** https://github.com/NTNguyen055/Adaptive-Security-Gateway
 **Branch:** `feature/p0-security-baseline`
 **Technical checkpoint:** [`6dccf966b118353081a95253d1b25956aed1d27b`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/6dccf966b118353081a95253d1b25956aed1d27b)
-**Trạng thái:** **TECHNICAL ACCEPTANCE PASS (SCOPED LOCAL); FORMAL CLOSURE PENDING** — source đã push, còn commit/push hồ sơ và xác nhận residual risks của chủ dự án.
+**CI acceptance checkpoint:** [`207da31863ec32f7344479b2f08429fd310b67ea`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/207da31863ec32f7344479b2f08429fd310b67ea) — Jenkins PR-29 #10 SUCCESS.
+**Trạng thái:** **TECHNICAL ACCEPTANCE PASS (SCOPED LOCAL + CI); ARTIFACT VERIFICATION PASS; FORMAL CLOSURE PENDING** — còn owner xác nhận residual risks và commit/push tài liệu v1.1; đủ điều kiện bắt đầu P0.7.1.
 
-> Báo cáo hợp nhất nội dung `BEHAVIORAL_TELEMETRY_CONTRACT.md` (contract version 1) vào mục 8. Không tạo thêm nguồn đặc tả song song. Bằng chứng vận hành là output LOCAL do người thực hiện cung cấp; việc rà soát ngày 02/12 xác nhận commit, danh sách file và các source trọng điểm trên GitHub bằng quyền đọc. Không chạy lại Docker, không sửa repository, không xác nhận CI mới hoặc production readiness trong lượt lập hồ sơ này.
+> Báo cáo hợp nhất nội dung `BEHAVIORAL_TELEMETRY_CONTRACT.md` (contract version 1) vào mục 8. Không tạo thêm nguồn đặc tả song song. V1.0 ghi nhận output LOCAL và review source GitHub read-only; v1.1 bổ sung CI remediation, Jenkins Console Output, PR Checks và `BuildArtifacts.zip` do chủ dự án cung cấp. Review artifacts thực hiện bằng đọc file và đối chiếu offline, không chạy lại Docker/Jenkins hoặc sửa repository. CI PASS áp dụng cho revision và phạm vi đã kiểm thử, không xác nhận production readiness.
 
 ## 1. Mục tiêu, phạm vi và kết luận điều hành
 
@@ -26,7 +27,8 @@ P0.6 cải thiện Security Baseline theo ba hướng: giảm nhận diện nh�
 | P0.6.4.4 | Terminal Decision Telemetry | Isolated + LOCAL runtime PASS |
 | P0.6.4.5 | Behavioral Observation và ML Feature Contract | Isolated + LOCAL runtime PASS; chưa có per-client collector |
 | P0.6.4.6 | Rà soát bằng chứng, residual risks | Technical review COMPLETE; owner acceptance còn lại |
-| P0.6.5 | Final WAF, authentication, multipart upload, runtime identity | PASS ngày 01/12/2026 |
+| P0.6.5 | Final WAF, authentication, multipart upload, runtime identity | LOCAL PASS ngày 01/12/2026 |
+| CI acceptance bổ sung | Runtime-aware regression, Redis startup readiness, PR checks và artifacts | CI PASS ngày 02/12/2026; 142 files verified theo mục 9.1 |
 
 ## 2. Checkpoints, môi trường và ranh giới bằng chứng
 
@@ -42,7 +44,8 @@ P0.6 cải thiện Security Baseline theo ba hướng: giảm nhận diện nh�
 | Terminal candidate image (giai đoạn .4.4) | `sha256:733a4ef4e73c79dd5a609a8c857f878e8e8a055fcd3e6e61c316cb1d49a296ec` |
 | Behavioral/final candidate image | `sha256:565033e94352cd0548b806809fd0d1caa72c53369d69207241a258107fa4f8c3` |
 | Runtime | LOCAL Docker Compose; OpenResty, Django, Redis, MySQL; HTTPS loopback `127.0.0.1:443` |
-| CI | P0.5 PR-29 #6 SUCCESS là bằng chứng lịch sử; combined status của `6dccf96` chưa có entries khi review 02/12 |
+| CI lịch sử | P0.5 PR-29 #6 SUCCESS; không chuyển trạng thái sang revision khác |
+| CI acceptance P0.6 | `207da31863ec32f7344479b2f08429fd310b67ea`; PR-29 #10 SUCCESS; 8 successful, 6 conditional skips, 0 failing; artifacts 142 files |
 
 Source/image match đã được kiểm tra trong các isolated labs và final WAF runner trên LOCAL. GitHub xác nhận checkpoint source sau kiểm thử và các file thay đổi phù hợp danh sách staging. Không khẳng định toàn bộ 69 file đã được byte-compare với image, hoặc mọi test lịch sử đều chạy trên đúng SHA cuối: từng kết quả được gắn với batch/checkpoint tương ứng.
 
@@ -393,11 +396,112 @@ training, AWS and resource overhead remain separate acceptance items (P0.7/P2–
 | V3 rollback | `LOGIN_ACCOUNTING_ENABLED=False`; synthetic account removed/absent |
 | Final runtime identity | Đúng behavioral candidate image; 4 core containers healthy |
 | Lifecycle | Dry-run không rotation/pruning trigger, không mutation; scheduler trở lại Ready |
-| GitHub checkpoint | 69 files đã push 02/12/2026, parent đúng; chưa có CI status mới |
+| GitHub checkpoint (source ban đầu) | 69 files đã push 02/12/2026, parent đúng; CI acceptance tại revision kế tiếp xem mục 9.1 |
 
 Login hợp lệ tạo Django session, success marker không tăng failed counters. Failed credentials ghi nhận theo real peer, forwarded `X-Real-IP` giả bị ghi đè. Malformed multipart 400 và hai WAF denials 403 không có upstream; không tăng failed-login counters, không tạo ban IP; marker credentials và internal headers không xuất hiện trong các kênh đã kiểm tra. Các fixture được dọn và runtime rollback về cấu hình ban đầu.
 
 Multipart upload cuối có request ID `35cb18d41eb95ac530fbf9bdcd4201a2`, được đối chiếu với upstream response và persisted bytes. Đây là ID synthetic từ log LOCAL, không phải dữ liệu khách hàng. Không suy rộng thành chứng nhận mọi upload types hay mọi endpoint.
+
+### 9.1. CI remediation và Artifact Verification — 02/12/2026
+
+#### 9.1.1. RED/GREEN history và phạm vi khắc phục
+
+| Build / source checkpoint | Kết quả | Nguyên nhân, xử lý và giới hạn |
+|---|---|---|
+| PR-29 #8 — `35707dd2884d82f11b7ada1c2bc38d97e53273c9` | FAILURE tại Pre-build Checks; 1 successful / 10 skipped / 3 failing | CI đăng ký 19 suites, LOCAL 21; parity gate phát hiện lệch hai suites. Sau khi đồng bộ, gate LOCAL tiếp tục phát hiện 9 test files chưa được đăng ký trong cả hai runners. Các runtime/arguments/summary contracts mới cần tích hợp đúng, không chỉ thêm tên. |
+| PR-29 #9 — `9259a0ccd0f0f835222d80457408733e04e1e87c` | FAILURE tại HTTPS Fault Lab; 5 successful / 6 skipped / 3 failing | Parity, build, unit regression, smoke đã PASS. Redis CLI connection refused; strict PING ném exception làm gián đoạn readiness loop, 0/17 PASS; cleanup PASS. Startup delay là giả thuyết phù hợp, không có startup logs để loại trừ crash/configuration failure. |
+| PR-29 #10 — `207da31863ec32f7344479b2f08429fd310b67ea` | SUCCESS; 8 successful / 6 skipped / 0 failing | Dedicated `redis_ready()` cho phép bounded retry khi nonzero exit/timeout; yêu cầu exit 0 và PONG. Giữ strict `redis_cmd()` cho state verification; 6 readiness helper tests mới PASS. Fault Lab 17/17, cleanup PASS. |
+
+Hai commit remediation: `fix(ci): integrate runtime-aware gateway regression suites` và `fix(ci): handle Redis startup readiness in HTTPS fault lab`. Runtime dispatcher `tests/gateway-suite-runtime.sh` dùng chung cho LOCAL/CI, chọn LuaJIT/resty, truyền đúng arguments/fixtures, thực thi trong disposable containers với network none và read-only mounts; runner từ chối failed/invalid summaries theo contracts đã kiểm thử. Jenkinsfile kiểm tra dependency và syntax của dispatcher; parity gate vẫn được bảo toàn. Không thay đổi production security modules trong hai bản sửa CI theo phạm vi diff đã review.
+
+| Finding (ID theo dõi remediation) | Disposition |
+|---|---|
+| CI-PARITY-01 — LOCAL/CI array drift | Remediated; parity 30/30 tại LOCAL và CI |
+| CI-PARITY-02 — Unregistered Lua suites | Remediated; toàn bộ `nginx/tests/test_*.lua` hiện tại được đăng ký |
+| CI-RUNTIME-01 — Runtime incompatibility | Remediated; 30 suites / 32 invocations trên LOCAL và CI |
+| CI-SUMMARY-01 — Summary parsing | Verified scoped; 699 cases, mock contract; không chứng minh mọi malformed summary |
+| CI-CONTRACT-01 — Outdated mock positive control | Remediated; 5/5 mock fail-closed checks tại LOCAL; không tính là Jenkins evidence |
+| CI-READINESS-01 — Redis startup retry failure | Remediated; 6/6 readiness helper tests và HTTPS Fault Lab 17/17 tại LOCAL và CI |
+
+#### 9.1.2. Jenkins và GitHub Checks
+
+| Gate Build #10 | Evidence / kết quả |
+|---|---|
+| Checkout | PR head `207da31863ec32f7344479b2f08429fd310b67ea`; image tag `ci-PR-29-10-207da31863ec` |
+| Pre-build Checks | Lua suite parity 30/30; risk preflight 15/15, wiring 10/10, lab helpers 27/27 (gồm 6 readiness tests); Bash/Python syntax PASS |
+| Build Images | App và Gateway build SUCCESS; revision labels khớp source SHA |
+| Gateway Unit Regression | 30 unique suites, 32 invocations, 699/699 cases; WAF 197/197 là tập con; Terminal 21/21, Behavior 21/21, Gateway log privacy 11/11, Telegram runtime 3/3 là các tập con |
+| Django In-memory Regression | 131 discovered / 119 PASS / 12 skipped; 0 failures/errors; 29.360s; system check 0 issues |
+| Smoke Test | OpenResty config syntax và Lua dependencies PASS; dummy certificate có ssl_stapling warning |
+| Gateway HTTPS Fault Lab | 17/17; 12/12 terminal observability; image/source match và cleanup PASS |
+| GitHub Checks | 8 successful, 6 skipped, 0 failing; PR head status tốt, không có merge conflicts theo UI người thực hiện cung cấp |
+| Overall | `Finished: SUCCESS`; không publish/deploy trên PR |
+
+Sáu stage skip theo `when conditional`, không phải vì lỗi trước đó: Develop DockerHub Publish, Verify Release Commit, DockerHub Publish, Database Migration, AWS Deploy và Publish Latest. PR head PASS không đồng nghĩa đã merge `develop`/`main` hoặc release production. Jenkins post actions đã remove hai CI image tags; image IDs là evidence lịch sử, không mặc định image còn tồn tại trên host. Base image/Redis digest được pin nhưng OS packages và Lua transitive dependencies có thể thay đổi khi rebuild; P0.7 phải ghi manifest môi trường đo riêng.
+
+#### 9.1.3. Artifact provenance và inventory
+
+- Build: [Jenkins PR-29 #10](https://jenkins-datn.duckdns.org/job/asg-multibranch/job/PR-29/10/); [Console Output](https://jenkins-datn.duckdns.org/job/asg-multibranch/job/PR-29/10/console); [Artifacts](https://jenkins-datn.duckdns.org/job/asg-multibranch/job/PR-29/10/artifact/); [GitHub PR #29 Checks](https://github.com/NTNguyen055/Adaptive-Security-Gateway/pull/29/checks).
+- Archive do chủ dự án tải từ Jenkins UI và cung cấp: `BuildArtifacts.zip`; SHA-256: `2f9172c1f01ddbc670afc20d639d74dc23fe662a5bd54e75bbe0dcdf2c18218a`.
+- Kiểm tra ZIP CRC: PASS, 142 regular file entries, không trùng path; toàn bộ nội dung đọc được UTF-8, tổng uncompressed 1.059.090 bytes. SHA-256 dùng nhận diện bản ZIP nhận được, không phải chữ ký nguồn gốc.
+- Evidence root trong ZIP: `archive/`; fault lab directory `gateway-fault-lab-results-ci-scI3vDLC/`; lab ID `asg-fault-lab-8b60665f27c7`.
+
+| Artifact | Kết quả đối chiếu |
+|---|---|
+| `archive/ci-unit.log` | Đọc 32 invocation summaries, 30 suite names; tính lại 699 PASS, 0 fail; 197 WAF mandatory checks; Django 131 / 119 PASS / 12 skips |
+| `runner.log`, `source-commit.txt` | 17/17, cleanup PASS; source SHA và lab ID khớp Console Output |
+| `matrix/manifest.json` | Gateway/App/Redis image identities; 17 image file SHA-256 entries (nginx.conf + 16 Lua modules); fixture, runner và mock backend SHA-256; scope `mock backend, isolated real Redis, test-only worker hook` |
+| `matrix/summary.json` | Đúng 17 unique ordered scenarios E2E-01–17, expected=actual, result PASS; `error=null`, `cleanup_errors=[]` |
+| `matrix/E2E-01`–`E2E-17` | 137 per-scenario files; 17 HTTP headers, configs, Gateway logs, Backend logs, Redis snapshots; thêm 2 profile headers + 2 Redis snapshots; 12 observability JSON, 12 Security JSON logs, 24 metrics snapshots |
+
+Các path runner/manifest/summary trong bảng tương đối với fault lab directory, trừ `archive/ci-unit.log`. Tổng 137 scenario files + 5 files chung = 142. Phân loại: 48 `.log`, 33 `.json`, 24 `.prom`, 20 `.txt`, 17 `.conf`.
+
+| Image | Identity trong manifest và Console Output |
+|---|---|
+| Gateway | `sha256:0b39e286b6ed02c743784e1e54ca004c07fe311a5832654998b6ac5ad538aec6` |
+| App | `sha256:141ca8c043716b0b64833bdf81c0b73c3c80720c7cc112e8db19845686df6772` |
+| Redis | `sha256:7b1753b4c5ad8458906c272a8132b8c15f5557b000379eb115fb239706a384b7` |
+| Fault fixture SHA-256 | `79cac9c20e9ef7cc6bf27e79973e01941557b548b6da8f6396b93c8e20733fff` |
+| Runner SHA-256 | `f4703a336ece9397c63f1c27c4cf09f407921b0a719a79fa2b373515431756e9` |
+| Mock backend SHA-256 | `00810a8c9d8d0dd21281a1472e2200fdc67187818ddc13e97904681bc867b682` |
+
+Image IDs khớp log build/inspection/cleanup và runner báo image/source match PASS. Manifest hash inventory được kiểm tra hiện diện, không có image bytes gốc để thực hiện lại byte comparison hoặc xác minh mọi module. Không đồng nhất với LOCAL image `565033e...`, dù test outcomes khớp.
+
+#### 9.1.4. Đối chiếu độc lập evidence của từng scenario
+
+| Scenario | HTTP expected/actual | Upstream delta | Rate entries trước → sau | Observability |
+|---|---:|---:|---|---|
+| E2E-01 | 200 / 200 | 1 | 0 → 2 | — |
+| E2E-02 | 503 / 503 | 0 | 4 → 4 | PASS |
+| E2E-03 | 503 / 503 | 0 | 4 → 6 | PASS |
+| E2E-04 | 503 / 503 | 0 | 6 → 8 | PASS |
+| E2E-05 | 200 / 200 | 1 | 8 → 10 | — |
+| E2E-06 | 200 / 200 | 1 | 10 → 12 | — |
+| E2E-07 | 200 / 200 | 1 | 12 → 12 | — |
+| E2E-08 | 503 / 503 | 0 | 12 → 12 | PASS |
+| E2E-09 | 503 / 503 | 0 | 12 → 12 | PASS |
+| E2E-10 | 503 / 503 | 0 | 12 → 14 | PASS |
+| E2E-11 | 403 / 403 | 0 | 14 → 16 | PASS |
+| E2E-12 | 429 / 429 | 0 | 16 → 16 | PASS |
+| E2E-13 | 200 / 200 | 1 | 16 → 18 | — |
+| E2E-14 | 503 / 503 | 0 | 20 → 20 | PASS |
+| E2E-15 | 503 / 503 | 0 | 20 → 20 | PASS |
+| E2E-16 | 503 / 503 | 0 | 20 → 20 | PASS |
+| E2E-17 | 503 / 503 | 0 | 20 → 20 | PASS |
+
+Đối chiếu 17 generated configs: mỗi file có đúng scenario ID, `worker_processes 1`, error log `/dev/stderr` và 6 pipeline hooks; đây là static spot-contract verification, không phải chạy lại Nginx.
+
+Hai profile checks bổ sung tại E2E-01/13 đều HTTP 200, tăng rate entries lần lượt 2 → 4 và 18 → 20; không tính chúng thành scenario độc lập. Đã đối chiếu header upstream marker và cumulative Backend logs (loại health probes) cho cả 17 scenario: 5 allow scenarios đến upstream đúng kỳ vọng, 12 rejection scenarios không có upstream hit mới. Các snapshots chỉ có `rrl:` keys, không thấy reputation/ban/accounting keys trong phạm vi lab; E2E-06 có hai rate entries bổ sung theo fallback. Việc tăng rate counters tại một số denied requests không đồng nghĩa ghi persistent reputation.
+
+Trong 12 rejection scenarios, đối chiếu raw HTTP request ID, Security JSON v3, observability JSON và Shadow logs; mỗi scenario có một record tương ứng, `risk_score=null`, risk state `not_evaluated` hoặc `unavailable`. Tính lại metric deltas từ 24 raw `.prom` snapshots: decision delta = 1, total decision delta = 1, status delta = 1, không tăng risk series/histogram; các kết quả khớp summary. E2E-11 bảo toàn `block/waf_sqli` (403), E2E-12 bảo toàn `limit/rate_limit_hard` (429), E2E-16/17 ghi `unavailable/login_accounting_unavailable` (503). Không coi HTTP status hay security decision là attack ground truth.
+
+#### 9.1.5. Kết luận và ranh giới CI evidence
+
+**Artifact Verification PASS** trên archive được cung cấp. LOCAL/CI cùng 30 suites, 32 invocations, 699 cases; WAF 197/197 được tái xác nhận với TP=32, TN=57, FP=0, FN=0 trên 89 regression samples, 14 diagnostics tách riêng (4 policy probes vẫn match). Không cộng 197, 21 terminal, 21 observer hoặc các lần LOCAL vào 699 như test độc lập. CI helper, runtime fault và Django counts được báo riêng.
+
+Đây là evidence đối với PR head, không phải CI chạy mọi manual lab: real Django/Redis auth E2E, behavioral HTTPS lab, feature reference, privacy live, storage/scheduler và upload/differential evidence vẫn theo LOCAL scope ở các mục trước; P0.8 rà soát CI wiring và final revision, không chạy lại Build #10 chỉ để cập nhật docs. Django 12 opt-in skips chưa được biến thành PASS. Mock Backend, simulated faults, `curl -k`, một lần Jenkins thành công và cleanup result không chứng minh mọi failure/recovery, production TLS, tải đồng thời, sustained availability hoặc ML performance.
+
+ZIP có native Gateway log context, Redis keys mang lab IP/path và test-generated config; đây là restricted evidence, không phải dataset ML hoặc file để commit nguyên trạng. LOG-03 giữ nguyên REVIEW; không kết luận full log privacy chỉ từ CI PASS. Lưu ZIP theo access/retention phù hợp ngoài Git. P0.7 có thể bắt đầu từ checkpoint kỹ thuật đã nghiệm thu; formal closure vẫn cần owner review/acknowledgement và commit/push report/roadmap cập nhật.
 
 ## 10. Finding disposition & residual risk register
 
@@ -435,7 +539,7 @@ Multipart upload cuối có request ID `35cb18d41eb95ac530fbf9bdcd4201a2`, đư�
 | LOG-03 và restricted audit data | Native context có thể chứa raw metadata; IP audit vẫn nhạy cảm | Owner xác nhận residual, quyền truy cập/retention; P1 kiểm tra production; không đưa vào ML |
 | Scheduler interruption/retention | Fail-stop có thể trì hoãn rotation; không hard quota | P1 vận hành dài hạn, disk/heartbeat/recovery checklist |
 | Observation loss, counter reset, pre-access/internal redirect | Không đủ để suy ra per-client windows | P0.7 đo completeness/overhead; P2 collector chất lượng dữ liệu |
-| Full regression CI | GitHub combined status trống tại checkpoint; runner riêng chưa có CI evidence | P0.8: xác nhận CI wiring và artifact trên revision được chốt |
+| Full regression CI / final baseline | PR-29 #10 scoped CI và artifacts PASS; không bao phủ tất cả manual/isolated labs hoặc Django opt-in skips | P0.8: kiểm tra coverage và artifact trên revision baseline cuối; không lặp Build #10 nếu không có thay đổi/gap |
 | ML/adaptive | Chưa có dataset/model/inference/enforcement | P2–P4; labels độc lập, C0/C1 đối chứng |
 | Automatic ban | Thiếu independent confirmed exploit/NAT assessment | Giữ correlator fail-closed; không cấp ban từ một ML score hay WAF event |
 | Production TLS/AWS/credentials rotation | LOCAL không chứng minh production safety | P1: preflight, TLS trust, secret rotation, recovery và release isolation |
@@ -456,9 +560,11 @@ Các đường dẫn tương đối dưới đây tính từ repository root; li
 | Terminal | `nginx/lua/security_terminal.lua`, `nginx/tests/test_security_terminal.lua`, `tests/gateway_fault_lab/run_terminal_telemetry_lab.py`, `tests/gateway_fault_lab/run_lab.py` |
 | Behavior | `nginx/lua/behavior_observer.lua`, `nginx/tests/test_behavior_observer.lua`, `tests/behavioral/`, `tests/gateway_fault_lab/run_behavioral_telemetry_lab.py` |
 | Integration | `tests/gateway_fault_lab/run_security_event_lab.py`, `tests/gateway_fault_lab/run_storage_lifecycle_lab.py`, `tests/privacy/run_privacy_acceptance.py`, `nginx/tests/test_successful_login_accounting_e2e.sh`, `nginx/tests/test_waf_multipart_compatibility.sh` |
-| CI | `tests/run-unit.sh` (21 LuaJIT suites), `Jenkinsfile`; WAF runner riêng, không mặc định toàn bộ suites mới đã chạy trong Jenkins |
+| CI tại source checkpoint `6dccf96` (lịch sử) | `tests/run-unit.sh` (21 registered suites), `Jenkinsfile`; WAF runner riêng. Đã supersede về CI integration bởi revision nghiệm thu mục 9.1 |
 
 [GitHub source tree tại checkpoint P0.6](https://github.com/NTNguyen055/Adaptive-Security-Gateway/tree/6dccf966b118353081a95253d1b25956aed1d27b).
+
+**CI source references tại revision nghiệm thu:** [source tree](https://github.com/NTNguyen055/Adaptive-Security-Gateway/tree/207da31863ec32f7344479b2f08429fd310b67ea), `tests/run-unit.sh`, `tests/run-ci.sh`, `tests/gateway-suite-runtime.sh`, `tests/check-ci-suite-parity.sh`, `tests/test-ci-fail-closed.sh`, `Jenkinsfile`, `tests/gateway_fault_lab/run_lab.py`, `tests/gateway_fault_lab/test_lab_helpers.py`.
 
 ### 11.2. Evidence inventory
 
@@ -475,11 +581,14 @@ Các tên output dưới đây là bản text người thực hiện cung cấp 
 | 01/12 — 091637 | Behavioral verifier/LuaJIT/build/15-probe lab |
 | 01/12 — behavioral deployment output | 3 live probes; privacy REVIEW; behavioral exit 0 |
 | 01/12 — 094745 | Final WAF 197/197, authentication 19/19, multipart upload, identity/health |
-| 02/12 — GitHub read-only review | Branch HEAD, parent, changed files, selected source, combined status |
+| 02/12 — GitHub read-only review (v1.0) | Branch HEAD, parent, changed files, selected source, combined status tại thời điểm review |
+| 02/12 — CI #8 / #9 | Console failures và PR checks; nguyên nhân parity/readiness; hai commit remediation |
+| 02/12 — LOCAL CI fixes | 30 suites/32 invocations/699 cases; 5/5 mock fail-closed; 27/27 fault helpers; 17/17 HTTPS Fault Lab |
+| 02/12 — CI #10 và BuildArtifacts.zip | Source/image identity, 52 preflight helpers/wiring/risk tests, 699 Gateway cases, Django 119 PASS/12 skips, 17/17 fault scenarios; 142 files đối chiếu offline mục 9.1 |
 
 ### 11.3. Lệnh tái lập có chọn lọc (không yêu cầu chạy lại khi chỉ cập nhật tài liệu)
 
-Trên LOCAL lab được ủy quyền, kiểm tra source SHA, image identity và cấu hình trước khi thực thi. `tests/run-unit.sh` dùng cho regression chung; WAF runner kiểm tra source/image và chạy offline container. Các isolated labs dùng candidate image phù hợp, không trỏ vào production.
+Trên LOCAL lab được ủy quyền, kiểm tra source SHA, image identity và cấu hình trước khi thực thi. `tests/run-unit.sh` dùng cho regression chung (30 suites, 32 invocations sau CI fixes); WAF runner riêng kiểm tra source/image và chạy offline container. Không cộng kết quả runner riêng với regression chung. Các isolated labs dùng candidate image phù hợp, không trỏ vào production.
 
 ```bash
 # Read-only identity / source checks
@@ -487,6 +596,11 @@ git rev-parse HEAD
 git diff --check
 docker image inspect adaptive-security-gateway:local --format '{{.Id}}'
 
+# Static/runner contracts tại revision CI acceptance hoặc revision baseline sau này
+bash tests/check-ci-suite-parity.sh
+bash tests/test-ci-fail-closed.sh
+# Khi cần tái lập Gateway regression trên LOCAL candidate image phù hợp
+bash tests/run-unit.sh gateway
 # Khi cần tái lập trên đúng image/source đã nghiệm thu
 bash tests/run-waf-regression.sh \
      'sha256:565033e94352cd0548b806809fd0d1caa72c53369d69207241a258107fa4f8c3'
@@ -501,10 +615,12 @@ Privacy `--local`: exit 0 = managed contract PASS không có native match quan s
 
 ## 12. Kết luận nghiệm thu, quản trị tài liệu và bàn giao
 
-**P0.6 TECHNICAL ACCEPTANCE PASS (SCOPED LOCAL)**: final WAF regression, authentication, multipart upload, terminal/behavioral telemetry và lifecycle đã có bằng chứng theo phạm vi trên; source checkpoint đã được push lên GitHub. Formal closure cần chủ dự án xem xét các residual risks, commit/push hai tài liệu và xác nhận chốt hồ sơ. Chưa có bằng chứng CI mới, benchmark, production/AWS hoặc ML model effectiveness.
+**P0.6 TECHNICAL ACCEPTANCE PASS (SCOPED LOCAL + CI); ARTIFACT VERIFICATION PASS:** final WAF regression, authentication, multipart upload, terminal/behavioral telemetry và lifecycle có evidence theo phạm vi LOCAL; Jenkins PR-29 #10 tại `207da31863ec32f7344479b2f08429fd310b67ea` đạt SUCCESS, 142 archived files đã được đối chiếu theo mục 9.1. Hai lỗi CI đã được khắc phục. Formal closure còn owner xác nhận residual risks và commit/push hai tài liệu cập nhật; không cần chạy lại CI chỉ để lập hồ sơ. Đủ điều kiện chuyển P0.7.1, chưa có independent benchmark, final Baseline Ready, production/AWS hoặc ML model effectiveness.
 
 Báo cáo này là nguồn kỹ thuật chính của P0.6, bao gồm toàn bộ Behavioral Telemetry Contract version 1 (mục 8). `Ke_hoach_tong_the_ASG_ML.md` chỉ tóm tắt trạng thái, tham chiếu contract và kế hoạch tiếp theo. File contract độc lập có thể bỏ sau khi kiểm tra references; hiện không có trong tree GitHub của checkpoint `6dccf96`.
 
 Bàn giao P0.7 — Rule-Based Security Benchmark: freeze source/config, đánh giá WAF độc lập, đo performance/behavioral coverage, legitimate bursts và collateral effects. P0.8 — Baseline Versioning & Acceptance: kiểm tra CI coverage/artifact trên revision chốt, xác nhận residual risks và đóng Baseline Ready. P1 chọn lọc kiểm chứng vận hành AWS; P2–P4 triển khai per-client dataset, model và Adaptive Decision theo contract, P5 đánh giá đóng góp nghiên cứu bằng A/B/C0/C1/D.
 
-**Lịch sử:** v1.0 (02/12/2026): lập hồ sơ từ bằng chứng 27/11–01/12 và checkpoint GitHub 02/12; hợp nhất contract; không thực hiện lại kiểm thử hoặc sửa code trong lần lập tài liệu.
+**Lịch sử:** v1.0 (02/12/2026): lập hồ sơ từ bằng chứng 27/11–01/12 và checkpoint GitHub 02/12; hợp nhất contract.
+
+**v1.1 (02/12/2026):** bổ sung CI remediation #8/#9 → #10, CI acceptance checkpoint, artifact inventory/hash và đối chiếu raw evidence, đồng bộ trạng thái/giới hạn và bàn giao P0.7.1; giữ nguyên contract v1 và evidence lịch sử. Không thực hiện lại Docker/Jenkins hoặc sửa repository trong lượt cập nhật tài liệu.
