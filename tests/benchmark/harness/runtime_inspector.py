@@ -78,8 +78,10 @@ def normalize(row) -> ServiceEvidence:
     net = row["NetworkSettings"]
     bindings = tuple(sorted((item["HostIp"], int(item["HostPort"]), port)
                             for port, items in (net["Ports"] or {}).items() for item in items or []))
-    mounts = tuple((m["Type"], m.get("Name", ""), m["Destination"], m["RW"])
-                   for m in row["Mounts"])
+    # Compare mount descriptors independent of Docker's enumeration order.
+    # Keep duplicates and every field; validate bind sources separately.
+    mounts = tuple(sorted((m["Type"], m.get("Name", ""), m["Destination"], m["RW"])
+                          for m in row["Mounts"]))
     return ServiceEvidence(row["Id"], labels(row).get("com.docker.compose.project", ""),
                            labels(row).get("com.docker.compose.service", ""), row["Image"],
                            row["Config"]["Image"], state["Status"],

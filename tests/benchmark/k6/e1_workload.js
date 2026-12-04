@@ -46,7 +46,13 @@ export function sendE1() {
     authorized();
     const phase = exec.scenario.name;
     const index = exec.scenario.iterationInTest;
-    const spec = requestSpec(arm, phase, index);
+    let spec;
+    try {
+        spec = requestSpec(arm, phase, index);
+    } catch (error) {
+        exec.test.abort('request_spec_denied');
+        throw error;
+    }
     const common = { schema: 1, run_id: runId, arm, scenario: 'E1', cohort: phase,
         trace_version: VERSION, seed: SEED, fixture_id: FIXTURE, label: 'benign',
         started_index: index, planned_slot_id: null, route_id: spec.routeId, method: 'GET',
@@ -66,8 +72,8 @@ export function sendE1() {
     const response = http.get(spec.url, params);
     const end = Date.now();
     const outcome = classify(response, spec.marker);
-    console.log(JSON.stringify({ ...common, event: 'attempt_end', start_ms: start, http_start_ms: httpStart, end_ms: end,
-        wall_ms: end >= httpStart ? end - httpStart : null, ...outcome }));
+    console.log(JSON.stringify({ ...common, event: 'attempt_end', start_ms: start,
+        http_start_ms: httpStart, end_ms: end, wall_ms: end >= httpStart ? end - httpStart : null, ...outcome }));
     check(outcome, { 'route_contract': (result) => result.contract_success },
         { route_id: spec.routeId, cohort: phase });
     if (outcome.outcome === 'http' && outcome.protocol !== 'HTTP/1.1') {

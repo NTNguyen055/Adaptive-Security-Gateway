@@ -14,9 +14,9 @@ K6 = Path("D:/ASG-Tools/k6/v2.4.0/k6-v2.4.0-windows-amd64/k6.exe")
 K6_SHA = "6b68dbae8de12ae761da8722f1a182ee3ff47fe68e829b89e74a2796ded83fcb"
 INSPECT_ID = "20261203T000000Z-0123456789abcdef"
 SOURCE_SHA = {
-    "e1_contract.js": "e5fa4950259ff6bed7d1d01b6ff9ffcd3ee0922124297413e0cde5d28d39dcd0",
+    "e1_contract.js": "f9c8d8b4528027d1a0e399f8c2782153199708bf0a0614641a9fdbf0b1de451a",
     "e1_schedule.json": TRACE_SHA,
-    "e1_workload.js": "689d76f3c580c3a44bbd01a155927af85a63e6b545169e335cf084585870ee82",
+    "e1_workload.js": "4abb37b2aa121967e34772f28b2b2e9783b9b00ca8e305f4918f12b002c87364",
     "k6-local-config.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
 }
 
@@ -25,7 +25,7 @@ def verify_options(options, arm, run_id):
     require(validate_plan(E1Plan(arm, "L2")) == 180, "plan_budget")
     require(options["tags"] == {"arm": arm, "run_id": run_id, "trace": "E1-MAIN-v1"}, "inspect_tags")
     require(set(options["scenarios"]) == {"warmup", "measurement"}, "inspect_scenarios")
-    for phase, start, duration in (("warmup", "0s", "1m0s"), ("measurement", "1m0s", "2m0s")):
+    for phase, start, duration in (("warmup", "0s", "59.5s"), ("measurement", "1m0s", "1m59.5s")):
         require(options["scenarios"][phase] == {
             "executor": "constant-arrival-rate", "startTime": start, "gracefulStop": "15s",
             "env": None, "exec": "sendE1", "tags": None, "rate": 1, "timeUnit": "1s",

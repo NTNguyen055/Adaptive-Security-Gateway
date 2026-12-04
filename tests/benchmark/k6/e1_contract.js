@@ -54,9 +54,11 @@ export function requestSpec(arm, phase, index) {
 export function scenarioOptions() {
     const common = { executor: 'constant-arrival-rate', rate: 1, timeUnit: '1s',
         preAllocatedVUs: 4, maxVUs: 4, gracefulStop: '15s', exec: 'sendE1' };
+    // Close admission halfway between the final intended start and the next tick.
+    // Nominal cohort windows remain 60s/120s; this is a pilot candidate correction.
     return {
-        warmup: { ...common, startTime: '0s', duration: '60s' },
-        measurement: { ...common, startTime: '60s', duration: '120s' },
+        warmup: { ...common, startTime: '0s', duration: '59.5s' },
+        measurement: { ...common, startTime: '60s', duration: '119.5s' },
     };
 }
 

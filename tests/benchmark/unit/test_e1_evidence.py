@@ -18,7 +18,7 @@ RUN = INSPECT_ID
 
 def synthetic():
     schedule = trace()
-    events = [{"event": "schedule", "run_id": RUN, "arm": ARM, "trace": "E1-MAIN-v1",
+    events = [{"event": "schedule", "run_id": RUN, "arm": ARM, "trace": deepcopy(schedule),
                "fixture_id": "asg-synthetic-v1", "fixture_sha256": FIXTURE_SHA, "label": "benign", "schema": 1}]
     points = []
     for phase in ("warmup", "measurement"):
@@ -61,6 +61,25 @@ class AccountingChecks(unittest.TestCase):
         self.assertEqual(measurement["goodput_rps"], 1)
         self.assertEqual(measurement["started_route_counts"], {"R01": 60, "R02": 36, "R03": 24})
         self.assertFalse(result["workload_authorized"])
+
+    def test_schedule_header_rejects_version_only(self):
+        events, points = synthetic()
+        events[0]["trace"] = "E1-MAIN-v1"
+        with self.assertRaisesRegex(SafetyError, "schedule_header_mismatch"):
+            report(events, points)
+
+    def test_schedule_header_rejects_changed_content(self):
+        for key, value in (("seed", 0), ("rate", True), ("warmup", ["R99"] * 60)):
+            with self.subTest(key=key):
+                events, points = synthetic()
+                events[0]["trace"][key] = value
+                with self.assertRaisesRegex(SafetyError, "schedule_header_mismatch"):
+                    report(events, points)
+
+    def test_schedule_header_rejects_duplicate(self):
+        events, points = synthetic()
+        with self.assertRaisesRegex(SafetyError, "schedule_header_mismatch"):
+            report([events[0], *events], points)
 
     def test_drop_is_not_success(self):
         events, points = synthetic()
@@ -184,8 +203,8 @@ class InspectionChecks(unittest.TestCase):
                    "executionSegmentSequence", "ext", "vus", "duration", "iterations", "stages", "rps",
                    "noSetup", "noTeardown")}
         options.update({"tags": {"arm": ARM, "run_id": RUN, "trace": "E1-MAIN-v1"},
-                        "scenarios": {"warmup": {**common, "startTime": "0s", "duration": "1m0s"},
-                                      "measurement": {**common, "startTime": "1m0s", "duration": "2m0s"}},
+                        "scenarios": {"warmup": {**common, "startTime": "0s", "duration": "59.5s"},
+                                      "measurement": {**common, "startTime": "1m0s", "duration": "1m59.5s"}},
                         "maxRedirects": 0, "insecureSkipTLSVerify": False, "throw": False,
                         "discardResponseBodies": True, "noConnectionReuse": False, "noVUConnectionReuse": False,
                         "noCookiesReset": False, "systemTags": ["check", "error_code", "expected_response",

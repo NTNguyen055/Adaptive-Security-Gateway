@@ -54,7 +54,7 @@ export default function () {
         },
         scenario_limits: () => {
             const s = scenarioOptions();
-            assert(s.warmup.duration === '60s' && s.measurement.duration === '120s', 'duration');
+            assert(s.warmup.duration === '59.5s' && s.measurement.duration === '119.5s', 'duration');
             assert(s.measurement.startTime === '60s' && s.warmup.rate === 1 && s.measurement.rate === 1, 'rate');
             assert(s.warmup.maxVUs + s.measurement.maxVUs === 8, 'VUs');
         },

@@ -185,10 +185,14 @@ class ServiceEvidence:
     oom_killed: bool
 
 
+TLS_TARGET = "/etc/letsencrypt/live/asg-datn.duckdns.org"
+TLS_MOUNT = ("bind", "", TLS_TARGET, False)
+
+
 def validate_runtime(arm: str, run_id: str, services: tuple[ServiceEvidence, ...], *,
                      expected_images: Mapping[str, str], network_member_ids: tuple[str, ...],
                      inventory_complete: bool, other_running_containers: int,
-                     opposing_port_closed: bool, host_binding_verified: bool) -> None:
+                     opposing_port_closed: bool, host_binding_verified: bool, lab_tls: bool = False) -> None:
     """Validate normalized evidence. Acquisition and freshness are future adapter responsibilities."""
     validate_run_id(run_id)
     require(arm in ORIGINS, "arm_not_allowed")
@@ -214,6 +218,9 @@ def validate_runtime(arm: str, run_id: str, services: tuple[ServiceEvidence, ...
             ("volume", volume_name(run_id, "gateway_audit"), "/var/log/asg-audit", True),
         ),
     }
+    require(type(lab_tls) is bool and (not lab_tls or arm == "B"), "invalid_lab_tls")
+    if lab_tls:
+        mounts["gateway"] += (TLS_MOUNT,)
     for s in services:
         require(s.project == PROJECT and s.networks == (NETWORK,), "project_or_network_mismatch")
         require(s.image_ref == IMAGE_REFS[s.service] and s.image_id == expected_images[s.service]

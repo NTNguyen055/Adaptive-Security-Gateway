@@ -19,7 +19,11 @@ The script checks the parsed trace against the deterministic generator at init.
 | Total | 180s | 90 | 54 | 36 | 180 |
 
 Two constant-arrival-rate scenarios, each at 1 iteration/s with four fixed VUs,
-15s graceful stop and a 10s HTTP request timeout. Measurement starts at t=60s;
+15s graceful stop and a 10s HTTP request timeout. BENCH-EXEC-13 candidate correction:
+executor admission durations are 59.5s/119.5s, closing 500ms before the next nominal
+out-of-budget tick, while nominal cohort windows remain 60s/120s and budgets 60/120.
+Rate and goodput denominators remain nominal windows; actual admission durations
+are separately recorded. Measurement starts at t=60s;
 late warm-up completions remain in warm-up. The future runner must enforce the 30s
 idle period, 240s watchdog, settle period and all resource limits. No L1/L3 or main
 runs in this package. No sleep in the arrival-rate loop. Each started iteration
@@ -33,7 +37,7 @@ Records: `schedule`, `attempt_start`, `attempt_end`, schema 1. Pair by run_id, c
 started_index. A start lacking an end remains unresolved until reconciliation.
 A complete HTTP response is distinct from transport failure, even for 403/429/503.
 Business success is 200 + text/html + route marker. Protocol mismatch aborts after
-recording the outcome. Native k6 checks/status classification are secondary metrics.
+recording the outcome. Request spec rejection aborts the full test before HTTP. Native k6 checks/status classification are secondary metrics.
 Record numeric timings, HTTP protocol, TLS version, status and bounded error code;
 never export body, cookies, arbitrary headers or raw error message from these records.
 The raw k6 engine logs/output still require local restriction and privacy review.
@@ -80,3 +84,6 @@ verification, no retries at transport layer or complete raw evidence. Integrate 
 accepted fresh-state adapter rather than running it as-is to launch workloads: it
 stops its runtime and reports workload_authorized=false. Future batches must validate
 ownership of stopped containers from prior accepted runs before replacing them.
+
+See [Pilot recovery and scheduler gate](PILOT_RUNNER.md#recovered-predecessor-and-scheduler-gate)
+for the required native zero-HTTP scheduler probe before the next pilot.

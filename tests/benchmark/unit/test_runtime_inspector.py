@@ -1,6 +1,7 @@
 """Offline runtime adapter and fixture bootstrap contract tests."""
 
 from copy import deepcopy
+from itertools import permutations
 from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, Mock, patch
@@ -64,6 +65,39 @@ class MaintenanceTests(unittest.TestCase):
         rows, *_ = inventory()
         rows[2]["NetworkSettings"]["Ports"] = {"8000/tcp": [{"HostIp": "127.0.0.1", "HostPort": "18000"}]}
         self.assertEqual(normalize(rows[2]).bindings, (("127.0.0.1", 18000, "8000/tcp"),))
+
+    def test_normalize_mount_order(self):
+        rows, *_ = inventory()
+        row = rows[0]
+        row["Mounts"] = [
+            {"Type": "volume", "Name": "logs", "Destination": "/logs", "RW": True},
+            {"Type": "volume", "Name": "audit", "Destination": "/audit", "RW": True},
+            {"Type": "bind", "Destination": "/tls", "RW": False},
+        ]
+        expected = normalize(row)
+        for order in permutations(row["Mounts"]):
+            with self.subTest(order=order):
+                current = deepcopy(row)
+                current["Mounts"] = list(order)
+                self.assertEqual(normalize(current), expected)
+
+    def test_normalize_mount_changes_remain_visible(self):
+        rows, *_ = inventory()
+        row = rows[0]
+        row["Mounts"].append({"Type": "bind", "Destination": "/tls", "RW": False})
+        expected = normalize(row)
+        for key, value in (("Type", "volume"), ("Name", "other"),
+                           ("Destination", "/other"), ("RW", True)):
+            current = deepcopy(row)
+            current["Mounts"][1][key] = value
+            with self.subTest(key=key):
+                self.assertNotEqual(normalize(current), expected)
+        current = deepcopy(row)
+        current["Mounts"].append(deepcopy(current["Mounts"][0]))
+        self.assertNotEqual(normalize(current), expected)
+        current["Mounts"].pop(0)
+        current["Mounts"].pop(0)
+        self.assertNotEqual(normalize(current), expected)
 
     def test_runtime_denials(self):
         for mutation in (

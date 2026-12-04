@@ -110,10 +110,12 @@ def collect_attempts(events, arm, run_id):
     header = None
     for row in events:
         if row.get("event") == "schedule":
-            expected = {"event": "schedule", "run_id": run_id, "arm": arm, "trace": schedule["version"],
+            # setup() emits the full schedule object, not just its version string.
+            expected = {"event": "schedule", "run_id": run_id, "arm": arm, "trace": schedule,
                         "fixture_id": "asg-synthetic-v1", "fixture_sha256": FIXTURE_SHA,
                         "label": "benign", "schema": 1}
-            require(header is None and row == expected, "schedule_header_mismatch")
+            require(header is None and json.dumps(row, sort_keys=True) == json.dumps(expected, sort_keys=True),
+                    "schedule_header_mismatch")
             header = row
             continue
         key = validate_record(row, arm, run_id, schedule)

@@ -26,7 +26,7 @@ from runtime_inspector import (
     inspect_redis, labels, normalize, verify_files,
 )
 from safety_guards import (
-    GIB, IMAGE_IDS, IMAGE_REFS, NETWORK, PROJECT, E1Plan, SafetyError, require,
+    GIB, IMAGE_IDS, IMAGE_REFS, NETWORK, PROJECT, TLS_MOUNT, TLS_TARGET, E1Plan, SafetyError, require,
     validate_runtime, validate_volume, volume_name,
 )
 from safety_state import RunMarker, validate_evidence_root
@@ -150,15 +150,16 @@ def check_attachments(rows, volumes, owners):
                             "unexpected_volume_attachment")
 
 
-def expected_mounts(service, run_id):
+def expected_mounts(service, run_id, tls_directory=None):
     if service == "db":
         return (("volume", REFERENCE_VOLUME, "/var/lib/mysql", True),)
     if service == "redis":
         return (("volume", volume_name(run_id, "redis"), "/data", True),)
     if service == "gateway":
-        return (("volume", volume_name(run_id, "gateway_logs"),
+        mounts = (("volume", volume_name(run_id, "gateway_logs"),
                  "/usr/local/openresty/nginx/logs", True),
                 ("volume", volume_name(run_id, "gateway_audit"), "/var/log/asg-audit", True))
+        return mounts + ((TLS_MOUNT,) if tls_directory is not None else ())
     return ()
 
 
@@ -170,13 +171,27 @@ def expected_bindings(arm, service):
     return ()
 
 
-def validate_service(row, service, arm, run_id, images, config, *, running):
+def validate_tls_mount(row, directory):
+    # Docker Desktop may report the Windows source or its VM-translated spelling.
+    source = Path(directory).as_posix()
+    require(source.startswith("D:/"), "lab_tls_source_not_allowed")
+    allowed = {source.casefold(), ("/run/desktop/mnt/host/d/" + source[3:]).casefold()}
+    mounts = [m for m in row["Mounts"] if m["Destination"] == TLS_TARGET]
+    require(len(mounts) == 1 and mounts[0]["Type"] == "bind" and mounts[0]["RW"] is False
+            and mounts[0]["Source"].replace("\\", "/").casefold() in allowed,
+            "lab_tls_mount_source")
+
+
+def validate_service(row, service, arm, run_id, images, config, *, running, tls_directory=None):
     observed = normalize(row)
     require(observed.project == PROJECT and observed.service == service
             and observed.image_ref == IMAGE_REFS[service] and observed.image_id == images[service]
             and (observed.networks == (NETWORK,) or (not running and observed.networks == ())),
             "fresh_service_identity")
-    require(sorted(observed.mounts) == sorted(expected_mounts(service, run_id)), "fresh_service_mount")
+    require(sorted(observed.mounts) == sorted(expected_mounts(service, run_id, tls_directory)),
+            "fresh_service_mount")
+    if service == "gateway" and tls_directory is not None:
+        validate_tls_mount(row, tls_directory)
     host = row["HostConfig"]
     # Named-volume mounts may appear in HostConfig.Binds; normalized Mounts is authoritative here.
     require(host["NetworkMode"] == NETWORK and host["Privileged"] is False
@@ -290,8 +305,10 @@ def generator_idle():
     require(result.returncode == 0 and result.stdout.strip() == "0", "generator_state_unverified")
 
 
-def validate_previous_container(row, service, images, previous_run):
+def validate_previous_container(row, service, images, previous_run, *, tls_directory=None):
     """Recreation may replace only known stopped benchmark service containers."""
+    require(tls_directory is None or (service == "gateway" and previous_run is not None),
+            "replacement_tls_contract")
     s = normalize(row)
     require(s.project == PROJECT and s.service == service and s.status == "exited"
             and row["State"]["Running"] is False and s.image_id == images[service]
@@ -299,14 +316,16 @@ def validate_previous_container(row, service, images, previous_run):
             "replacement_identity_mismatch")
     if service == "app":
         mounts = ()
-    elif service == "redis" and previous_run is not None:
-        mounts = expected_mounts(service, previous_run)
+    elif service in ("redis", "gateway") and previous_run is not None:
+        mounts = expected_mounts(service, previous_run, tls_directory)
     elif service == "redis":
         mounts = (("volume", f"{PROJECT}_redis_data", "/data", True),)
     else:
         mounts = (("volume", f"{PROJECT}_gateway_logs", "/usr/local/openresty/nginx/logs", True),
                   ("volume", f"{PROJECT}_gateway_audit", "/var/log/asg-audit", True))
     require(sorted(s.mounts) == sorted(mounts), "replacement_mount_mismatch")
+    if tls_directory is not None:
+        validate_tls_mount(row, tls_directory)
     require(row["HostConfig"]["Privileged"] is False
             and row["HostConfig"]["NetworkMode"] == NETWORK, "replacement_host_config")
 
@@ -332,6 +351,24 @@ class Acceptance:
                     and not any(k.startswith("asg.benchmark.") for k in vol["Labels"]),
                     "original_volume_identity")
 
+    def run_override(self, plan, run_id):
+        return compose_override(plan, run_id)
+
+    def tls_directory_for(self, arm):
+        return None
+
+    def previous_owner(self, service):
+        return self.previous_run if service == "redis" else None
+
+    def validate_replacement(self, row, service, previous_owner):
+        validate_previous_container(row, service, self.images, previous_owner)
+
+    def before_stop(self, plan, run_id, folder, config, running, result):
+        """Extension point; baseline acceptance remains no-workload."""
+
+    def after_stop(self, plan, run_id, folder, stopped):
+        """Extension point for closed-stream archival."""
+
     def guard(self):
         self.marker.verify()
         verify_inputs()
@@ -348,7 +385,8 @@ class Acceptance:
         require(set(running) == set(expected_running), "unexpected_running_services")
         require(services["db"]["Id"] == REFERENCE_DB, "canonical_db_container_changed")
         for name, row in running.items():
-            validate_service(row, name, plan.arm, run_id, self.images, config[name], running=True)
+            validate_service(row, name, plan.arm, run_id, self.images, config[name], running=True,
+                             tls_directory=self.tls_directory_for(plan.arm))
         net = self.docker.inspect("network", "inspect", NETWORK)
         require(len(net) == 1, "fresh_network_inventory")
         validate_network(net[0], running)
@@ -362,12 +400,15 @@ class Acceptance:
         before, _, _ = self.snapshot(plan, run_id, config, prior_running)
         previous = before.get(service, {}).get("Id")
         if previous is not None:
-            validate_previous_container(before[service], service, self.images, self.previous_run)
-            if service == "redis" and self.previous_run is not None:
-                name = volume_name(self.previous_run, "redis")
-                meta = inspect_volume(self.docker, name)
-                validate_volume(meta, self.previous_run, "redis", compose_key="redis_data")
-                check_attachments(self.guard(), {name: meta}, {name: previous})
+            previous_owner = self.previous_owner(service)
+            self.validate_replacement(before[service], service, previous_owner)
+            if previous_owner is not None and service in ("redis", "gateway"):
+                purposes = ("redis",) if service == "redis" else ("gateway_logs", "gateway_audit")
+                for purpose in purposes:
+                    name = volume_name(previous_owner, purpose)
+                    meta = inspect_volume(self.docker, name)
+                    validate_volume(meta, previous_owner, purpose, compose_key=VOLUME_KEYS[purpose])
+                    check_attachments(self.guard(), {name: meta}, {name: previous})
         self.docker.call(*compose, "up", "--no-start", "--no-deps", "--force-recreate",
                          "--no-build", "--pull", "never", service, timeout=90)
         rows = self.guard()
@@ -376,7 +417,8 @@ class Acceptance:
         require(row["Id"] != previous, "fresh_container_not_recreated")
         require({name for name, r in services.items() if r["State"]["Running"]} == set(prior_running),
                 "unexpected_start_during_create")
-        validate_service(row, service, plan.arm, run_id, self.images, config[service], running=False)
+        validate_service(row, service, plan.arm, run_id, self.images, config[service], running=False,
+                         tls_directory=self.tls_directory_for(plan.arm))
         selected = {name: services[name] for name in {*prior_running, service}}
         verify_volume_set(self.docker, rows, plan, run_id, selected)
         for _, port, _ in expected_bindings(plan.arm, service):
@@ -407,7 +449,7 @@ class Acceptance:
                                   attached_names=tuple(m.get("Name", "") for r in rows for m in r["Mounts"]),
                                   inventory_complete=True)
         override = folder / "compose.run.json"
-        write_json(override, compose_override(plan, run_id))
+        write_json(override, self.run_override(plan, run_id))
         compose = compose_args(arm, override)
         resolved = json.loads(self.docker.call(*compose, "config", "--format", "json"))
         config = resolved["services"]
@@ -442,7 +484,8 @@ class Acceptance:
                          expected_images={n: self.images[n] for n in names},
                          network_member_ids=tuple(r["Id"] for r in running.values()),
                          inventory_complete=True, other_running_containers=0,
-                         opposing_port_closed=True, host_binding_verified=True)
+                         opposing_port_closed=True, host_binding_verified=True,
+                         lab_tls=self.tls_directory_for(arm) is not None)
         print(f"Group {arm}: verifying runtime and canonical fixture", flush=True)
         fixture = fixture_readback(self.docker, running)
         _, after, _ = self.snapshot(plan, run_id, config, names)
@@ -459,12 +502,14 @@ class Acceptance:
                   "volumes": created, "own_port_open": True, "opposing_port_closed": True,
                   "workload_authorized": False}
         write_json(folder / "runtime-acceptance.json", result)
+        self.before_stop(plan, run_id, folder, config, after, result)
         for service in ("gateway", "app", "redis", "db"):
             if service not in names:
                 continue
             current = benchmark_rows(self.guard())[service]
             require(current["Id"] == after[service]["Id"], "stop_identity_changed")
-            validate_service(current, service, arm, run_id, self.images, config[service], running=True)
+            validate_service(current, service, arm, run_id, self.images, config[service], running=True,
+                             tls_directory=self.tls_directory_for(arm))
             self.docker.call("container", "stop", "--timeout", "60", current["Id"], timeout=75)
         final_rows = self.guard()
         require(not any(r["State"]["Running"] for r in final_rows), "containers_not_stopped")
@@ -478,6 +523,7 @@ class Acceptance:
                 "volume_inventory_changed_unexpectedly")
         require(all(inspect_volume(self.docker, n) == v for n, v in self.original_metadata.items()),
                 "original_volume_metadata_changed")
+        self.after_stop(plan, run_id, folder, stopped)
         self.previous_run = run_id
         self.original_names = volume_inventory(self.docker)
         return result
@@ -486,7 +532,8 @@ class Acceptance:
 def failure_diagnostic(exc):
     """Bounded failure metadata; never serialize exception args, paths or source lines."""
     known_files = {"fresh_state_acceptance.py", "runtime_inspector.py", "safety_guards.py",
-                   "safety_state.py", "state_preparation.py", "fixture_contract.py"}
+                   "safety_state.py", "state_preparation.py", "fixture_contract.py",
+                   "pilot_runner.py", "resource_collector.py", "lab_tls.py", "pilot_recovery.py"}
     frames = [{"file": Path(frame.f_code.co_filename).name, "line": lineno}
               for frame, lineno in traceback.walk_tb(exc.__traceback__)
               if Path(frame.f_code.co_filename).name in known_files]
