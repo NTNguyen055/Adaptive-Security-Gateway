@@ -7,7 +7,7 @@ import secrets
 import sys
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 TEMPLATE = ROOT / ".env.benchmark.example"
 DESTINATION = ROOT / ".env.benchmark.local"
 

@@ -19,15 +19,15 @@ This is not a workload launcher or the future P0.7.1.4f orchestrator.
 From repository root in Git Bash, first run the new offline tests:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python -m unittest discover \
-    -s tests/benchmark -p 'test_fresh_state_acceptance.py' -v
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+    python -m unittest discover -s tests/benchmark/unit -p 'test_fresh_state_acceptance.py' -v
 ```
 
 After recording and stopping Development services, verify no container is running.
 Then execute the approved no-load state acceptance:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/fresh_state_acceptance.py \
+PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/harness/fresh_state_acceptance.py \
     --approve-fresh-state
 ```
 

@@ -24,7 +24,8 @@ from state_preparation import RedisState, REFERENCE_VOLUME, validate_reference_v
 
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+BENCHMARK_ROOT = HERE.parent
+ROOT = BENCHMARK_ROOT.parents[1]
 APPROVED_ROOT = Path("D:/ASG-Benchmark")
 COMPOSE_SHA = "9b788c47c1424ff81b3154445a8f2809f937549a0d1b6a003655382db0241818"
 PROTOCOL_SHA = "ba4ef78286c8740214d90c03ef312787e96e79894a3e9eae640ecb232cebd74e"
@@ -97,7 +98,7 @@ def environment(row):
 
 def verify_files():
     for path, digest in ((ROOT / "docker-compose.benchmark.yml", COMPOSE_SHA),
-                         (HERE / "BENCHMARK_PROTOCOL.md", PROTOCOL_SHA)):
+                         (BENCHMARK_ROOT / "docs/BENCHMARK_PROTOCOL.md", PROTOCOL_SHA)):
         # Normalize Windows checkout line endings only; no other content changes allowed.
         actual = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         require(actual == digest, "reviewed_configuration_changed")

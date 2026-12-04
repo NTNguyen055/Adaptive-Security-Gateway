@@ -63,9 +63,9 @@ fields represented here; further runtime health/persistence checks remain mandat
 ## Local acceptance (Git Bash, repository root)
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/fixture_contract.py
-PYTHONDONTWRITEBYTECODE=1 python -m unittest discover \
-    -s tests/benchmark -p 'test_state_preparation.py' -v
+PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/harness/fixture_contract.py
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+    python -m unittest discover -s tests/benchmark/unit -p 'test_state_preparation.py' -v
 ```
 
 Expected logical fixture SHA-256:

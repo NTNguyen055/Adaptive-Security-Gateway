@@ -17,8 +17,8 @@ This is an offline policy component, NOT an executable benchmark or launch autho
 From repository root (Git Bash):
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python -m unittest discover \
-    -s tests/benchmark -p 'test_safety_guards.py' -v
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+    python -m unittest discover -s tests/benchmark/unit -p 'test_safety_guards.py' -v
 ```
 
 Expected: 29 test methods, all passing; the link test can explicitly skip on Windows if the

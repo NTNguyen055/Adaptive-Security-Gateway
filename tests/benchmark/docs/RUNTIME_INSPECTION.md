@@ -21,10 +21,10 @@ Requires the unchanged safety and state preparation batches from .4a and .4b.1.
 Run from repository root in Git Bash:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python -m unittest discover \
-    -s tests/benchmark -p 'test_runtime_inspector.py' -v
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+    python -m unittest discover -s tests/benchmark/unit -p 'test_runtime_inspector.py' -v
 
-PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/runtime_inspector.py inventory
+PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/harness/runtime_inspector.py inventory
 ```
 
 Expected: 19 test methods, no skips, then sanitized JSON with desktop-linux,
@@ -63,10 +63,10 @@ are inspected independently and compared to actual running image IDs.
 The future live commands, AFTER approval and preparation in .4b.3, are:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/runtime_inspector.py \
+PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/harness/runtime_inspector.py \
     seed-fixture --approve-benchmark-maintenance
 
-PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/runtime_inspector.py \
+PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/harness/runtime_inspector.py \
     validate-fixture --approve-benchmark-maintenance
 ```
 
