@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "corpus_id": "asg-p0.6-context-controls-v1",
+  "evaluation_mode": "mixed",
+  "baseline_commit": "71eafdf7503d5af21cd541f63487eef492a2e5cc",
+  "description": "Supplemental synthetic context controls; separate from frozen V1 corpora.",
+  "cases": [
+    {
+      "id": "WAF-201",
+      "group": "benign_gate",
+      "category": "comment_plain",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Hồ sơ # 8 -- đã kiểm tra"
+        }
+      },
+      "note": "Synthetic free text."
+    },
+    {
+      "id": "WAF-202",
+      "group": "benign_gate",
+      "category": "comment_quoted",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Ghi chú: \"đã xác nhận\" -- tái khám"
+        }
+      },
+      "note": "Ordinary quoted prose followed by punctuation."
+    },
+    {
+      "id": "WAF-203",
+      "group": "benign_gate",
+      "category": "numeric_equality",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Kiểm tra phép tính: 2=2; 3=3"
+        }
+      },
+      "note": "Equality without SQL context."
+    },
+    {
+      "id": "WAF-204",
+      "group": "benign_gate",
+      "category": "numeric_comparison",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Mã A hoặc B; giá trị 2 = 20"
+        }
+      },
+      "note": "Ordinary numeric comparison."
+    },
+    {
+      "id": "WAF-205",
+      "group": "positive_control",
+      "category": "sqli_comment_context",
+      "label": "attack",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "' -- "
+        }
+      },
+      "note": "Synthetic quote-comment signature; attack intent is a fixture label, not exploit proof.",
+      "expected_class": "sqli"
+    },
+    {
+      "id": "WAF-206",
+      "group": "positive_control",
+      "category": "sqli_comment_context",
+      "label": "attack",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "' # "
+        }
+      },
+      "note": "Synthetic quote-comment signature; attack intent is a fixture label, not exploit proof.",
+      "expected_class": "sqli"
+    },
+    {
+      "id": "WAF-207",
+      "group": "positive_control",
+      "category": "sqli_boolean_context",
+      "label": "attack",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "' AND 3=3"
+        }
+      },
+      "note": "Synthetic Boolean signature distinct from WAF-116.",
+      "expected_class": "sqli"
+    },
+    {
+      "id": "WAF-208",
+      "group": "policy_probe",
+      "category": "technical_literal",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Ví dụ trong tài liệu: OR 2=2"
+        }
+      },
+      "note": "Ambiguous technical literal; not in evaluation denominator."
+    },
+    {
+      "id": "WAF-209",
+      "group": "coverage_only",
+      "category": "multipart_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Synthetic free text"
+          },
+          "file_name": "fixture.txt",
+          "file_text": "synthetic only"
+        }
+      },
+      "note": "Mixed-mode diagnostic only; skipped body inspection is not a TN."
+    }
+  ]
+}

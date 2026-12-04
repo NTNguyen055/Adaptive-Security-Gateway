@@ -37,15 +37,13 @@ services:
 
     command: >
       gunicorn docappsystem.wsgi:application
+      --config /app/docappsystem/gunicorn_config.py
       --bind 0.0.0.0:8000
       --workers ${GUNICORN_WORKERS:-2}
       --threads ${GUNICORN_THREADS:-2}
       --timeout ${GUNICORN_TIMEOUT:-60}
       --max-requests 1000
       --max-requests-jitter 100
-      --access-logfile -
-      --error-logfile -
-      --log-level info
 
     deploy:
       resources:
@@ -86,6 +84,12 @@ services:
 
     volumes:
       - redis_data:/data
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
 
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -132,6 +136,13 @@ services:
       - ./logs/nginx:/usr/local/openresty/nginx/logs
       - ./nginx/nginx.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro
       - ./nginx/lua:/usr/local/openresty/nginx/lua:ro
+      - gateway_audit:/var/log/asg-audit
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
 
     depends_on:
       app:
@@ -161,9 +172,17 @@ services:
     image: prom/prometheus@sha256:3b1d5be5c3eef4f027665ddaa3b1a7de8a58d96a0a6de5dd45629afd267ecaf0
     container_name: prometheus
     restart: unless-stopped
+
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
     ports:
       - "127.0.0.1:9090:9090"
     networks:
@@ -176,6 +195,7 @@ services:
     image: grafana/grafana@sha256:b5b59bfc7561634c2d7b136c4543d702ebcc94a3da477f21ff26f89ffd4214fa
     container_name: grafana
     restart: unless-stopped
+
     environment:
       # Credentials được lấy từ environment, không hardcode.
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
@@ -188,10 +208,20 @@ services:
       - GF_AUTH_ANONYMOUS_ENABLED=false
     volumes:
       - grafana_data:/var/lib/grafana
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+
     ports:
       - "127.0.0.1:3000:3000"
+
     depends_on:
       - prometheus
+
     networks:
       - internal
 
@@ -202,6 +232,7 @@ volumes:
   redis_data:
   prometheus_data:
   grafana_data:
+  gateway_audit:
 
 networks:
   internal:

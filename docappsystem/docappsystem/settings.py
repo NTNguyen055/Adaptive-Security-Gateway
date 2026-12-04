@@ -1,8 +1,10 @@
 from pathlib import Path
 import os
-import logging
+
 from dotenv import load_dotenv
-from django.core.exceptions import ImproperlyConfigured  # Thêm import này
+from django.core.exceptions import ImproperlyConfigured
+
+from .logging_privacy import build_logging_config
 
 # ============================================================
 # BASE
@@ -57,7 +59,11 @@ ALLOWED_HOSTS = [
 # ============================================================
 # CSRF / DOMAIN TRUST
 # ============================================================
-CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS]
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in get_env("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
 CSRF_COOKIE_SECURE   = True
 CSRF_COOKIE_HTTPONLY = True
@@ -78,9 +84,18 @@ SESSION_SAVE_EVERY_REQUEST = False
 # ============================================================
 # PROXY (OPENRESTY)
 # ============================================================
-USE_X_FORWARDED_HOST    = True
-USE_X_FORWARDED_PORT    = True
+USE_X_FORWARDED_HOST = False
+USE_X_FORWARDED_PORT = False
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# ============================================================
+# LOGIN SECURITY — ATOMIC ACCOUNTING
+# ============================================================
+# OFF by default until integration and fault-injection tests pass.
+LOGIN_ACCOUNTING_ENABLED = (
+    get_env("LOGIN_ACCOUNTING_ENABLED", "false").strip().lower()
+    in ("true", "1", "yes")
+)
 
 # ============================================================
 # SECURITY HEADERS
@@ -288,43 +303,4 @@ if USE_S3:
 # ============================================================
 # LOGGING
 # ============================================================
-_log_level = "DEBUG" if DEBUG else "INFO"
-
-LOGGING = {
-    "version":                  1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "console": {
-            "format": "[%(asctime)s] %(levelname)-8s %(name)s: %(message)s",
-            "datefmt": "%Y-%m-%d %H:%M:%S",
-        },
-        # Sửa %(message)r thành "%(message)s" bên trong ngoặc kép
-        # Đảm bảo các hệ thống đọc Log tập trung (ELK, Datadog...) không bị gãy format JSON
-        "json": {
-            "()":      "logging.Formatter",
-            "format":  '{"time":"%(asctime)s","level":"%(levelname)s",'
-                       '"logger":"%(name)s","msg":"%(message)s"}',
-            "datefmt": "%Y-%m-%dT%H:%M:%S",
-        },
-    },
-    "filters": {
-        "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
-        "require_debug_true":  {"()": "django.utils.log.RequireDebugTrue"},
-    },
-    "handlers": {
-        "console": {
-            "class":     "logging.StreamHandler",
-            "formatter": "console",
-        },
-    },
-    "loggers": {
-        "django":             {"handlers": ["console"], "level": _log_level, "propagate": False},
-        "django.db.backends": {"handlers": ["console"], "level": "DEBUG" if DEBUG else "WARNING", "propagate": False},
-        "django.security":    {"handlers": ["console"], "level": "WARNING", "propagate": False},
-        "dasapp":             {"handlers": ["console"], "level": _log_level, "propagate": False},
-    },
-    "root": {
-        "handlers": ["console"],
-        "level":    _log_level,
-    },
-}
+LOGGING = build_logging_config()

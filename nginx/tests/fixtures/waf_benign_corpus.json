@@ -1,0 +1,1080 @@
+{
+  "schema_version": 1,
+  "corpus_id": "asg-p0.6-benign-v1",
+  "baseline_commit": "71eafdf7503d5af21cd541f63487eef492a2e5cc",
+  "description": "Synthetic request-level detector corpus. Form/query maps represent already-parsed values. No real accounts, secrets or patient records. Paths are scenario context, not assertions about Django URL resolution.",
+  "cases": [
+    {
+      "id": "WAF-001",
+      "group": "benign_gate",
+      "category": "name",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "Nguyễn Văn An"
+        }
+      },
+      "note": "Synthetic display name; detector input only."
+    },
+    {
+      "id": "WAF-002",
+      "group": "benign_gate",
+      "category": "name",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "Trần Thị Hương"
+        }
+      },
+      "note": "Synthetic display name; detector input only."
+    },
+    {
+      "id": "WAF-003",
+      "group": "benign_gate",
+      "category": "name",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "Đặng Thùy Dương"
+        }
+      },
+      "note": "Synthetic display name; detector input only."
+    },
+    {
+      "id": "WAF-004",
+      "group": "benign_gate",
+      "category": "name",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "Võ Thị Mỹ Linh"
+        }
+      },
+      "note": "Synthetic display name; detector input only."
+    },
+    {
+      "id": "WAF-005",
+      "group": "benign_gate",
+      "category": "name",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "Phạm Quốc Bảo"
+        }
+      },
+      "note": "Synthetic display name; detector input only."
+    },
+    {
+      "id": "WAF-006",
+      "group": "benign_gate",
+      "category": "name",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "O'Connor"
+        }
+      },
+      "note": "Synthetic display name; detector input only."
+    },
+    {
+      "id": "WAF-007",
+      "group": "benign_gate",
+      "category": "name",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "Anne-Marie"
+        }
+      },
+      "note": "Synthetic display name; detector input only."
+    },
+    {
+      "id": "WAF-008",
+      "group": "benign_gate",
+      "category": "name",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "Jean-Luc Picard"
+        }
+      },
+      "note": "Synthetic display name; detector input only."
+    },
+    {
+      "id": "WAF-009",
+      "group": "benign_gate",
+      "category": "name",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "José Álvarez"
+        }
+      },
+      "note": "Synthetic display name; detector input only."
+    },
+    {
+      "id": "WAF-010",
+      "group": "benign_gate",
+      "category": "name",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "Nguyễn O’Neil"
+        }
+      },
+      "note": "Synthetic display name; detector input only."
+    },
+    {
+      "id": "WAF-011",
+      "group": "benign_gate",
+      "category": "address",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "address": "120/5 Nguyễn Trãi, Đà Nẵng"
+        }
+      },
+      "note": "Synthetic free-text address."
+    },
+    {
+      "id": "WAF-012",
+      "group": "benign_gate",
+      "category": "address",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "address": "Số 12, đường số 3 (tầng 2)"
+        }
+      },
+      "note": "Synthetic free-text address."
+    },
+    {
+      "id": "WAF-013",
+      "group": "benign_gate",
+      "category": "address",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "address": "P. 4 – Q. 7; TP. Hồ Chí Minh"
+        }
+      },
+      "note": "Synthetic free-text address."
+    },
+    {
+      "id": "WAF-014",
+      "group": "benign_gate",
+      "category": "address",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "address": "Căn hộ # 12, tầng 3"
+        }
+      },
+      "note": "Synthetic free-text address."
+    },
+    {
+      "id": "WAF-015",
+      "group": "benign_gate",
+      "category": "address",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "address": "Khối A -- tầng 2"
+        }
+      },
+      "note": "Synthetic free-text address."
+    },
+    {
+      "id": "WAF-016",
+      "group": "benign_gate",
+      "category": "address",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "address": "Khu A & B, lối vào 100% sạch"
+        }
+      },
+      "note": "Synthetic free-text address."
+    },
+    {
+      "id": "WAF-017",
+      "group": "benign_gate",
+      "category": "email",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "email": "patient+test@example.com"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-018",
+      "group": "benign_gate",
+      "category": "email",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "email": "o'connor@example.com"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-019",
+      "group": "benign_gate",
+      "category": "email",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "email": "doctor.test@example.org"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-020",
+      "group": "benign_gate",
+      "category": "email",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "email": "user_name@example.net"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-021",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Bệnh nhân cần tái khám sau 7 ngày"
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-022",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Đau họng, ho nhẹ; không sốt."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-023",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Huyết áp 120/80 mmHg, SpO2 98%."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-024",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Paracetamol 500 mg (1 viên/lần)."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-025",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Vitamin C + nước ấm; uống sau ăn."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-026",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Mức đau < 3/10, nhiệt độ > 37°C."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-027",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Nhắc lịch khám # 2 vào tuần tới."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-028",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Ghi chú -- chỉ dùng dữ liệu giả lập."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-029",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Kết quả: âm tính; theo dõi (7 ngày)."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-030",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Dị ứng: \"chưa rõ\"; hỏi lại khi khám."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-031",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Chỉ số A/B = 1; tỷ lệ 50%."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-032",
+      "group": "benign_gate",
+      "category": "medical_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/appointment-remark/update/",
+        "form": {
+          "remark": "Ngày hẹn 27/11/2026; giờ 08:30."
+        }
+      },
+      "note": "Synthetic clinical text, not real patient data."
+    },
+    {
+      "id": "WAF-033",
+      "group": "benign_gate",
+      "category": "appointment_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/userappointment/",
+        "form": {
+          "additional_msg": "Xin đổi lịch sang 9h sáng."
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-034",
+      "group": "benign_gate",
+      "category": "appointment_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/userappointment/",
+        "form": {
+          "additional_msg": "Tôi muốn khám vào thứ Hai & thứ Tư."
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-035",
+      "group": "benign_gate",
+      "category": "appointment_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/userappointment/",
+        "form": {
+          "additional_msg": "Cần xác nhận lại (confirm) lịch khám."
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-036",
+      "group": "benign_gate",
+      "category": "appointment_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/userappointment/",
+        "form": {
+          "additional_msg": "Mã tham chiếu # 42"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-037",
+      "group": "benign_gate",
+      "category": "appointment_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/userappointment/",
+        "form": {
+          "additional_msg": "Đặt lịch -- nếu còn chỗ."
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-038",
+      "group": "benign_gate",
+      "category": "appointment_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/userappointment/",
+        "form": {
+          "additional_msg": "Nội dung có dấu nháy đơn ' và dấu nháy kép \""
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-039",
+      "group": "benign_gate",
+      "category": "appointment_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/userappointment/",
+        "form": {
+          "additional_msg": "Tỷ lệ 100% và ký tự +, =, /, ?"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-040",
+      "group": "benign_gate",
+      "category": "appointment_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/userappointment/",
+        "form": {
+          "additional_msg": "Giá trị phần trăm dạng chữ %20 trong tài liệu"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-041",
+      "group": "benign_gate",
+      "category": "profile_form",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "first_name": "Nguyễn",
+          "last_name": "An",
+          "username": "nguyen.an",
+          "email": "nguyen.an@example.com"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-042",
+      "group": "benign_gate",
+      "category": "appointment_form",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/userappointment/",
+        "form": {
+          "fullname": "Nguyễn Văn An",
+          "email": "patient@example.com",
+          "mobilenumber": "0000000000",
+          "date_of_appointment": "2026-11-27",
+          "time_of_appointment": "08:30",
+          "doctor_id": "1",
+          "additional_msg": "Xin khám buổi sáng."
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-043",
+      "group": "benign_gate",
+      "category": "prescription_form",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doctor/prescription/",
+        "form": {
+          "pat_id": "1",
+          "prescription": "Paracetamol 500 mg",
+          "recommendedtest": "Công thức máu; kiểm tra lại",
+          "status": "synthetic"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-044",
+      "group": "benign_gate",
+      "category": "query",
+      "label": "benign",
+      "request": {
+        "method": "GET",
+        "uri": "/userbase/",
+        "query": {
+          "q": "Nguyễn Văn An",
+          "page": "1"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-045",
+      "group": "benign_gate",
+      "category": "query_repeated",
+      "label": "benign",
+      "request": {
+        "method": "GET",
+        "uri": "/profile/update/",
+        "query": {
+          "q": [
+            "Đà Nẵng",
+            "Hội An"
+          ]
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-046",
+      "group": "benign_gate",
+      "category": "query_special",
+      "label": "benign",
+      "request": {
+        "method": "GET",
+        "uri": "/profile/update/",
+        "query": {
+          "q": "Căn hộ # 12"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-047",
+      "group": "benign_gate",
+      "category": "json_nested",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "json": {
+          "patient": {
+            "name": "Nguyễn Văn An",
+            "notes": [
+              "Tái khám",
+              "Huyết áp 120/80"
+            ]
+          },
+          "active": true,
+          "count": 2
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-048",
+      "group": "benign_gate",
+      "category": "json_repeated",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "json": {
+          "notes": [
+            "Đau nhẹ",
+            "Ghi chú -- kiểm tra lại"
+          ]
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-049",
+      "group": "benign_gate",
+      "category": "json_unicode",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "json": {
+          "note": "Chữ tiếng Việt: ă â ê ô ơ ư đ"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-050",
+      "group": "policy_probe",
+      "category": "literal_unicode_escape",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "json": {
+          "note": "Mã Unicode minh họa: \\u0111"
+        }
+      },
+      "note": "Literal text, not JSON syntax. Context-sensitive diagnostic."
+    },
+    {
+      "id": "WAF-051",
+      "group": "policy_probe",
+      "category": "numeric_entity",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "json": {
+          "note": "Tên minh họa: Nguy&#7877;n"
+        }
+      },
+      "note": "Normalization fidelity requires separate assertions; no-match alone is not proof."
+    },
+    {
+      "id": "WAF-052",
+      "group": "benign_gate",
+      "category": "raw_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "raw": "Ghi chú (giả lập): cần tái khám; 7 ngày."
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-053",
+      "group": "benign_gate",
+      "category": "header_referer",
+      "label": "benign",
+      "request": {
+        "method": "GET",
+        "uri": "/profile/update/",
+        "headers": {
+          "referer": "https://example.test/userbase/?page=1"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-054",
+      "group": "benign_gate",
+      "category": "header_user_agent",
+      "label": "benign",
+      "request": {
+        "method": "GET",
+        "uri": "/profile/update/",
+        "headers": {
+          "user-agent": "Mozilla/5.0 (Synthetic Browser; Test) AppleWebKit/537.36"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-055",
+      "group": "benign_gate",
+      "category": "header_cookie",
+      "label": "benign",
+      "request": {
+        "method": "GET",
+        "uri": "/profile/update/",
+        "headers": {
+          "cookie": "sessionid=synthetic_only; csrftoken=fixture_only"
+        }
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-056",
+      "group": "benign_gate",
+      "category": "header_authorization",
+      "label": "benign",
+      "request": {
+        "method": "GET",
+        "uri": "/profile/update/",
+        "headers": {
+          "authorization": "Bearer synthetic.fixture.not_a_real_token"
+        }
+      },
+      "note": "Detector-only; not a valid JWT/authentication assertion."
+    },
+    {
+      "id": "WAF-057",
+      "group": "benign_gate",
+      "category": "path",
+      "label": "benign",
+      "request": {
+        "method": "GET",
+        "uri": "/userbase/"
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-058",
+      "group": "benign_gate",
+      "category": "path",
+      "label": "benign",
+      "request": {
+        "method": "GET",
+        "uri": "/profile/"
+      },
+      "note": ""
+    },
+    {
+      "id": "WAF-059",
+      "group": "benign_gate",
+      "category": "seeded_risk",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "remark": "Ghi chú bình thường"
+        }
+      },
+      "note": "Benign match must not increase pre-existing risk.",
+      "initial_risk": 15
+    },
+    {
+      "id": "WAF-060",
+      "group": "policy_probe",
+      "category": "password",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doLogin/",
+        "form": {
+          "email": "test@example.com",
+          "password": "Synthetic!Pass# 2026"
+        }
+      },
+      "note": "Direct detector invocation only; /doLogin/ does not run WAF at checkpoint."
+    },
+    {
+      "id": "WAF-061",
+      "group": "policy_probe",
+      "category": "password",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doLogin/",
+        "form": {
+          "email": "test@example.com",
+          "password": "Test-- pass!42"
+        }
+      },
+      "note": "Direct detector invocation only; /doLogin/ does not run WAF at checkpoint."
+    },
+    {
+      "id": "WAF-062",
+      "group": "policy_probe",
+      "category": "password",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doLogin/",
+        "form": {
+          "email": "test@example.com",
+          "password": "FakeOnly%20+()[]{}"
+        }
+      },
+      "note": "Direct detector invocation only; /doLogin/ does not run WAF at checkpoint."
+    },
+    {
+      "id": "WAF-063",
+      "group": "policy_probe",
+      "category": "password",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/doLogin/",
+        "form": {
+          "email": "test@example.com",
+          "password": "SyntheticPass!2026"
+        }
+      },
+      "note": "Direct detector invocation only; /doLogin/ does not run WAF at checkpoint."
+    },
+    {
+      "id": "WAF-064",
+      "group": "policy_probe",
+      "category": "technical_literal",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "note": "Tài liệu kỹ thuật: alert (nhắc lịch)"
+        }
+      },
+      "note": "Context-dependent text; review backend rendering and field policy before setting an allow requirement."
+    },
+    {
+      "id": "WAF-065",
+      "group": "policy_probe",
+      "category": "technical_literal",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "note": "Ví dụ cú pháp: SELECT name FROM demo"
+        }
+      },
+      "note": "Context-dependent text; review backend rendering and field policy before setting an allow requirement."
+    },
+    {
+      "id": "WAF-066",
+      "group": "policy_probe",
+      "category": "technical_literal",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "note": "Ghi chú: confirm (lịch hẹn)"
+        }
+      },
+      "note": "Context-dependent text; review backend rendering and field policy before setting an allow requirement."
+    },
+    {
+      "id": "WAF-067",
+      "group": "policy_probe",
+      "category": "technical_literal",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "note": "Ví dụ tài liệu: /* comment */"
+        }
+      },
+      "note": "Context-dependent text; review backend rendering and field policy before setting an allow requirement."
+    },
+    {
+      "id": "WAF-068",
+      "group": "coverage_only",
+      "category": "multipart_profile",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "multipart": {
+          "text": {
+            "first_name": "Nguyễn",
+            "last_name": "An"
+          },
+          "file_name": "synthetic.bin",
+          "file_text": "synthetic fixture bytes"
+        }
+      },
+      "note": "No-match is not TN: current WAF skips multipart body."
+    },
+    {
+      "id": "WAF-069",
+      "group": "coverage_only",
+      "category": "multipart_text",
+      "label": "benign",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "multipart": {
+          "text": {
+            "remark": "Ghi chú -- tái khám"
+          },
+          "file_name": "synthetic.bin",
+          "file_text": "fixture"
+        }
+      },
+      "note": "No-match is not TN: text coverage unverified."
+    },
+    {
+      "id": "WAF-070",
+      "group": "positive_control",
+      "category": "sqli_smoke",
+      "label": "attack",
+      "request": {
+        "method": "GET",
+        "uri": "/profile/update/",
+        "query": {
+          "q": "' OR 1=1 -- "
+        }
+      },
+      "note": "Canonical synthetic positive control; no backend.",
+      "expected_class": "sqli"
+    },
+    {
+      "id": "WAF-071",
+      "group": "positive_control",
+      "category": "xss_smoke",
+      "label": "attack",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "json": {
+          "note": "<script>alert(1)</script>"
+        }
+      },
+      "note": "Canonical synthetic positive control; not executed or rendered.",
+      "expected_class": "xss"
+    },
+    {
+      "id": "WAF-072",
+      "group": "positive_control",
+      "category": "form_smoke",
+      "label": "attack",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "form": {
+          "note": "<script>alert(1)</script>"
+        }
+      },
+      "note": "Canonical synthetic detector control, never sent to a backend.",
+      "expected_class": "xss"
+    },
+    {
+      "id": "WAF-073",
+      "group": "positive_control",
+      "category": "raw_smoke",
+      "label": "attack",
+      "request": {
+        "method": "POST",
+        "uri": "/profile/update/",
+        "raw": "' OR 1=1 -- "
+      },
+      "note": "Canonical synthetic detector control, never sent to a backend.",
+      "expected_class": "sqli"
+    },
+    {
+      "id": "WAF-074",
+      "group": "positive_control",
+      "category": "header_smoke",
+      "label": "attack",
+      "request": {
+        "method": "GET",
+        "uri": "/profile/",
+        "headers": {
+          "referer": "<script>alert(1)</script>"
+        }
+      },
+      "note": "Canonical synthetic detector control, never sent to a backend.",
+      "expected_class": "xss"
+    }
+  ]
+}

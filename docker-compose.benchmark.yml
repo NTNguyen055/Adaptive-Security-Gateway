@@ -1,0 +1,188 @@
+# LOCAL synthetic-data laboratory only. Standalone; never merge with dev/prod.
+name: asg-benchmark
+
+x-logging: &bounded-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  db:
+    image: mysql@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    pull_policy: never
+    restart: "no"
+    environment:
+      MYSQL_DATABASE: asg_benchmark
+      MYSQL_USER: asg_bench
+      MYSQL_PASSWORD: ${BENCH_DB_PASSWORD:?Generate .env.benchmark.local first}
+      MYSQL_ROOT_PASSWORD: ${BENCH_MYSQL_ROOT_PASSWORD:?Generate .env.benchmark.local first}
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+    logging: *bounded-logging
+    networks: [lab]
+
+  redis:
+    image: redis@sha256:7b1753b4c5ad8458906c272a8132b8c15f5557b000379eb115fb239706a384b7
+    pull_policy: never
+    restart: "no"
+    command:
+      - redis-server
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - noeviction
+      - --save
+      - ""
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging: *bounded-logging
+    networks: [lab]
+
+  app:
+    image: adaptive-security-app:local
+    pull_policy: never
+    restart: "no"
+    environment:
+      APP_ENV: local
+      DJANGO_SETTINGS_MODULE: docappsystem.settings_local
+      DEBUG: "False"
+      USE_DOTENV: "False"
+      USE_S3: "False"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      CSRF_TRUSTED_ORIGINS: https://localhost:18443,https://127.0.0.1:18443
+      SECRET_KEY: ${BENCH_SECRET_KEY:?Generate .env.benchmark.local first}
+      JWT_SECRET_KEY: ${BENCH_JWT_SECRET_KEY:?Generate .env.benchmark.local first}
+      SESSION_TTL: "3600"
+      DB_NAME: asg_benchmark
+      DB_USER: asg_bench
+      DB_PASSWORD: ${BENCH_DB_PASSWORD:?Generate .env.benchmark.local first}
+      DB_HOST: db
+      DB_PORT: "3306"
+      REDIS_URL: redis://redis:6379/1
+      LOGIN_ACCOUNTING_ENABLED: "false"
+      TELEGRAM_BOT_TOKEN: ""
+      TELEGRAM_CHAT_ID: ""
+    command: >-
+      sh -c 'python manage.py migrate --noinput &&
+      python manage.py collectstatic --noinput &&
+      exec gunicorn docappsystem.wsgi:application
+      --config /app/docappsystem/gunicorn_config.py
+      --bind 0.0.0.0:8000
+      --workers 2 --threads 2 --timeout 60'
+    expose: ["8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import urllib.request;
+          req=urllib.request.Request('http://127.0.0.1:8000/health/',
+          headers={'Host':'localhost','X-Forwarded-Proto':'https'});
+          urllib.request.urlopen(req, timeout=5)"
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 70s
+    logging: *bounded-logging
+    networks:
+      lab:
+        aliases: [docapp_django]
+
+  gateway:
+    image: adaptive-security-gateway:local
+    pull_policy: never
+    restart: "no"
+    profiles: [gateway]
+    environment:
+      JWT_SECRET_KEY: ${BENCH_JWT_SECRET_KEY:?Generate .env.benchmark.local first}
+      TELEGRAM_BOT_TOKEN: ""
+      TELEGRAM_CHAT_ID: ""
+      RATE_LIMIT_RPS: "30"
+      RATE_LIMIT_BURST: "60"
+      REDIS_RATE_LIMIT: "150"
+      REDIS_RL_WINDOW: "60"
+      AUTO_BL_THRESHOLD: "5"
+      AUTO_BL_WINDOW: "60"
+      AUTO_BL_DURATION: "3600"
+      BRUTE_FORCE_MAX_ATTEMPTS: "5"
+      BRUTE_FORCE_WINDOW: "300"
+      BRUTE_FORCE_RISK_PENALTY: "80"
+      BRUTE_FORCE_COOLDOWN: "3600"
+      RISK_LIMIT_THRESHOLD: "50"
+      RISK_BLOCK_THRESHOLD: "80"
+      RISK_DECAY_ENABLED: "true"
+      RISK_DECAY_FACTOR: "0.1"
+      SECURITY_SHADOW_ENABLED: "true"
+      SECURITY_SHADOW_LOG_ALL: "false"
+      SECURITY_CORRELATOR_SHADOW_ENABLED: "false"
+      GEO_ALLOWED_COUNTRIES: VN,US,SG,JP
+    ports:
+      - "127.0.0.1:18443:443"
+    volumes:
+      - gateway_logs:/usr/local/openresty/nginx/logs
+      - gateway_audit:/var/log/asg-audit
+    depends_on:
+      app:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -kfsS --max-time 5 -H 'Host: localhost' https://127.0.0.1/health/ > /dev/null"]
+      interval: 20s
+      timeout: 8s
+      retries: 5
+      start_period: 30s
+    logging: *bounded-logging
+    networks:
+      lab:
+        aliases: [openresty_gateway]
+
+  prometheus:
+    image: prom/prometheus@sha256:3b1d5be5c3eef4f027665ddaa3b1a7de8a58d96a0a6de5dd45629afd267ecaf0
+    pull_policy: never
+    restart: "no"
+    profiles: [monitoring]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=1d
+      - --storage.tsdb.retention.size=128MB
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:19090:9090"
+    logging: *bounded-logging
+    networks: [lab]
+
+volumes:
+  mysql_data:
+  redis_data:
+  gateway_logs:
+  gateway_audit:
+  prometheus_data:
+
+networks:
+  lab:
+    driver: bridge

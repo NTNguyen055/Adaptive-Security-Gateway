@@ -75,7 +75,7 @@ function _M.run(ctx)
     local red, err = redis_helper.get_redis(0)
 
     if not red then
-        ngx.log(ngx.WARN, "[REDIS_RL] Redis unavailable: ", err)
+        ngx.log(ngx.WARN, "[REDIS_RL] Redis unavailable")
 
         -- Infrastructure failure is not evidence of client abuse.
         -- Local Rate Limiting remains active as a fallback.
@@ -109,11 +109,7 @@ function _M.run(ctx)
     if not results then
         red:close()
 
-        ngx.log(
-            ngx.ERR,
-            "[REDIS_RL] Pipeline failed: ",
-            tostring(pipe_err)
-        )
+        ngx.log(ngx.ERR, "[REDIS_RL] Pipeline failed")
 
         ctx.security.redis_rl_error = true
         return
@@ -135,11 +131,7 @@ function _M.run(ctx)
 
         ctx.security.redis_rl_error = true
 
-        ngx.log(
-            ngx.ERR,
-            "[REDIS_RL] Invalid pipeline replies ip=",
-            ip
-        )
+        ngx.log(ngx.ERR, "[REDIS_RL] Invalid pipeline replies")
 
         return
     end
@@ -164,7 +156,13 @@ function _M.run(ctx)
         ctx.security.block               = true
 
         table.insert(ctx.security.signals, "redis_rate_exceeded")
-        ngx.log(ngx.WARN, "[REDIS_RL] EXCEEDED ip=", ip, " count_ip=", count_ip, "/", limit_global, " count_uri=", count_ip_uri, "/", limit_uri)
+
+        ngx.log(
+            ngx.WARN,
+            "[REDIS_RL] EXCEEDED",
+            " count_ip=", count_ip, "/", limit_global,
+            " count_uri=", count_ip_uri, "/", limit_uri
+        )
 
         return
     end
@@ -181,7 +179,7 @@ function _M.run(ctx)
 
         ngx.log(
             ngx.WARN,
-            "[REDIS_RL] WARN ip=", ip,
+            "[REDIS_RL] WARN",
             " count_ip=", count_ip, "/", limit_global,
             " count_uri=", count_ip_uri, "/", limit_uri
         )
