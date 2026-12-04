@@ -87,6 +87,12 @@ local SQLI_PATTERN = table.concat({
 
     -- Stacked SQL statements
     [[;\s*(?:drop|insert|delete|update)\b]],
+
+    -- Context-aware stacked SELECT statements
+    [=[^\s*(?:['"]|[+-]?[0-9]{1,10})\s*;\s*select\s+\S]=],
+
+    -- Context-aware Boolean subqueries and EXISTS predicates
+    [=[^\s*(?:['"]|[+-]?[0-9]{1,10})\s*(?:or|and)\b\s+(?:(?:not\s+)?exists\s*)?\(\s*select\s+\S]=],
 }, "|")
 
 -- Các mẫu nhận diện Cross-Site Scripting (XSS). Nhắm vào thẻ <script>, iframe, 
