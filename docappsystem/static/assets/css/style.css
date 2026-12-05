@@ -170,10 +170,6 @@ ul, ol {
 .table-nowrap th {
 	white-space: nowrap
 }
-.table.dataTable {
-	border-collapse: collapse !important;
-	border: 1px solid rgba(0, 0, 0, 0.05);
-}
 table.table td h2 {
 	display: inline-block;
 	font-size: inherit;
@@ -913,12 +909,6 @@ button.bg-danger:hover {
 }
 .bg-success-light:hover {
 	color: #fff;
-}
-div.dataTables_wrapper div.dataTables_paginate ul.pagination {
-	margin: 15px 0 0;
-}
-div.dataTables_wrapper div.dataTables_info {
-    padding-top: 25px;
 }
 
 /*-----------------
