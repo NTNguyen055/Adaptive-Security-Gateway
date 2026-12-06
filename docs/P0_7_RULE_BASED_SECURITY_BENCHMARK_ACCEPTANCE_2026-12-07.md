@@ -3,10 +3,10 @@
 * **Đồ án:** Adaptive Security Gateway phòng chống tấn công lớp 7 dựa trên OpenResty và Machine Learning.
 * **Ngày review:** 07/12/2026 (ICT; batch/run IDs sử dụng UTC).
 * **Revision GitHub được review:** [`a9db30f7aa22fe94f527ab7b1c746b6bbced49cb`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/a9db30f7aa22fe94f527ab7b1c746b6bbced49cb), branch `feature/p0-security-baseline`.
-* **Disposition đề xuất:** SCOPED LOCAL TECHNICAL ACCEPTANCE WITH FINDINGS AND LIMITATIONS; P0.7.4 full scope OPEN; P0.8 OPEN.
+* **Disposition:** SCOPED LOCAL ACCEPTANCE WITH FINDINGS AND LIMITATIONS; WP-D closed for the approved reduced scope; full experimental scope remains unverified; P0.8.1 IN PROGRESS.
 * **Phạm vi:** hợp nhất báo cáo P0.7.1–P0.7.6, bổ sung E3-F P1 và static review E3 mixed-cohort; không phải production acceptance, CI acceptance tại HEAD mới hoặc cấp quyền workload.
 
-## 1\. Mục tiêu và quyết định nghiệm thu
+## 1. Mục tiêu và quyết định nghiệm thu
 
 P0.7 xác lập reference Rule-Based trước khi xây dựng behavioral dataset, model và Adaptive Decision. Đánh giá detector nội dung, architecture-level performance, legitimate availability, policy behavior và incremental monitoring cost bằng các phép đo tách biệt. Không sử dụng regression PASS thay cho hiệu quả thống kê; không lấy WAF decision, risk score hoặc HTTP status làm ground truth cho ML.
 
@@ -16,17 +16,17 @@ P0.7 xác lập reference Rule-Based trước khi xây dựng behavioral dataset
 |P0.7.2 Independent WAF + App qualification|ACCEPTED WITH FINDINGS (LOCAL)|Residual WAF/FE/privacy, owner review|
 |P0.7.3 E1 performance|ACCEPTED WITH LIMITATIONS|Descriptive matched pairs, không production SLA|
 |P0.7.4 E2-L|ACCEPTED WITH LIMITATIONS|Planned cohorts và nominal recovery|
-|P0.7.4 E3-F P1|SCOPED TECHNICAL ACCEPTANCE đề xuất|Một repetition, actual topology/clock/full provenance chưa xác minh|
-|P0.7.4 E3-M-S/D|OFFLINE DESIGN REVIEWED; LIVE OPEN|Qualification riêng, D conditional; không có authorization|
+|P0.7.4 E3-F P1|SCOPED TECHNICAL ACCEPTANCE WITH LIMITATIONS|Một repetition, actual topology/clock/full provenance chưa xác minh|
+|P0.7.4 E3-M-S/D|DEFERRED TO P5; NOT EVALUATED|Qualification riêng, D conditional; không có authorization|
 |P0.7.4 E4/E5|SCOPE REVIEWED|E4 live chưa đo; E5 scoped historical faults|
-|P0.7.4 WP-D|OPEN|Owner scope/residual decision và evidence còn thiếu|
+|P0.7.4 WP-D|SCOPED CLOSURE|Full original experimental scope chưa hoàn thành|
 |P0.7.5 Observability/monitoring|ACCEPTED WITH LIMITATIONS|External ON/OFF, không isolated observer cost|
-|P0.7.6 Consolidation|COMPLETE trong phạm vi hồ sơ đã review, incremental sync E3-F|Đồng bộ lần cuối sau WP-D|
-|P0.8 Baseline versioning/CI|OPEN|Exact SHA, CI, artifacts, owner acceptance, version/tag|
+|P0.7.6 Consolidation|COMPLETE WITH LIMITATIONS|E3-F integrated; scope decision and roadmap synchronized|
+|P0.8 Baseline versioning/CI|.1 IN PROGRESS; .2–.4 OPEN|Exact SHA, CI, artifacts, owner residual review, version/tag|
 
-**Evidence hierarchy:** source và Markdown reports được đọc tại revision GitHub trên; các kết quả lịch sử giữ identity và evidence level gốc. E1 export và monitoring console đã được recompute ở các review trước, không mở lại toàn bộ D:/E: archives trong lần hợp nhất. E2 receipts là operator-reported và các review offline trước. Riêng E3-F ZIP đã cung cấp được mở lại trong lần hợp nhất, kiểm tra CRC, hashes, canonical design, slot sets, request-ID/status joins và native totals. Không có live Docker/Windows inspection hoặc suite execution mới. Không chuyển historical `INCOMPLETE`, `pending\_review`, `workload\_authorized: false` thành PASS/true.
+**Evidence hierarchy:** source và Markdown reports được đọc tại revision GitHub trên; các kết quả lịch sử giữ identity và evidence level gốc. E1 export và monitoring console đã được recompute ở các review trước, không mở lại toàn bộ D:/E: archives trong lần hợp nhất. E2 receipts là operator-reported và các review offline trước. Riêng E3-F ZIP đã cung cấp được mở lại trong lần hợp nhất, kiểm tra CRC, hashes, canonical design, slot sets, request-ID/status joins và native totals. Không có live Docker/Windows inspection hoặc suite execution mới. Không chuyển historical `INCOMPLETE`, `pending_review`, `workload_authorized: false` thành PASS/true.
 
-## 2\. P0.7.1 — Benchmark protocol, isolation và safety
+## 2. P0.7.1 — Benchmark protocol, isolation và safety
 
 * Protocol v0.5, native Windows k6, isolated benchmark Compose, canonical synthetic fixture, pinned runtime identities, state reset, resource watchdog, exclusive ownership marker và sealed evidence/backup. Không production load, external target hoặc credential attempts.
 * E1 A = direct Django HTTP; B = OpenResty Rule-Based Gateway + Django HTTPS. Django security giữ ở cả hai arms, ML off. Route mix 50/30/20, measurement tách warm-up/drain/settle. E1 main 0.5/1/2 RPS; 3 repetitions/arm/load.
@@ -34,9 +34,9 @@ P0.7 xác lập reference Rule-Based trước khi xây dựng behavioral dataset
 * Admission memory Windows/VM 1,536/768 MiB trong E3-F candidate; không nhầm với runtime watchdog, không nới floor để chạy. Frozen VM 4,107,378,688 bytes, 2 CPUs. Boundaries, safety deadlines và budgets phải lấy từ contract theo từng run, không chuyển authority giữa cells.
 * Evidence ngoài Git: primary `D:/ASG-Benchmark/`, secondary `E:/ASG-Backup/`. Không commit `.env`, database, secrets, raw restricted audit, native error logs hoặc patient data. SHA-256 xác minh integrity theo seal đã ghi, không phải digital signature hoặc immutable backup.
 
-Nguồn đặc tả giữ nguyên: [`BENCHMARK\_PROTOCOL.md`](../tests/benchmark/docs/BENCHMARK_PROTOCOL.md), [`P0\_7\_4\_SCENARIO\_CANDIDATE\_2026-12-06.md`](../tests/benchmark/docs/P0_7_4_SCENARIO_CANDIDATE_2026-12-06.md).
+Nguồn đặc tả giữ nguyên: [`BENCHMARK_PROTOCOL.md`](../tests/benchmark/docs/BENCHMARK_PROTOCOL.md), [`P0_7_4_SCENARIO_CANDIDATE_2026-12-06.md`](../tests/benchmark/docs/P0_7_4_SCENARIO_CANDIDATE_2026-12-06.md).
 
-## 3\. P0.7.2 — Independent WAF và functional enforcement
+## 3. P0.7.2 — Independent WAF và functional enforcement
 
 ### 3.1. Detector evaluation
 
@@ -54,7 +54,7 @@ Nguồn đặc tả giữ nguyên: [`BENCHMARK\_PROTOCOL.md`](../tests/benchmark
 
 Synthetic contextual rows, four contexts query/form/JSON/multipart; 12 harness controls tách confusion matrix. v2 holdout 120/120 inspections; 360 inspected values, 720 regex calls, 90 body reads. 12/15 attack templates detected (9/10 SQLi, 3/5 XSS); ba missed templates lặp ở bốn contexts. Không coi row IID hoặc observed FPR=0 là population FPR=0. Corpus v1 sau remediation là known regression, không independent test. Không tuning holdout v2.
 
-WAF-EVAL-01 được remediation bằng hai context-aware signatures (6 dòng thêm) trong `nginx/lua/waf\_sqli\_xss.lua`. 324/324 mandatory regression executions: 101 original, 144 known, 12 controls, 18 normalization, 21 inspection safety, 11 budget, 17 multipart/auth. Bốn diagnostic probes WAF-050/064/065/066 vẫn match, giữ riêng. WAF-EVAL-02 (4 SQLi FN) và WAF-EVAL-03 (8 XSS FN) OPEN; duy trì ORM/parameterization, contextual encoding và review DOM sinks. Không suy ra backend exploit hoặc universal detector coverage.
+WAF-EVAL-01 được remediation bằng hai context-aware signatures (6 dòng thêm) trong `nginx/lua/waf_sqli_xss.lua`. 324/324 mandatory regression executions: 101 original, 144 known, 12 controls, 18 normalization, 21 inspection safety, 11 budget, 17 multipart/auth. Bốn diagnostic probes WAF-050/064/065/066 vẫn match, giữ riêng. WAF-EVAL-02 (4 SQLi FN) và WAF-EVAL-03 (8 XSS FN) OPEN; duy trì ORM/parameterization, contextual encoding và review DOM sinks. Không suy ra backend exploit hoặc universal detector coverage.
 
 ### 3.2. Source-to-image và live controls
 
@@ -68,7 +68,7 @@ Live B-only batch `20261204T134336Z-14956ace16c840b2`, run `20261204T134353Z-3ca
 |BENCH-EXEC-16 blocked upstream timing empty vs `-`|Corrected evaluator; 19/19 targeted; preserve original FAIL|
 |BENCH-EXEC-17 evaluator fingerprint drift|Reference restored; 208/208 final Python units; historical 200/208 retained|
 
-Original live integration `FAIL/live\_block\_reached\_upstream` không bị viết lại; corrected acceptance receipt replay evidence gốc. Original batch seal `5c7477353f0455d7e8872c53f8c94c26b2b2f9a52b63de5bf153355ed5996cc7`; B seal `c42c669db1afbc82f5cdb51ae1609d79a890e5f90ae9c035333c5af2622bf1d2`. Các unit/regression totals thuộc từng checkpoint, không cộng trùng.
+Original live integration `FAIL/live_block_reached_upstream` không bị viết lại; corrected acceptance receipt replay evidence gốc. Original batch seal `5c7477353f0455d7e8872c53f8c94c26b2b2f9a52b63de5bf153355ed5996cc7`; B seal `c42c669db1afbc82f5cdb51ae1609d79a890e5f90ae9c035333c5af2622bf1d2`. Các unit/regression totals thuộc từng checkpoint, không cộng trùng.
 
 ### 3.3. App Static v3 và frontend qualification
 
@@ -76,7 +76,7 @@ App source `82cfbbb2797110583b8affe4cbcc9016afc73153`. FE-06 loại DataTables a
 
 FE-07 uploaded-media avatar HTTP 404 với DEBUG=False/USE\_S3=False vẫn OPEN; không mở media route thiếu access policy. FE-01–04 potential DOM sinks/exposure và LOG-03 native log context cần review owner/P0.8; app acceptance không bao phủ mọi vendor JS, dependencies, glyph, business flow, parent image layers hoặc production TLS. Không có full v3 Django/WAF rerun. App candidate v3 và Gateway v2 là qualified LOCAL images, không production release.
 
-## 4\. P0.7.3 — E1 performance baseline
+## 4. P0.7.3 — E1 performance baseline
 
 ### 4.1. L2 pilot v2
 
@@ -102,7 +102,7 @@ Paired deltas là median của từng B-A, không phải chênh lệch marginal 
 
 ### 4.3. E1 evidence registry
 
-Design `d2c190461bfbe26c2cadf76ad0ef1f20d6485a7f95866dc9d6b14afe2957915d`; export `E1\_MAIN\_REVIEW\_20261206.json` SHA-256 `42484aa80fc3d4841fbbc1d2ba7f0c948d5fecedbf123785bf99af9e6e6f253f`; final segment seal `9a5f463bae9600aea072df81e84be9fd24e9ac85e5d5e62f90f2307d648f0a98`.
+Design `d2c190461bfbe26c2cadf76ad0ef1f20d6485a7f95866dc9d6b14afe2957915d`; export `E1_MAIN_REVIEW_20261206.json` SHA-256 `42484aa80fc3d4841fbbc1d2ba7f0c948d5fecedbf123785bf99af9e6e6f253f`; final segment seal `9a5f463bae9600aea072df81e84be9fd24e9ac85e5d5e62f90f2307d648f0a98`.
 
 |Retained batch|Pairs|Runs|
 |-|-|-:|
@@ -113,11 +113,11 @@ Design `d2c190461bfbe26c2cadf76ad0ef1f20d6485a7f95866dc9d6b14afe2957915d`; expor
 |`20261206T051052Z-1b07149ddc774be3`|L1-P3|2|
 |`20261206T052942Z-7448adfc492e461d`|L2-P3|2|
 
-## 5\. P0.7.4 — Security under load và collateral
+## 5. P0.7.4 — Security under load và collateral
 
 ### 5.1. E2-L legitimate burst
 
-Ba repetitions benign-only, 150 attempts/run; 450/450 contract success và terminal joins, 0 policy rejection, transport failure, unaccounted hoặc observed drop. P1 sealed `INCOMPLETE/e2\_phase\_clock\_mapping` giữ nguyên; planned-cohort acceptance tách riêng. P2/P3 `ACCOUNTING\_COMPLETE`; contract v2 bảo toàn observed clock deviation và presence-aware metric semantics. P2 targeted 17/17 theo report.
+Ba repetitions benign-only, 150 attempts/run; 450/450 contract success và terminal joins, 0 policy rejection, transport failure, unaccounted hoặc observed drop. P1 sealed `INCOMPLETE/e2_phase_clock_mapping` giữ nguyên; planned-cohort acceptance tách riêng. P2/P3 `ACCOUNTING_COMPLETE`; contract v2 bảo toàn observed clock deviation và presence-aware metric semantics. P2 targeted 17/17 theo report.
 
 |Rep|Batch|Run|Seal SHA-256|
 |-|-|-|-|
@@ -135,13 +135,13 @@ Ba repetitions benign-only, 150 attempts/run; 450/450 contract success và termi
 
 ### 5.2. E3 readiness, Redis và safe lifecycle
 
-WP-B offline plan/evidence/windows/replay đã qualify synthetic scope. Redis isolated functional state 22/22 (`FUNCTIONAL\_STATE\_PASS`): expired/boundary removal, same timestamp unique member, TTL, distinct key/scope isolation và logical expiry. Source LF digest `9a2cf20b73b0ee9c84c1ea7d104f011ed6318917f1da71117bf73424cce64b39`. Không suy ra actual peer isolation hoặc main HTTP behavior từ isolated Redis script.
+WP-B offline plan/evidence/windows/replay đã qualify synthetic scope. Redis isolated functional state 22/22 (`FUNCTIONAL_STATE_PASS`): expired/boundary removal, same timestamp unique member, TTL, distinct key/scope isolation và logical expiry. Source LF digest `9a2cf20b73b0ee9c84c1ea7d104f011ed6318917f1da71117bf73424cce64b39`. Không suy ra actual peer isolation hoặc main HTTP behavior từ isolated Redis script.
 
-E3-ERR-01: native option boolean mismatch trước marker; explicit false options, không nới guard. E3-ERR-02: `monitor\_windows\_floor` sau runtime preparation, chưa collector/main generator; failed tree giữ unsealed, recovered receipt riêng. Recovery batch `20261206T180415Z-a90339c722954f67`, owner `20261206T180443Z-b271106a3e0f410b`, seal `d4fb1e4471078bdcdd7c444a5a3ac9ed785f47d9194050d39764aac5fe04a3be`; 46 distinct epochs. Native pre-measurement deferral giữ memory floors, exact owned cleanup, fresh restore gate và retain marker nếu closure thất bại. 19/19 targeted regression theo local output; live safe-deferral path sau patch chưa được exercise. Không tự động retry/reseal failed evidence. Memory optimization không đổi WSL/security controls; recommended headroom không phải admission floor.
+E3-ERR-01: native option boolean mismatch trước marker; explicit false options, không nới guard. E3-ERR-02: `monitor_windows_floor` sau runtime preparation, chưa collector/main generator; failed tree giữ unsealed, recovered receipt riêng. Recovery batch `20261206T180415Z-a90339c722954f67`, owner `20261206T180443Z-b271106a3e0f410b`, seal `d4fb1e4471078bdcdd7c444a5a3ac9ed785f47d9194050d39764aac5fe04a3be`; 46 distinct epochs. Native pre-measurement deferral giữ memory floors, exact owned cleanup, fresh restore gate và retain marker nếu closure thất bại. 19/19 targeted regression theo local output; live safe-deferral path sau patch chưa được exercise. Không tự động retry/reseal failed evidence. Memory optimization không đổi WSL/security controls; recommended headroom không phải admission floor.
 
 ### 5.3. E3-F P1 — scoped technical acceptance
 
-Một bounded LOCAL read-only candidate, Group B, Monitoring OFF. Ordinary GET, abnormal-intent labels độc lập với decision, không malicious payload, không DDoS capacity test. Contract `P0\_7\_4\_E3\_F\_POLICY\_P1\_CANDIDATE.md` không yêu cầu minimum mitigation cho accounting candidate completion. Original result `ACCOUNTING\_CANDIDATE\_COMPLETE`; owner acceptance vẫn cần xác nhận. Full E3/P0.7.4 OPEN.
+Một bounded LOCAL read-only candidate, Group B, Monitoring OFF. Ordinary GET, abnormal-intent labels độc lập với decision, không malicious payload, không DDoS capacity test. Contract `P0_7_4_E3_F_POLICY_P1_CANDIDATE.md` không yêu cầu minimum mitigation cho accounting candidate completion. Original result `ACCOUNTING_CANDIDATE_COMPLETE`; accepted within the owner-approved reduced scope. Full E3 experimental validity remains unestablished.
 
 |Phase|Started/HTTP|HTTP 200/pass|HTTP 429/limit|Legitimate success|Abnormal mitigation|
 |-|-:|-:|-:|-:|-:|
@@ -150,7 +150,7 @@ Một bounded LOCAL read-only candidate, Group B, Monitoring OFF. Ordinary GET, 
 |Recovery|60|54|6|90%|N/A|
 |Total|270|229|41|N/A|N/A|
 
-270 unique design slots, 270 starts + 270 ends, 270 unique Gateway terminal IDs, client/terminal ID sets và HTTP statuses khớp. Native 15 Metric/3988 Point, 270 iterations và 270 http\_reqs; không có dropped\_iterations point, slot accounting và native totals nhất quán với no dropped slots. Không có transport/unresolved/unaccounted theo review. Tất cả 41 LIMIT `redis\_rate\_exceeded`; 229 PASS `none`, valid app marker theo E3 report. Schema 3, GET, main, final risk 20.0, security\_policy; không suy ra score là ground truth. Behavioral after counts 270 arrivals, 229 2xx, 41 4xx, 41 limit, 0 metric errors theo report; generic HTTP delta 284 khác scope. Missing series không thành measured zero. Audit receipt EMPTY 0 bytes, raw\_exported false; không phải audit coverage của attacks.
+270 unique design slots, 270 starts + 270 ends, 270 unique Gateway terminal IDs, client/terminal ID sets và HTTP statuses khớp. Native 15 Metric/3988 Point, 270 iterations và 270 http\_reqs; không có dropped\_iterations point, slot accounting và native totals nhất quán với no dropped slots. Không có transport/unresolved/unaccounted theo review. Tất cả 41 LIMIT `redis_rate_exceeded`; 229 PASS `none`, valid app marker theo E3 report. Schema 3, GET, main, final risk 20.0, security\_policy; không suy ra score là ground truth. Behavioral after counts 270 arrivals, 229 2xx, 41 4xx, 41 limit, 0 metric errors theo report; generic HTTP delta 284 khác scope. Missing series không thành measured zero. Audit receipt EMPTY 0 bytes, raw\_exported false; không phải audit coverage của attacks.
 
 |Phase|Successful n|Mean ms|p50 ms|p95 ms|p99 ms|
 |-|-:|-:|-:|-:|-:|
@@ -160,7 +160,7 @@ Một bounded LOCAL read-only candidate, Group B, Monitoring OFF. Ordinary GET, 
 
 * Nominal schedule 240s (60/60/120); native 239.0011319s, process 239.235s. Event 20s windows: 0/60, 0/60, 35/60 limits. First mitigation delay 48.337s nominal client observation. Sustained mitigation right-censored at 60s horizon, không phải delay đúng 60s.
 * Recovery window đầu 4/10 success, 6/10 limited; năm window sau 10/10. Tổng rejection 6/60 = 10%; qualified window đầu 20–40s, confirmation 60s, horizon 120s. Latency limit 455.4654ms. Nearest-rank low-resolution tails; success-only latency không thể suy ra toàn bộ latency hoặc speedup.
-* Phase origin delta 0/1/1ms, jitter max 3ms; coarse clock probes 128/120ms acquisition, nằm trong contract, không per-request sync. `clock\_mapping\_verified`, `temporal\_recovery\_verified` và `topology\_verified` giữ false. P1 planned peer không chứng minh actual shared peer.
+* Phase origin delta 0/1/1ms, jitter max 3ms; coarse clock probes 128/120ms acquisition, nằm trong contract, không per-request sync. `clock_mapping_verified`, `temporal_recovery_verified` và `topology_verified` giữ false. P1 planned peer không chứng minh actual shared peer.
 * Observation: rate-limit state carryover là giả thuyết phù hợp với recovery, chưa chứng minh key/peer/expiration causal trace. Không tuning policy theo một run. E3-F không có concurrent benign event cohort, không tính mixed collateral hoặc detector FPR.
 
 |Service|Mean CPU %|Mean RAM MiB|
@@ -178,7 +178,7 @@ Một bounded LOCAL read-only candidate, Group B, Monitoring OFF. Ordinary GET, 
 |-|-|
 |Batch|`20261206T190416Z-4946a05308154d16`|
 |Run|`20261206T190444Z-39d81773dd104b77`|
-|ZIP|`E3-F\_FINAL\_EVIDENCE\_REVIEW\_20261206T193315Z.zip` (324305 bytes, 85 entries)|
+|ZIP|`E3-F_FINAL_EVIDENCE_REVIEW_20261206T193315Z.zip` (324305 bytes, 85 entries)|
 |ZIP SHA-256|`3d27ada8a1daf9f74bdfa921551528cbf73621d493cf65b86d19aa2e3ba84cf9`|
 |Evidence seal|`857177cf87a5ad2527ea915d3a6c597dd3bcddb006968150320daa64f15592f7`|
 |Canonical design|`69395681848f52db54a6285eed7e7d3e7d218440d982b8b68f984464e00cce5d`|
@@ -193,34 +193,37 @@ ZIP CRC PASS, 37/37 evidence checksums, 4/4 P1 delivery checksums; canonical dig
 
 |Source / vị trí|Kết luận|
 |-|-|
-|`tests/benchmark/harness/security\_load\_plan.py:39–73`|Deterministic mixed designs cùng timing/route/seed; peer\_group là planned metadata; distinct conditional|
-|`security\_load\_evidence.py:25–73, 206–285` (cùng harness)|Validate planned cohort/peer và correlate outcomes; returns topology\_verified false|
-|`security\_load\_qualification.py:126–171, 193–200`|Native ZERO\_HTTP scheduler qualification, không actual HTTP peer evidence|
-|`tests/benchmark/k6/security\_load\_scheduler.js`|Fixed ZERO\_HTTP, không HTTP import/target|
-|`security\_load\_policy\_p1.py:25–75, 377–439`|Source pins E3-F rep1, fixed script/CLI, no transferable approval|
-|`tests/benchmark/k6/security\_load\_policy\_p1.js`|Fixed local P1 mode, không mixed live runner|
-|`nginx/lua/rate\_limit\_redis.lua:58–100`|Client identity từ security context/connection; Redis peer và peer/URI keys|
+|`tests/benchmark/harness/security_load_plan.py:39–73`|Deterministic mixed designs cùng timing/route/seed; peer\_group là planned metadata; distinct conditional|
+|`security_load_evidence.py:25–73, 206–285` (cùng harness)|Validate planned cohort/peer và correlate outcomes; returns topology\_verified false|
+|`security_load_qualification.py:126–171, 193–200`|Native ZERO\_HTTP scheduler qualification, không actual HTTP peer evidence|
+|`tests/benchmark/k6/security_load_scheduler.js`|Fixed ZERO\_HTTP, không HTTP import/target|
+|`security_load_policy_p1.py:25–75, 377–439`|Source pins E3-F rep1, fixed script/CLI, no transferable approval|
+|`tests/benchmark/k6/security_load_policy_p1.js`|Fixed local P1 mode, không mixed live runner|
+|`nginx/lua/rate_limit_redis.lua:58–100`|Client identity từ security context/connection; Redis peer và peer/URI keys|
 |`nginx/nginx.conf:152,547–548,778,881`|Không tin client X-Forwarded-For; upstream forwarded identity overwrite; actual connection context|
 
 **Static design review COMPLETE; actual peer qualification OPEN.** Mixed designs đã có, nhưng không thể đổi cell/flag để tái sử dụng E3-F approval. Không tạo peer proof bằng forged headers hoặc thay đổi trusted proxy boundary. Need independent actual peer evidence, minimized/anonymized join to client slots, comparable topology and state reset, fixed approved source/fixture/images/native counters/clock/lifecycle. Có thể làm review qualification không tải trước; không authorize live run trong report.
 
-Cả mixed cells có same planned cohort schedule; E3-F không có concurrent benign event group. E3-M-S requires shared\_verified, E3-M-D requires distinct\_verified. Report legitimate rejection riêng với abnormal mitigation; không dùng status-only labels. Ba repetitions/cell theo design gốc; E3-F mới có P1. Nếu không đủ tài nguyên/topology evidence, owner phải chấp thuận giảm scope hoặc hoãn sang P5; không giả định approved. Giữ bounds/guards, no escalation hoặc auto retry. WP-C.4.2 qualification là next nếu giữ full scope; mixed evaluation và comparative review chỉ khi đủ điều kiện.
+Cả mixed cells có same planned cohort schedule; E3-F không có concurrent benign event group. E3-M-S requires shared_verified, E3-M-D requires distinct_verified. Legitimate rejection và abnormal mitigation phải báo cáo riêng. Design gốc có ba repetitions/cell; E3-F mới có P1. Theo quyết định scope bên dưới, qualification WP-C.4.2 và live mixed evaluation được hoãn sang P5, không được xem là PASS. Giữ bounds/guards, không escalation hoặc auto retry.
 
 ### 5.6. E4/E5 và WP-D scope decision
 
-`BENCHMARK\_PROTOCOL.md` §8.4 cho phép reuse scoped P0.5/P0.6 fault evidence cho E5. E4-B bot-like behavior chưa live; E4-L optional login abuse, V3 login accounting disabled trong candidate. P0.2 login/NAT và historical WAF/Redis/ban controls chỉ functional evidence. E5 kế thừa 17/17 HTTPS Fault Lab theo P0.5/P0.6 reports; không load-dependent recovery. ML inference fallback cần P4/P5. Không new fault injection cho historical claim. E4/E5 static scope review COMPLETE; owner optional scope disposition và WP-D OPEN.
+`BENCHMARK_PROTOCOL.md` §8.4 cho phép reuse scoped P0.5/P0.6 fault evidence cho E5. E4-B bot-like behavior chưa live; E4-L optional login abuse, V3 login accounting disabled trong candidate. P0.2 login/NAT và historical WAF/Redis/ban controls chỉ functional evidence. E5 kế thừa 17/17 HTTPS Fault Lab theo P0.5/P0.6 reports; không load-dependent recovery. ML inference fallback cần P4/P5. Không new fault injection cho historical claim. E4/E5 static scope review COMPLETE; scope disposition ở bảng sau.
 
 |WP-D gate|Disposition|
 |-|-|
 |E2-L + E3-F scoped evidence|AVAILABLE, reviewed within limits|
-|E3-F independent repetitions 2/3|NOT EVALUATED|
-|E3-M-S live comparison|OPEN|
-|E3-M-D|CONDITIONAL/OPEN|
+|E3-F independent repetitions 2/3|DEFERRED TO P5 / NOT EVALUATED|
+|E3-M-S live comparison|DEFERRED TO P5 / NOT EVALUATED|
+|E3-M-D|DEFERRED TO P5 / CONDITIONAL ON ACTUAL PEER QUALIFICATION|
 |Full clock/topology/producer provenance|OPEN|
-|Optional E4 scope and historical E5 use|REVIEWED, owner decision pending|
-|Full P0.7.4 acceptance|OPEN; no implied reduction of scope|
+|Optional E4 scope and historical E5 use|E4-B deferred to P5; E4-L optional/not evaluated; E5 historical functional evidence only|
+|Full original P0.7.4 experimental scope|NOT ESTABLISHED|
+|WP-D reduced-scope closure|ACCEPTED WITH FINDINGS AND LIMITATIONS|
 
-## 6\. P0.7.5 — Observability quality và monitoring overhead
+**Owner scope decision (07/12/2026):** Việc áp dụng bản cập nhật này với explicit approval xác nhận đóng P0.7 theo phạm vi đã đo, để chuyển sang P0.8 và ML critical path. E3-F repetitions 2/3, E3-M-S/D, E4-B được chuyển sang P5; E4-L optional. E5 chỉ kế thừa historical functional evidence. Các gap clock/topology/native producer, audit coverage, repeatability và residual security risks vẫn được theo dõi. Không thay đổi frozen design, runner flags, policy thresholds, evidence seals hoặc cấp quyền workload. P0.8 vẫn phải xác minh CI/source/config/image và owner residual acceptance trước Baseline Ready. Khi so sánh ở P5, cần đo lại đối chứng tương đương workload/seed/topology/fixture/resources; không coi E3-F P1 là matched baseline cho mixed workloads.
+
+## 6. P0.7.5 — Observability quality và monitoring overhead
 
 ### 6.1. Resource/telemetry quality
 
@@ -247,9 +250,9 @@ ASG-MONITORING-v1, Group B, benign E1 L2 1 RPS, 60s warm-up/120s measurement/25s
 |RAM sum of container means (MiB)|+17.342|Positive in all pairs|
 |Goodput RPS|0 delta|0 delta all pairs|
 
-Mean/p95/p99/RAM higher in all three paired ON runs, CPU varies. P1 ON Windows minimum 1,469 MiB, timing/phase unknown from summary, not evidence of an admission violation; runtime thresholds differ. Two MON-P1 pre-start failures recovered, excluded from measurement and preserved. Stale sample remediation keeps watchdog semantics; original candidate flags `PAIR\_CANDIDATE\_COMPLETE`, pending\_review, monitoring\_overhead\_evaluated false unchanged. Monitoring design `beba0e283f985c88899d63af925e108041d968a5a7bd06c995461dad1c439d93`; last MON-P3 owner `20261206T163454Z-322f44cd8b8f45e6` preserved through E3 handoff. Scope acceptance descriptive, no new MON runs needed.
+Mean/p95/p99/RAM higher in all three paired ON runs, CPU varies. P1 ON Windows minimum 1,469 MiB, timing/phase unknown from summary, not evidence of an admission violation; runtime thresholds differ. Two MON-P1 pre-start failures recovered, excluded from measurement and preserved. Stale sample remediation keeps watchdog semantics; original candidate flags `PAIR_CANDIDATE_COMPLETE`, pending\_review, monitoring\_overhead\_evaluated false unchanged. Monitoring design `beba0e283f985c88899d63af925e108041d968a5a7bd06c995461dad1c439d93`; last MON-P3 owner `20261206T163454Z-322f44cd8b8f45e6` preserved through E3 handoff. Scope acceptance descriptive, no new MON runs needed.
 
-## 7\. P0.7.6 — Consolidation, reproducibility và residual register
+## 7. P0.7.6 — Consolidation, reproducibility và residual register
 
 ### 7.1. Identity inventory
 
@@ -286,35 +289,42 @@ E1 18, E2-L 3, MON 6, E3-F 1 = 28 retained run observations, 5,580 accounted HTT
 
 Không có bằng chứng mới yêu cầu thay đổi security thresholds để đạt PASS. Nghiên cứu P2–P5: completed 10s/60s behavioral windows, independent schedule/ground truth, quality/missingness, leakage-safe split, controlled ML/adaptive off/shadow/enforce và fallback. E3 risk score constant trong run chỉ gợi ý nghiên cứu behavioral features; 270 requests không phải training dataset. Compare C0/C1 và baseline appropriately, control timing/topology/fixture/hardware, report variation; không giả định ML tốt hơn trước phép đo.
 
-## 8\. Handoff — next work và P0.8 gate
+## 8. Handoff — next work và P0.8 gate
 
-1. Owner review báo cáo scoped, giữ E3-F original evidence và contracts. WP-C.4.1 static review đã hoàn thành; next WP-C.4.2 actual peer feasibility/qualification nếu giữ full scope. Không chạy E3-F lại chỉ để cập nhật tài liệu.
-2. Nếu owner chấp thuận phạm vi thu hẹp vì tiến độ/tài nguyên, ghi rõ E3-M-S/D và E3-F repetitions chưa thực hiện, E4 optional exclusions, temporal/provenance limits; có thể chuyển phần nghiên cứu còn thiếu sang P5 với authorization mới. Nếu không, tiếp tục qualification và chỉ evaluate sau safety approval. Không tuyên bố đã thực hiện mixed workload.
-3. WP-D đóng theo scope được owner chấp thuận và evidence thực tế; đồng bộ bổ sung report này/roadmap một lần, không rerun E1/E2/MON vì docs.
-4. P0.8.1 exact source/config/CI wiring and skip/manual coverage review; .2 fresh CI tại frozen SHA, verify artifacts/image identities; .3 consolidate P0.1–P0.7, privacy/rollback/non-secret config, owner residuals; .4 approved commit/tag và feature → develop → main. No production release inference. CI historical PR-29 #10 chỉ áp dụng `207da318`, không nghiệm thu a9db30f hoặc revision sau docs.
-5. P2 dataset protocol/collector design có thể chuẩn bị song song; chưa Baseline Ready, Dataset Ready, Model Ready hoặc Research Validated.
+1. WP-D closed theo reduced scope được owner xác nhận ở mục 5.6. Không rerun E1,
+   E2, E3-F hoặc Monitoring chỉ để đồng bộ tài liệu. Full original E3 matrix
+   chưa hoàn thành; qualification và comparative measurements chuyển sang P5.
+2. P0.8.1 IN PROGRESS: exact source/config/CI wiring, regression/skip/manual
+   coverage, residual source review. Benchmark offline tests phải tách khỏi
+   Windows-native workload, Docker lifecycle và live qualification.
+3. P0.8.2: fresh CI tại frozen SHA, verify artifacts/image identities. P0.8.3:
+   P0.1–P0.7 baseline report, privacy, rollback, non-secret config và owner
+   residuals. P0.8.4: approved commit/tag và feature → develop → main.
+4. Không dùng CI PR-29 #10 ở `207da318` để nghiệm thu revision mới; không suy
+   ra production deployment. P2 dataset protocol/collector design có thể chuẩn
+   bị song song. Chưa Baseline Ready, Dataset Ready, Model Ready hoặc Research Validated.
 
-## 9\. Documentation consolidation — source archive map và maintenance
+## 9. Documentation consolidation — source archive map và maintenance
 
 Báo cáo này là **một acceptance report chính thức đề xuất**, thay thế việc phải đọc nhiều report/addendum để biết trạng thái mới nhất. Các report nguồn dưới đây vẫn truy cập được ở [revision a9db30f](https://github.com/NTNguyen055/Adaptive-Security-Gateway/tree/a9db30f7aa22fe94f527ab7b1c746b6bbced49cb/docs). Không tự động xóa hoặc chỉnh sửa source artifacts. Historical per-run values, full fingerprints, detailed deviations và transcripts giữ trong lịch sử Git/sealed evidence; báo cáo hợp nhất giữ các kết quả trọng yếu và truy vết đến nguồn gốc.
 
 |Report đã hợp nhất hoặc superseded|Section|
 |-|-|
-|`P0\_7\_WAF\_EVALUATION\_ACCEPTANCE\_2026-12-04.md`|3.1–3.2|
-|`P0\_7\_APP\_CANDIDATE\_ACCEPTANCE\_2026-12-05.md`|3.3 (tên thực tế; không có `\_REQUALIFIED` tại revision review)|
-|`P0\_7\_E1\_L2\_PILOT\_ACCEPTANCE\_2026-12-05.md`|2, 4.1|
-|`P0\_7\_E1\_MAIN\_PERFORMANCE\_REVIEW\_2026-12-06.md`|4 (superseded by final E1 review)|
-|`P0\_7\_E1\_MAIN\_PERFORMANCE\_ACCEPTANCE\_2026-12-06.md`|4|
-|`P0\_7\_4\_E2\_L\_P1\_ACCEPTANCE\_2026-12-06.md`|5.1|
-|`P0\_7\_4\_E2\_L\_REPEATABILITY\_ACCEPTANCE\_2026-12-06.md`|5.1|
-|`P0\_7\_4\_E3\_DEFENSIVE\_EVIDENCE\_REVIEW\_2026-12-06.md`|3, 5.2, 5.6|
-|`P0\_7\_4\_NOMINAL\_RECOVERY\_AND\_E3\_EVIDENCE\_REVIEW\_2026-12-06.md`|5.1–5.2, 5.6|
-|`P0\_7\_4\_REDIS\_STATE\_VALIDATION\_AND\_E3\_HANDOFF\_2026-12-07.md`|5.2|
-|`P0\_7\_4\_E3\_F\_POLICY\_P1\_ACCEPTANCE\_2026-12-07.md`|5.3–5.4|
-|`P0\_7\_5\_OBSERVABILITY\_QUALITY\_REVIEW\_2026-12-06.md`|6.1|
-|`P0\_7\_5\_MONITORING\_OVERHEAD\_ACCEPTANCE\_2026-12-06.md`|6.2|
-|`P0\_7\_6\_RULE\_BASED\_BASELINE\_CONSOLIDATION\_2026-12-06.md`|1, 7–8|
-|`P0\_7\_6\_E3\_F\_CONSOLIDATION\_UPDATE\_2026-12-07.md`|5, 7–8|
+|`P0_7_WAF_EVALUATION_ACCEPTANCE_2026-12-04.md`|3.1–3.2|
+|`P0_7_APP_CANDIDATE_ACCEPTANCE_2026-12-05.md`|3.3 (tên thực tế; không có `_REQUALIFIED` tại revision review)|
+|`P0_7_E1_L2_PILOT_ACCEPTANCE_2026-12-05.md`|2, 4.1|
+|`P0_7_E1_MAIN_PERFORMANCE_REVIEW_2026-12-06.md`|4 (superseded by final E1 review)|
+|`P0_7_E1_MAIN_PERFORMANCE_ACCEPTANCE_2026-12-06.md`|4|
+|`P0_7_4_E2_L_P1_ACCEPTANCE_2026-12-06.md`|5.1|
+|`P0_7_4_E2_L_REPEATABILITY_ACCEPTANCE_2026-12-06.md`|5.1|
+|`P0_7_4_E3_DEFENSIVE_EVIDENCE_REVIEW_2026-12-06.md`|3, 5.2, 5.6|
+|`P0_7_4_NOMINAL_RECOVERY_AND_E3_EVIDENCE_REVIEW_2026-12-06.md`|5.1–5.2, 5.6|
+|`P0_7_4_REDIS_STATE_VALIDATION_AND_E3_HANDOFF_2026-12-07.md`|5.2|
+|`P0_7_4_E3_F_POLICY_P1_ACCEPTANCE_2026-12-07.md`|5.3–5.4|
+|`P0_7_5_OBSERVABILITY_QUALITY_REVIEW_2026-12-06.md`|6.1|
+|`P0_7_5_MONITORING_OVERHEAD_ACCEPTANCE_2026-12-06.md`|6.2|
+|`P0_7_6_RULE_BASED_BASELINE_CONSOLIDATION_2026-12-06.md`|1, 7–8|
+|`P0_7_6_E3_F_CONSOLIDATION_UPDATE_2026-12-07.md`|5, 7–8|
 
 ### 9.1. Technical contracts phải bảo toàn nguyên byte
 
@@ -322,33 +332,35 @@ Review trực tiếp 9 root manifest files tại a9db30f xác định các Markd
 
 |Manifest|Protected document under docs/|
 |-|-|
-|`SHA256SUMS`|`P0\_7\_4\_EXPERIMENTAL\_REVIEW\_CONTRACT\_V2.md`|
-|`SHA256SUMS\_E3\_POLICY\_P1`|`P0\_7\_4\_E3\_F\_POLICY\_P1\_CANDIDATE.md`|
-|`SHA256SUMS\_WP2`|`P0\_7\_4\_WP2\_LIVE\_REVIEW\_INTEGRATION.md`|
-|`SHA256SUMS\_WP3`|`P0\_7\_4\_WP2\_FINAL\_WP3\_E2\_REPEAT.md`|
-|`SHA256SUMS\_WP4`|`P0\_7\_5\_WP4\_MONITORING\_CONTRACT.md`|
-|`SHA256SUMS\_WP4\_RUNTIME`|`P0\_7\_5\_WP4\_RUNTIME\_INTEGRATION.md`|
-|`SHA256SUMS\_MON\_P1`|`P0\_7\_5\_WP4\_MON\_P1\_LIFECYCLE.md`|
-|`SHA256SUMS\_MON\_P1\_REMEDIATION`|`P0\_7\_5\_WP4\_STALE\_SAMPLE\_REMEDIATION.md`|
-|`SHA256SUMS\_MON\_CONTINUATION`|`P0\_7\_5\_WP4\_MON\_P2\_P3\_CONTINUATION.md`|
+|`SHA256SUMS`|`P0_7_4_EXPERIMENTAL_REVIEW_CONTRACT_V2.md`|
+|`SHA256SUMS_E3_POLICY_P1`|`P0_7_4_E3_F_POLICY_P1_CANDIDATE.md`|
+|`SHA256SUMS_WP2`|`P0_7_4_WP2_LIVE_REVIEW_INTEGRATION.md`|
+|`SHA256SUMS_WP3`|`P0_7_4_WP2_FINAL_WP3_E2_REPEAT.md`|
+|`SHA256SUMS_WP4`|`P0_7_5_WP4_MONITORING_CONTRACT.md`|
+|`SHA256SUMS_WP4_RUNTIME`|`P0_7_5_WP4_RUNTIME_INTEGRATION.md`|
+|`SHA256SUMS_MON_P1`|`P0_7_5_WP4_MON_P1_LIFECYCLE.md`|
+|`SHA256SUMS_MON_P1_REMEDIATION`|`P0_7_5_WP4_STALE_SAMPLE_REMEDIATION.md`|
+|`SHA256SUMS_MON_CONTINUATION`|`P0_7_5_WP4_MON_P2_P3_CONTINUATION.md`|
 
-Giữ `tests/benchmark/docs/` protocols/runbooks, harness/tests và manifests. Không kết luận 15 report nguồn chắc chắn xóa an toàn: cần review toàn bộ tracked references và source pins trước cleanup. Bước hiện tại thêm report, cập nhật references chính; có thể giữ historical report trong Git và chỉ bỏ duplicate working-tree reports sau owner review. Không rewrite history hoặc reseal archives.
+Giữ `tests/benchmark/docs/` protocols/runbooks, harness/tests và manifests. Cleanup commit `b556444ef5eb50ae38e55a3c2ce2100d761cb9b0` đã thay 15 báo cáo nhỏ bằng report này và sửa Pilot Runner documentation link. Báo cáo nguồn truy vết tại revision `a9db30f7aa22fe94f527ab7b1c746b6bbced49cb`. Chín technical contracts giữ nguyên vị trí/nội dung. Không rewrite history hoặc reseal archives.
 
-\*\*Delivery manifest organization:\*\* Chín delivery SHA-256 manifests tại root được di chuyển nguyên byte vào `tests/benchmark/manifests/`. Các đường dẫn bên trong manifest vẫn tương đối với repository root. Các lệnh checksum lịch sử trong technical contracts giữ nguyên theo checkpoint `a9db30f`; khi kiểm tra từ working tree hiện tại, sử dụng đường dẫn manifest mới và đúng source revision tương ứng. Việc di chuyển không thay đổi sealed evidence archives, runtime source fingerprints hoặc checksum contracts.
+**Delivery manifest organization:** Chín delivery SHA-256 manifests tại root được di chuyển nguyên byte vào `tests/benchmark/manifests/`. Các đường dẫn bên trong manifest vẫn tương đối với repository root. Các lệnh checksum lịch sử trong technical contracts giữ nguyên theo checkpoint `a9db30f`; khi kiểm tra từ working tree hiện tại, sử dụng đường dẫn manifest mới và đúng source revision tương ứng. Việc di chuyển không thay đổi sealed evidence archives, runtime source fingerprints hoặc checksum contracts.
 
-### 9.2. Roadmap sync — nội dung thay thế đề xuất
+### 9.2. Roadmap sync — v2.7
 
-File `docs/Ke\_hoach\_tong\_the\_ASG\_ML.md` tại a9db30f vẫn có stale status P0.7.3 PREPARATION NEXT và P0.7.4–.6 chưa phản ánh measurements. Cập nhật header/status summary, III.4 table, historical activation paragraph, next actions/schedule/version history và thay link WAF/App/E1 riêng bằng report này khi thích hợp. Giữ historical dates/revisions, không chỉnh P0.1–P0.6 hoặc P2–P5 theo suy đoán.
+[Ke_hoach_tong_the_ASG_ML.md](Ke_hoach_tong_the_ASG_ML.md) được cập nhật cùng
+báo cáo này từ cleanup checkpoint `b556444ef5eb50ae38e55a3c2ce2100d761cb9b0`.
 
-|Step|Current roadmap state to record|
-|-|-|
-|P0.7.1|COMPLETED technical protocol/pilot|
-|P0.7.2|LOCAL ACCEPTED WITH FINDINGS; checkpoint pushed; residual owner review|
-|P0.7.3|ACCEPTED WITH LIMITATIONS; E1 18 runs, 9 pairs|
-|P0.7.4|PARTIAL SCOPED ACCEPTANCE; E2-L 3 reps + E3-F P1; E3 mixed/repeats, topology, temporal/full scope OPEN|
-|P0.7.5|ACCEPTED WITH LIMITATIONS; MON 3 pairs, 6 runs|
-|P0.7.6|CONSOLIDATED WITH LIMITATIONS, E3-F increment integrated; final WP-D sync pending|
-|P0.8|OPEN; source/CI/owner acceptance and versioning|
+| Step | Roadmap state |
+|---|---|
+| P0.7.1 | COMPLETED technical protocol/pilot |
+| P0.7.2 | ACCEPTED WITH FINDINGS; residual owner review at P0.8 |
+| P0.7.3 | ACCEPTED WITH LIMITATIONS; 18 runs, 9 pairs |
+| P0.7.4 | SCOPED ACCEPTANCE; E2-L 3 reps + E3-F P1; deferred cells unmeasured |
+| P0.7.5 | ACCEPTED WITH LIMITATIONS; 6 runs, 3 pairs |
+| P0.7.6 | CONSOLIDATION COMPLETE WITH LIMITATIONS |
+| P0.8 | .1 IN PROGRESS; .2–.4 OPEN |
 
-Next: WP-C.4.2 qualification hoặc explicit owner scope decision → WP-D → final docs sync → P0.8. Không coi source push là CI PASS. Có thể review P0.8.1 song song nhưng không mở release gate. P2 protocol design song song nếu phù hợp. Không có repository edits hoặc new workload từ lần review này.
-
+Chỉ thay đổi hồ sơ và scope disposition; không sửa protected contracts,
+source fingerprints, policy, runtime hoặc sealed evidence. Không có new CI
+acceptance hoặc workload authorization từ lần đồng bộ này.
