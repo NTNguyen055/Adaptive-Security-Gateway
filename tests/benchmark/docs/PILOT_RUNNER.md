@@ -16,7 +16,7 @@
 > the existing Gateway candidate and the explicitly selected predecessor. No traffic,
 > container recreation, retagging or workload activation is authorized by this command.
 > **Reviewed LOCAL pilot activation (2026-12-05):** see
-> [App acceptance](../../../docs/P0_7_APP_CANDIDATE_ACCEPTANCE_2026-12-05.md).
+> [P0.7 Benchmark Acceptance](../../../docs/P0_7_RULE_BASED_SECURITY_BENCHMARK_ACCEPTANCE_2026-12-07.md).
 > After activation verification, use the current predecessor below. A live run
 > requires explicit `--approve-pilot` and a maintenance window; it temporarily
 > stops Development and disables the scheduled task. All existing gates remain.
