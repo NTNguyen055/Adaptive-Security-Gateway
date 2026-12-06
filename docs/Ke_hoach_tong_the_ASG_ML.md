@@ -2,12 +2,13 @@
 
 **Đề tài:** Nghiên cứu giải pháp Adaptive Security Gateway phòng chống tấn công lớp 7 dựa trên OpenResty và Machine Learning
 **English:** Research on an Adaptive Security Gateway Solution for Defending Against Layer 7 Attacks Based on OpenResty and Machine Learning
-**Phiên bản kế hoạch:** 2.5 — cập nhật ngày 02/12/2026 (GMT+7)
+**Phiên bản kế hoạch:** 2.6 — cập nhật ngày 04/12/2026 (GMT+7)
 **Repository:** https://github.com/NTNguyen055/Adaptive-Security-Gateway
 **Nhánh phát triển:** `feature/p0-security-baseline`
 **Checkpoint source P0.6 (LOCAL):** [`6dccf966b118353081a95253d1b25956aed1d27b`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/6dccf966b118353081a95253d1b25956aed1d27b) — final LOCAL tests ngày 01/12/2026.
 **Checkpoint CI đã nghiệm thu:** [`207da31863ec32f7344479b2f08429fd310b67ea`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/207da31863ec32f7344479b2f08429fd310b67ea) — Jenkins PR-29 #10 SUCCESS, artifacts verified ngày 02/12/2026.
-**Công việc tiếp theo:** P0.7.1 Benchmark Protocol & Environment — READY/NEXT; hoàn tất owner review và commit/push hồ sơ P0.6 song song → P0.7 Rule-Based Security Benchmark → P0.8 Baseline Versioning & Acceptance.
+**Checkpoint P0.7.2 detector (LOCAL):** `a6bee40328e5dc839e855d2e90899fbc086fdd2f`; remote tại review 04/12 vẫn `ed1533a99242a0612735d98c7750984e952c7550`. Harness closure và report chưa commit/push.
+**Công việc tiếp theo:** P0.7.2.7.5 owner review/commit/push → P0.7.3 Performance Benchmark preparation → P0.7.4–.6 → P0.8. Performance authorization vẫn khóa.
 
 > **Quy tắc trạng thái:** `PASS` chỉ áp dụng cho phạm vi có bằng chứng kiểm thử; `TECHNICAL PASS (LOCAL/SHADOW/CI)` nêu rõ môi trường; `FORMAL PENDING` còn xác nhận/hồ sơ; `CODE/REPORTED` có source hoặc kết quả lịch sử chưa nghiệm thu lại; `OPEN` chưa đạt gate; `PLANNED` chưa triển khai. Feature checkpoint không đồng nghĩa đã merge `develop`/`main`, đã release production hoặc đã đạt Baseline Ready. Người thực hiện tự sửa, kiểm thử, commit, push và merge; trợ lý chỉ đọc/review GitHub.
 
@@ -27,9 +28,9 @@ Rule-Based là lớp bảo vệ độc lập; ML không là single point of fail
 
 ### I.1. Bản đồ 4 giai đoạn và 6 workstream
 
-| Giai đoạn gốc | Workstream | Trọng tâm | Trạng thái 02/12/2026 |
+| Giai đoạn gốc | Workstream | Trọng tâm | Trạng thái 04/12/2026 |
 |---|---|---|---|
-| GĐ1 — Rule-Based Security Baseline | P0 | Authorization, NAT-aware security, CSRF, CI, risk, WAF/privacy, benchmark | P0.1–P0.6 technical PASS theo phạm vi; P0.6 LOCAL + CI và artifacts PASS, formal closure pending; P0.7.1 READY/NEXT, P0.8 OPEN |
+| GĐ1 — Rule-Based Security Baseline | P0 | Authorization, NAT-aware security, CSRF, CI, risk, WAF/privacy, benchmark | P0.1–P0.6 technical PASS theo phạm vi; P0.7.1 protocol/pilot kỹ thuật đã hoàn thành; P0.7.2 LOCAL technical acceptance WITH FINDINGS, formal closure pending; P0.7.3 preparation NEXT, P0.8 OPEN |
 | GĐ2 — AWS Deployment & Operations | P1 | Preflight, vận hành, recovery, rollback, monitoring, chi phí | Có nền tảng source và lịch sử vận hành; cần nghiệm thu chọn lọc |
 | GĐ3 — ML Research & Hybrid | P2 + P3 + P4 | Dataset/feature → training → inference + Adaptive Decision | Có observer aggregate và reference contract; collector, dataset, model và adaptive enforcement PLANNED |
 | GĐ4 — Experiments & Thesis | P5 | E1–E5; A/B/C0/C1/D; luận văn, slide, demo | Thiết kế đã xác định, chưa có kết quả cuối |
@@ -42,7 +43,7 @@ Rule-Based là lớp bảo vệ độc lập; ML không là single point of fail
 4. **Hybrid Ready:** `off/shadow/enforce`, ML signal đi vào Gateway, stateful adaptive policy và fallback có test.
 5. **Research Validated:** Số liệu A/B/C0/C1/D, phân tích đóng góp ML/Adaptive, giới hạn, luận văn và demo.
 
-## II. ĐÁNH GIÁ TIẾN ĐỘ THỰC TẾ (02/12/2026)
+## II. ĐÁNH GIÁ TIẾN ĐỘ THỰC TẾ (04/12/2026)
 
 ### II.1. Các checkpoint đã xác nhận
 
@@ -58,14 +59,17 @@ Rule-Based là lớp bảo vệ độc lập; ML không là single point of fail
 | LOCAL cuối P0.6 | Candidate `sha256:565033e94352cd0548b806809fd0d1caa72c53369d69207241a258107fa4f8c3`; final WAF, auth, upload, health PASS | LOCAL scope, không phải production |
 | CI remediation #8 → #9 | `35707dd` parity FAIL; `9259a0c` runtime-aware runners, CI unit PASS nhưng Redis readiness FAIL | Hai lỗi test infrastructure, đã khắc phục tại #10 |
 | P0.6 — CI acceptance #10 | `207da31863ec32f7344479b2f08429fd310b67ea`; 30 suites/32 invocations/699 cases, Django 119 PASS/12 skips, 52 preflight tests, fault lab 17/17, observability 12/12 | CI TECHNICAL PASS; 8 successful/6 conditional skips/0 failing |
-| P0.6 — Artifact verification | `BuildArtifacts.zip`, 142 files; source/image identity, summary và raw evidence khớp; SHA-256 trong report mục 9.1 | ARTIFACT VERIFICATION PASS; owner acknowledgement và docs v1.1/v2.5 commit/push pending |
+| P0.6 — Artifact verification | `BuildArtifacts.zip`, 142 files; source/image identity, summary và raw evidence khớp; SHA-256 trong report mục 9.1 | ARTIFACT VERIFICATION PASS; docs v1.1/v2.5 đã có trên remote; owner acknowledgement vẫn cần xác nhận |
+| P0.7.1 — Protocol và pilot | Protocol v0.5 `837e97c`; historical batch `20261204T065845Z-4e29ad6fc9484a2a`; 180 requests/arm gồm 60 warm-up + 120 measured | Technical pilot accepted; validity pending review; không dùng làm main baseline v2 |
+| P0.7.2 — Detector evaluation | v1 144 rows TP40/TN80/FN24/FP0; v2 known regression 144/144, 324 mandatory executions; v2 holdout mới 120 rows TP48/TN60/FN12/FP0 | ACCEPTED WITH FINDINGS, contextual holdout; không blind/semantic independent |
+| P0.7.2 — Image & live integration | LOCAL `a6bee403`; v2 image `00337adb9644…`; parity 47/47, 208/208 Python, 5/5 live controls; corrected receipt/preflight và 4/4 closure checksums | LOCAL TECHNICAL ACCEPTANCE; original FAIL preserved; formal commit/push pending |
 
 Các báo cáo nghiệm thu là nguồn chi tiết theo từng mốc, không cộng các bộ regression lặp lại thành số lượng tests độc lập. Hồ sơ P0.2 đã hợp nhất Security Correlator, P0.3 đã hợp nhất HTTP Method Inventory, P0.5 đã hợp nhất Risk Configuration Policy và HTTPS Fault Lab. Không tiếp tục tham chiếu các file độc lập đã được hợp nhất như thể chúng còn tồn tại.
 
 ### II.2. Những điều chưa được phép tuyên bố
 
 - P0.6 CI PASS áp dụng cho PR head `207da318` (PR-29 #10); 30 suites/32 invocations gồm WAF 9 invocations, terminal/observer/privacy/runtime tests. Không suy ra full CI coverage của tất cả manual labs, real auth/upload, feature reference, privacy/lifecycle hoặc 12 Django opt-in skips. P0.8 xác minh lại coverage và evidence trên revision baseline cuối; không dùng SUCCESS lịch sử cho SHA khác.
-- WAF FPR 0% và recall 100% chỉ trên corpus tuning/regression; 4 diagnostic probes vẫn match. Chưa có held-out WAF evaluation hoặc benchmark tải lớn.
+- WAF v2 FPR quan sát 0/60, Recall 80% trên 120 contextual holdout rows (SQLi 90%, XSS 60%); cùng corpus v1 regression 144/144 nhưng không còn independent. Bốn diagnostic probes vẫn match. WAF-EVAL-02/03 OPEN; FE-01–04 REVIEW tại P0.8. Không suy rộng FPR=0 hoặc recall=100% sang production. Chưa có main performance/security under load benchmark.
 - Native Nginx context (LOG-03) vẫn REVIEW; dữ liệu restricted audit không phải dữ liệu huấn luyện. Scheduler Ready sau final deployment chưa chứng minh chu kỳ mới hoặc vận hành dài hạn.
 - Behavioral metrics là aggregate observations, không phải per-client windows hoặc model predictions. `feature_reference.py` kiểm chứng semantics trên synthetic fixtures, chưa có dataset thật.
 - Correlator `verify()` vẫn fail-closed khi thiếu independent evidence/NAT assessment. Không dùng một WAF event, login failure hoặc ML score đơn lẻ làm quyền cấp ban dài hạn.
@@ -82,8 +86,8 @@ Các báo cáo nghiệm thu là nguồn chi tiết theo từng mốc, không c�
 | P0.3 | CSRF, auth methods, session/logout, role/proxy | TECHNICAL PASS LOCAL | Giữ regression |
 | P0.4 | Jenkins CI và fail-closed regression runner | TECHNICAL PASS; CI integration tái xác nhận tại #10 | CI mới tại revision P0.8; mock fail-closed 5/5 LOCAL |
 | P0.5 | Risk, reputation, decay/TTL, fault guard, rollback | TECHNICAL PASS LOCAL + CI | Xác nhận hồ sơ nếu còn formal pending |
-| P0.6 | WAF, privacy, telemetry | TECHNICAL PASS SCOPED LOCAL + CI; ARTIFACT PASS | Owner residual review và documentation commit/push (formal closure) |
-| **P0.7** | **Rule-Based Security Benchmark** | **READY / NEXT (.1)** | Đo độc lập, performance, legitimate burst, availability |
+| P0.6 | WAF, privacy, telemetry | TECHNICAL PASS SCOPED LOCAL + CI; ARTIFACT PASS | Owner residual review (formal closure); docs v1.1 đã trên remote |
+| **P0.7** | **Rule-Based Security Benchmark** | **.1 COMPLETE (technical pilot); .2 LOCAL ACCEPTED WITH FINDINGS; .3 PREPARATION NEXT** | Owner review/commit P0.7.2; freeze/requalify v2, performance, legitimate burst, availability |
 | **P0.8** | **Baseline Versioning & Acceptance** | **OPEN** | CI evidence, config/image manifest, test matrix, owner acceptance và baseline tag |
 
 ### III.1. P0.2 — Kiến trúc và ranh giới an toàn
@@ -117,18 +121,38 @@ Risk request-scoped khác persistent reputation; strict config validation, bound
 
 **Kế thừa sang ML:** Security JSON v3 phân biệt actual enforcement/HTTP outcome và risk `final/partial/not_evaluated/unavailable`; observer độc lập access logs với six pipelines; missing không bằng zero; V3 login outcomes không suy ra từ HTTP 403; không dùng policy/risk/WAF làm ground truth. Per-client collector và windows thật thuộc P2.
 
-### III.4. P0.7 — Rule-Based Security Benchmark (READY / NEXT)
+### III.4. P0.7 — Rule-Based Security Benchmark (IN PROGRESS)
 
-Mục đích là đo chất lượng baseline đã xây dựng, không tiếp tục tối ưu detector bằng chính test set hoặc coi regression PASS là số liệu hiệu năng. Bắt đầu P0.7.1 từ source CI checkpoint `207da318`; freeze benchmark revision/image/config riêng và ghi digest/versions thực tế (không mặc định CI image còn tồn tại hoặc rebuild cho kết quả byte-identical). P0.7.1 READY, chưa có protocol/measurements mới được nghiệm thu; formal documentation closure P0.6 không yêu cầu lặp CI đã PASS. Chỉ dùng synthetic workloads trong LOCAL lab cô lập; freeze source, image, hardware/container resource limits, policy flags, thresholds, traffic seed và tool version trước khi đo.
+Mục đích là đo chất lượng baseline đã xây dựng, không tiếp tục tối ưu detector bằng chính test set hoặc coi regression PASS là số liệu hiệu năng. P0.7.1 có protocol v0.5, isolated benchmark stack, k6, canonical fixture, guarded pilot A/B v1 và evidence contracts. P0.7.2 đã hoàn tất technical evaluation WAF v2; formal owner review/commit/push còn lại. Chỉ dùng synthetic workloads trong LOCAL lab cô lập; freeze source, image, hardware/container resource limits, policy flags, thresholds, traffic seed và tool version trước khi đo chính thức. Development image v1 giữ riêng với candidate v2.
 
 | Bước | Công việc thực hiện | Sản phẩm/gate |
 |---|---|---|
-| P0.7.1 — Benchmark protocol & environment | Kiểm kê tool sẵn có, tài nguyên máy, cấu hình Gateway/App/Redis, health; chọn request mix đại diện, warm-up, thời lượng và repetitions trước khi chạy; tách traffic generator khỏi target nếu khả thi | Protocol, manifest và kịch bản đo; không thay đổi source giữa các nhóm |
-| P0.7.2 — Independent WAF evaluation | Tạo held-out benign/attack corpus chưa dùng tuning, nhãn độc lập; clinical-like synthetic text, credentials/form/multipart hợp lệ, SQLi/XSS và policy probes; tách malformed/unsupported khỏi attack labels | Corpus version + confusion matrix, FPR/recall/precision/F1; báo cáo scope, errors và policy probes riêng |
-| P0.7.3 — Performance baseline | So A (Django trực tiếp chỉ trong lab) với B (Rule-Based Gateway, ML off); normal traffic, tăng tải có kiểm soát, legitimate burst; đo p50/p95/p99, throughput/RPS, CPU/RAM/Redis, HTTP outcome | Raw measurements + aggregate statistics; cùng workload/resource/seed; tối thiểu 3 repetitions là đề xuất, không phải test đã chạy |
+| P0.7.1 — Benchmark protocol & environment | **COMPLETED (technical scope):** protocol v0.5, Compose isolation, native k6, state reset/safety/evidence, paired v1 pilot | Protocol, manifest, kịch bản đo; scheduler amendment và experiment validity cần chốt trước main |
+| P0.7.2 — Independent WAF evaluation | **LOCAL ACCEPTED WITH FINDINGS:** contextual holdouts v1/v2, SQLi remediation, 324 regression executions, 47/47 parity, 208/208 units, 5/5 live controls; corrected receipt | [P0.7.2 WAF Evaluation Acceptance](P0_7_WAF_EVALUATION_ACCEPTANCE_2026-12-04.md); owner residual review và checkpoint commit/push pending |
+| P0.7.3 — Performance baseline | **PREPARATION NEXT:** A direct HTTP vs B Rule-Based Gateway HTTPS (ML off); v2 pilot requalification, normal traffic theo protocol E1 | Freeze treatment/config/workload; review scheduler boundary và request-ID join; authorization riêng; p50/p95/p99, RPS, resources, 18 main runs dự kiến sau pilot acceptance |
 | P0.7.4 — Security under load & collateral | Controlled HTTP Flood và normal traffic đồng thời; so shared peer/NAT và different peers nếu mô phỏng được; WAF/limit/block, upstream success và recovery; giữ safety stop | Legitimate success/latency, attack mitigation, FP/FN theo nhãn, recovery delay; phân biệt 403/429/503 |
 | P0.7.5 — Observability/quality overhead | Arrival/completion/size counts, bounded series, counter reset/loss, observer cost, Redis/Gateway resource pressure; không dùng scrape làm per-client vector | Coverage theo protocol, overhead và limitations; không suy diễn missing=zero |
 | P0.7.6 — Consolidation | Đối chiếu kết quả với RQ3, ghi workload/hardware/seed và deviations, xác định lỗi bắt buộc sửa | P0.7 report + reproducible scripts/config + candidate baseline |
+
+### P0.7.2 — Final Technical Acceptance (05/12/2026)
+
+- Independent WAF evaluation và Gateway WAF v2 qualification đã hoàn thành theo phạm vi nghiên cứu.
+- App Static v3: source-to-image parity 222/222, HTTP qualification 357/357, browser regression 34/34 PASS_WITH_LIMITATIONS và visual review hoàn thành.
+- Benchmark App Identity Requalification: 224/224 local unit tests PASS; read-only preflight PASS.
+- Hai frontend smoke environments đã được cleanup; historical evidence và Development identities được bảo toàn.
+- Residual findings FE-07, LOG-03, WAF-EVAL-02 và WAF-EVAL-03 được chấp nhận có điều kiện trong phạm vi LOCAL synthetic benchmark; không phải production acceptance.
+- Reviewed activation policy chỉ cho phép E1 L2 Pilot thông qua explicit operator approval và đầy đủ runtime safety gates.
+- Arm A và Arm B sử dụng cùng App Static v3; Arm B sử dụng Gateway WAF v2.
+- Không lặp lại frontend qualification hoặc WAF corpus nếu không có source, image hoặc contract drift.
+
+**Acceptance references:**
+
+- `docs/P0_7_WAF_EVALUATION_ACCEPTANCE_2026-12-04.md`
+- `docs/P0_7_APP_CANDIDATE_ACCEPTANCE_2026-12-05.md`
+
+**Next:** P0.7.3 — Performance Baseline, bắt đầu bằng một cặp E1 L2 Pilot và đánh giá tính hợp lệ của evidence trước khi tiến tới các phép đo chính thức.
+
+**P0.7.3 preflight:** qualified predecessor `20261204T134336Z-14956ace16c840b2`, Group B owner `20261204T134353Z-3ca8efdd20844975`, candidate `adaptive-security-gateway:benchmark-waf-v2` / `sha256:00337adb9644f51e6a39b1c747b7eedb4733b0baa59cc22ff0556acc39b89d64`. Giữ `WAF_V2_INTEGRATION_ACCEPTED=False` đến khi review/authorize riêng; không chạy main workload chỉ vì live acceptance PASS. Xác minh backup, freeze revision/config và protocol amendment; historical v1 pilot không phải main v2 result. E1 0.5/1/2 RPS, mix 50/30/20, 3 repetitions/arm/load, 2520 measured slots dự kiến. A HTTP vs B HTTPS gồm chi phí transport/proxy/security, không gọi là pure WAF overhead.
 
 **Quy tắc đánh giá:** chọn ngưỡng chấp nhận và safety stop sau khi xác định tài nguyên/mục tiêu demo, trước khi xem kết quả chính; không đặt số p99/RPS tùy tiện để ép PASS. Báo cáo median và biến thiên qua các lượt chạy; không lấy một lần tốt nhất làm kết luận. Không gọi block rate là FPR. Nếu phát hiện lỗi security nghiêm trọng, sửa có regression rồi dùng revision mới và held-out set phù hợp; không chỉnh rules theo independent test rồi vẫn gọi test đó độc lập. Không sử dụng production để tạo tải.
 
@@ -291,7 +315,7 @@ Lịch dưới đây là đề xuất để ưu tiên critical path, không ph�
 
 | Khoảng thời gian dự kiến | Critical path | Việc song song | Mốc đầu ra |
 |---|---|---|---|
-| W1 — 02–08/12 | P0.6 CI/artifacts đã PASS 02/12, chốt docs/owner review; P0.7 protocol, independent WAF evaluation, performance/security benchmark; P0.8 CI/versioning | P2 dataset protocol và collector design | Baseline Ready nếu đạt gates; không ép PASS theo ngày |
+| W1 — 02–08/12 | P0.6 CI/artifacts đã PASS 02/12; P0.7.1 và P0.7.2 technical acceptance 04/12; chốt docs/owner review, P0.7.3–.6 performance/security/overhead, P0.8 CI/versioning | P2 dataset protocol và collector design; nếu trễ ưu tiên ML critical path, không ép gate | Baseline Ready nếu đạt gates; giữ residuals minh bạch |
 | W2 — 09–15/12 | P2 bounded collector, traffic generation, feature extraction, data quality/split | P1 preflight/monitoring/recovery có trọng tâm | Dataset Ready |
 | W3 — 16–22/12 | P3 Random Forest, calibration, independent test; bắt đầu inference service | P1 rollback/restore chọn lọc, chuẩn bị P5 workload | Model Ready + inference candidate |
 | W4 — 23–29/12 | P4 OpenResty integration, off/shadow/enforce, stateful Adaptive Decision, fallback và safety tests | P5 A/B/C0 measurements, tài liệu kỹ thuật | Hybrid Ready trong lab |
@@ -320,6 +344,7 @@ docs/
   P0_4_SECURITY_ACCEPTANCE_2026-11-22.md
   P0_5_SECURITY_ACCEPTANCE_2026-11-27.md
   P0_6_SECURITY_ACCEPTANCE_2026-12-02.md
+  P0_7_WAF_EVALUATION_ACCEPTANCE_2026-12-04.md
   evidence/   # chỉ evidence đã giảm dữ liệu nhạy cảm và được duyệt
     p0/rule-based-baseline/
     p1/operations-recovery/
@@ -335,9 +360,9 @@ Bản gốc của logs/artifacts được lưu theo quyền truy cập và reten
 
 | Ưu tiên | Hành động | Trạng thái/đầu ra |
 |---|---|---|
-| Ngay (hồ sơ) | Review report v1.1/plan v2.5, owner xác nhận residual risks và commit/push docs; bỏ contract độc lập nếu còn ở LOCAL sau reference check | CI/artifacts PASS; formal documentation closure pending; không cần rerun thủ công chỉ vì docs |
-| Tiếp theo | P0.7.1 benchmark protocol + kiểm kê công cụ/hạ tầng LOCAL | READY/NEXT; freeze source/image/config; không triển khai thêm ML trước khi chốt mục tiêu đo |
-| Sau đó | P0.7.2–.6 independent evaluation, benchmark, evidence | OPEN |
+| Ngay (hồ sơ) | Owner review P0.7.2 report v1.0/plan v2.6, WAF-EVAL-02/03, FE-01–04, LOG-03; review local source, commit/push feature checkpoint | Technical acceptance WITH FINDINGS; formal closure pending; không rerun detector/live chỉ vì tài liệu |
+| Tiếp theo | P0.7.3 preparation: freeze source/config/image, verify evidence backup, scheduler/ID accounting, v2 pilot authorization | PREPARATION NEXT; dùng predecessor v2, không mở gate tự động |
+| Sau đó | P0.7.3 main E1 sau pilot; P0.7.4–.6 security/collateral, observability và consolidation | OPEN; không dùng pilot v1 làm main baseline |
 | Sau P0.7 | P0.8 CI coverage, final baseline version/tag, acceptance | OPEN; chưa Baseline Ready |
 | Song song có giới hạn | P1 production guardrails/recovery và P2 collector/data protocol | PARTIAL/PLANNED; không trì hoãn toàn bộ P2 do AWS |
 | Khi Dataset Ready | P3 model training/validation/test | PLANNED |
@@ -346,7 +371,7 @@ Bản gốc của logs/artifacts được lưu theo quyền truy cập và reten
 
 ## IX. NGUỒN TÀI LIỆU VÀ NHẬT KÝ CẬP NHẬT
 
-**Nguồn:** Kế hoạch gốc 4 giai đoạn ngày 29/10/2026, kế hoạch v2.3 tại checkpoint `6dccf96` (blob `060b2413be8634964e2acfc6010230b71e18b908`), các báo cáo P0.2–P0.5 trên GitHub, output LOCAL P0.6 ngày 27/11–01/12, Behavioral Telemetry Contract v1 do chủ dự án cung cấp, review GitHub read-only 02/12. Báo cáo P0.6 là nơi lưu toàn bộ contract và evidence inventory. V2.5 bổ sung Console Output PR-29 #10, PR Checks, BuildArtifacts.zip và review offline 02/12/2026; chi tiết/hash/giới hạn tại report v1.1 mục 9.1. Các source/result lịch sử không phải bằng chứng mới của production.
+**Nguồn:** Kế hoạch gốc 4 giai đoạn ngày 29/10/2026, các báo cáo P0.2–P0.6 và review GitHub read-only; nguồn lịch sử v2.5 tại blob `abf44edb76808c72eead64be9b93d1f097bf13ea` đã đối chiếu với remote `ed1533a` ngày 04/12. V2.6 bổ sung protocol/pilot v1 và [P0.7.2 WAF Evaluation Acceptance](P0_7_WAF_EVALUATION_ACCEPTANCE_2026-12-04.md) theo terminal outputs LOCAL ngày 04/12. Chi tiết corpus, metrics, source/image/evaluator fingerprints, findings và giới hạn nằm trong report; không nhân bản đầy đủ contract. Các kết quả lịch sử không phải bằng chứng mới của production hoặc CI revision khác.
 
 | Phiên bản | Ngày | Thay đổi |
 |---|---|---|
@@ -356,5 +381,6 @@ Bản gốc của logs/artifacts được lưu theo quyền truy cập và reten
 | v2.3 | 27/11/2026 | P0.5 Risk, Fault Handling và Jenkins PR-29 #6; source `71eafdf`, rollback `1cce9d5`; hồ sơ formal closure pending |
 | v2.4 | 02/12/2026 | P0.6 final LOCAL PASS; remote `6dccf96` verified; hợp nhất Behavioral Telemetry Contract vào report riêng; đồng bộ P0.2–P0.6 states và bỏ references tới docs đã hợp nhất; cụ thể hóa P0.7/P0.8 và P2 collector; lập lại lịch 5 tuần theo tiến độ hiện tại |
 | v2.5 | 02/12/2026 | Chốt scoped LOCAL + CI Technical Acceptance và artifact verification của P0.6 tại `207da318`/PR-29 #10; đồng bộ 30 suites/32 invocations/699 cases, fault lab 17/17, 142 artifacts; giữ formal closure/LOG-03 residual; P0.7.1 READY/NEXT, cập nhật P0.8 và giữ lịch 5 tuần |
+| v2.6 | 04/12/2026 | Cập nhật protocol/pilot v1, P0.7.2 LOCAL technical acceptance WITH FINDINGS, remediation/holdout, live corrected acceptance và predecessor v2; chuyển NEXT sang P0.7.3 preparation, giữ authorization gate và lịch 5 tuần |
 
-**Quyết định hiện tại:** chuyển trọng tâm sang P0.7.1, hoàn thiện owner review và commit/push hồ sơ P0.6; không mở rộng WAF/privacy khi không có lỗi mới cần sửa. Giữ trọng tâm OpenResty + ML + Adaptive Decision; CI PASS chỉ cho revision đã nghiệm thu, chưa tuyên bố Baseline Ready, production acceptance, trained model hoặc research validated.
+**Quyết định hiện tại:** đóng hồ sơ P0.7.2 sau owner review/commit/push, chuyển sang preparation P0.7.3. Giữ residual WAF-EVAL-02/03 OPEN và FE-01–04/LOG-03 REVIEW, không tuning holdout v2. Không mở performance gate trong lần cập nhật tài liệu. Giữ trọng tâm OpenResty + ML + Adaptive Decision; chưa tuyên bố Baseline Ready, production acceptance, trained model hoặc research validated.
