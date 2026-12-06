@@ -5,22 +5,27 @@ import os
 import re
 import subprocess
 
+from app_candidate import validate_app_receipt
 from e1_evidence import json_lines, safe_file
 from evidence_manifest import seal, verify_seal
 from fresh_state_acceptance import (
     REFERENCE_DB, benchmark_rows, check_attachments, generator_idle, inspect_volume,
     validate_fixture_result, validate_previous_container, write_json,
 )
+from gateway_candidate import validate_candidate_receipt
 from pilot_recovery import PROM_ID, read_receipt
 from runtime_inspector import approved_images, labels, normalize
 from safety_guards import (
-    E1Plan, IMAGE_IDS, PROJECT, ServiceEvidence, require, validate_run_id, validate_runtime,
+    APP_LOCAL, APP_V3, E1Plan, GATEWAY_V1, GATEWAY_V2, PROJECT, ServiceEvidence, gateway_identity,
+    require, validate_run_id, validate_runtime,
 )
 from safety_state import _safe_existing_directory
 from state_preparation import REFERENCE_VOLUME, validate_created_volumes, validate_reference_volume
+from waf_live_acceptance import verify_corrected_acceptance
+from waf_live_contract import evaluate as evaluate_live
 
 
-def runtime_receipt(folder, arm, images):
+def runtime_receipt(folder, arm, images, *, gateway_variant=GATEWAY_V1, app_variant=APP_LOCAL):
     result = read_receipt(_safe_existing_directory(folder / arm) / "runtime-acceptance.json")
     run_id = result["run_id"]
     validate_run_id(run_id)
@@ -40,7 +45,7 @@ def runtime_receipt(folder, arm, images):
     validate_runtime(arm, run_id, tuple(normalized), expected_images={n: images[n] for n in expected},
                      network_member_ids=tuple(s.container_id for s in normalized), inventory_complete=True,
                      other_running_containers=0, opposing_port_closed=True, host_binding_verified=True,
-                     lab_tls=arm == "B")
+                     lab_tls=arm == "B", gateway_variant=gateway_variant, app_variant=app_variant)
     require(services["db"]["container_id"] == REFERENCE_DB, "receipt_db_identity")
     epoch = result["redis_after_app"]["run_id"]
     require(epoch == result["redis_before_app"]["run_id"] and re.fullmatch(r"[a-f0-9]{40}", epoch) is not None,
@@ -66,20 +71,46 @@ def inspect_predecessor(docker, root, batch_id, tls_directory, tls, *, sealed):
     """Accept only an explicitly selected completed-B or recovered pre-workload-B batch."""
     validate_run_id(batch_id)
     folder = _safe_existing_directory(root / batch_id)
+    preflight = read_receipt(folder / "preflight.json")
+    if preflight.get("kind") == "e1_main_preflight":
+        # Main has a separate read-only adoption command. No historical launch path
+        # may treat a main candidate as already approved for a subsequent workload.
+        require(False, "main_predecessor_requires_dedicated_review")
     if sealed:
         verify_seal(folder)
-    preflight = read_receipt(folder / "preflight.json")
     require(preflight["workload_authorized"] is False and preflight["tls"] == tls,
             "predecessor_tls_identity")
-    images = approved_images(docker)
-    images["gateway"] = IMAGE_IDS["gateway"]
-    a = runtime_receipt(folder, "A", images)
-    b = runtime_receipt(folder, "B", images)
-    closed_a(folder, a)
-    require(a["run_id"] != b["run_id"] and a["fixture"] == b["fixture"], "predecessor_pair_identity")
+    # Select historical identity from the sealed receipt schema, not from the live tag.
+    gateway_variant = GATEWAY_V1
+    if "gateway_candidate" in preflight:
+        validate_candidate_receipt(preflight["gateway_candidate"])
+        gateway_variant = GATEWAY_V2
+    app_variant = APP_LOCAL
+    if "app_candidate" in preflight:
+        validate_app_receipt(preflight["app_candidate"])
+        app_variant = APP_V3
+        require(gateway_variant == GATEWAY_V2, "app_gateway_pair_not_approved")
+    images = approved_images(docker, app_variant=app_variant)
+    images["gateway"] = gateway_identity(gateway_variant)[1]
+    integration = preflight.get("kind") == "waf_live_integration_preflight"
+    b = runtime_receipt(folder, "B", images, gateway_variant=gateway_variant,
+                        app_variant=app_variant)
+    if integration:
+        require(sealed and gateway_variant == GATEWAY_V2 and app_variant == APP_LOCAL
+                and not os.path.lexists(folder / "A"),
+                "live_predecessor_shape")
+        receipts = (b,)
+    else:
+        a = runtime_receipt(folder, "A", images, gateway_variant=gateway_variant,
+                            app_variant=app_variant)
+        closed_a(folder, a)
+        require(a["run_id"] != b["run_id"] and a["fixture"] == b["fixture"], "predecessor_pair_identity")
+        receipts = (a, b)
     before = read_receipt(folder / "development-before.json")
+    corrected = None
     failed = os.path.lexists(folder / "failure.json")
     if failed:
+        require(not integration, "live_failed_predecessor_not_adoptable")
         failure = read_receipt(folder / "failure.json")
         reason = failure["reason"]
         require(failure["workload_authorized"] is False and
@@ -94,10 +125,15 @@ def inspect_predecessor(docker, root, batch_id, tls_directory, tls, *, sealed):
     else:
         require(sealed, "completed_predecessor_must_be_sealed")
         summary = read_receipt(folder / "summary.json")
-        require(summary["kind"] == "pilot_candidate_pair" and summary["batch_id"] == batch_id
-                and summary["A"] == a["run_id"] and summary["B"] == b["run_id"]
+        require(summary["batch_id"] == batch_id and summary["B"] == b["run_id"]
                 and summary["development_restoration"] == "PASS" and summary["workload_authorized"] is False,
                 "completed_predecessor_identity")
+        if integration:
+            require(summary["kind"] == "waf_live_integration" and summary["integration_status"] in ("PASS", "FAIL")
+                    and "A" not in summary, "live_predecessor_acceptance")
+        else:
+            require(summary["kind"] == "pilot_candidate_pair" and summary["A"] == a["run_id"],
+                    "completed_predecessor_identity")
         verify_seal(folder / "B")
         stopped = read_receipt(folder / "B/stopped.json")
         require(stopped["all_containers_stopped"] is True and set(stopped["exit_codes"]) == set(b["services"])
@@ -105,18 +141,30 @@ def inspect_predecessor(docker, root, batch_id, tls_directory, tls, *, sealed):
         validate_fixture_result(read_receipt(folder / "B/fixture-after.json"))
         recovery = read_receipt(folder / "development-restored.json")
         validity = "pending_review"
+        if integration:
+            require(read_receipt(folder / "B/fixture-after.json") == b["fixture"], "live_fixture_changed")
+            report = evaluate_live(folder / "B", tls["server_sha256"], b["redis_after_app"]["run_id"])
+            if summary["integration_status"] == "FAIL":
+                corrected = verify_corrected_acceptance(root, batch_id)
+                require(report == corrected["report"] and report["accepted"] is True,
+                        "live_predecessor_report")
+            else:
+                require(report == read_receipt(folder / "B/live-report.json") and report["accepted"] is True,
+                        "live_predecessor_report")
+            validity = "not_performance_experiment"
     require(recovery["restored"] is True and recovery["container_ids"] == before["container_ids"]
             and before["scheduler"]["state"] == "Ready"
             and recovery["scheduler"]["state"] in ("Ready", "Running"), "predecessor_recovery_mismatch")
     health = read_receipt(folder / "B/health-tls.json")
     require(health["arm"] == "B" and health["verification"] == "chain_hostname_and_pin"
             and health["server_sha256"] == tls["server_sha256"], "predecessor_served_certificate")
-    probe_dir = _safe_existing_directory(folder / "B" / "tls-probe")
-    probes = list(json_lines(probe_dir / "request-outcomes.jsonl"))
-    require(len(probes) == 1 and probes[0] == {"event": "tls_probe", "status": 200,
-            "protocol": "HTTP/1.1", "tls_version": probes[0].get("tls_version"), "healthy": True}
-            and probes[0]["tls_version"] in ("tls1.2", "tls1.3"), "predecessor_native_tls")
-    epochs = preflight["previous_epochs"] + [r["redis_after_app"]["run_id"] for r in (a, b)]
+    if not integration:
+        probe_dir = _safe_existing_directory(folder / "B" / "tls-probe")
+        probes = list(json_lines(probe_dir / "request-outcomes.jsonl"))
+        require(len(probes) == 1 and probes[0] == {"event": "tls_probe", "status": 200,
+                "protocol": "HTTP/1.1", "tls_version": probes[0].get("tls_version"), "healthy": True}
+                and probes[0]["tls_version"] in ("tls1.2", "tls1.3"), "predecessor_native_tls")
+    epochs = preflight["previous_epochs"] + [r["redis_after_app"]["run_id"] for r in receipts]
     require(all(re.fullmatch(r"[a-f0-9]{40}", e) for e in epochs)
             and len(epochs) == len(set(epochs)), "predecessor_epoch_history")
     rows = docker.containers()
@@ -137,11 +185,12 @@ def inspect_predecessor(docker, root, batch_id, tls_directory, tls, *, sealed):
                     (("volume", REFERENCE_VOLUME, "/var/lib/mysql", True),), "predecessor_db_identity")
         else:
             validate_previous_container(row, name, images, b["run_id"],
-                                        tls_directory=tls_directory if name == "gateway" else None)
+                                        tls_directory=tls_directory if name == "gateway" else None,
+                                        gateway_variant=gateway_variant, app_variant=app_variant)
     reference = inspect_volume(docker, REFERENCE_VOLUME)
     validate_reference_volume(reference)
     check_attachments(rows, {REFERENCE_VOLUME: reference}, {REFERENCE_VOLUME: REFERENCE_DB})
-    for receipt in (a, b):
+    for receipt in receipts:
         for key, archived in receipt["volumes"].items():
             name = archived["Name"]
             meta = inspect_volume(docker, name)
@@ -153,6 +202,12 @@ def inspect_predecessor(docker, root, batch_id, tls_directory, tls, *, sealed):
         "started_at": b["started_at"], "previous_epochs": epochs, "gateway_lab_tls": True,
         "experiment_validity": validity, "development_ids": recovery["container_ids"],
         "workload_authorized": False}
+    if gateway_variant == GATEWAY_V2:
+        result["gateway_variant"] = gateway_variant
+    if app_variant == APP_V3:
+        result["app_variant"] = app_variant
+    if corrected is not None:
+        result["corrected_acceptance"] = corrected
     if sealed and failed:
         require(read_receipt(folder / "operator-resolution.json") == result,
                 "predecessor_resolution_mismatch")

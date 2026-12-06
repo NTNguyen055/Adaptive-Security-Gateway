@@ -20,6 +20,26 @@ IMAGE_REFS = {
     "db": "mysql@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902",
     "redis": "redis@sha256:7b1753b4c5ad8458906c272a8132b8c15f5557b000379eb115fb239706a384b7",
 }
+# The original maps remain the historical/development contract.
+APP_LOCAL = "local"
+APP_V3 = "static-v3"
+ACTIVE_APP = APP_V3
+APP_V3_REF = "adaptive-security-app:benchmark-static-v3"
+APP_V3_ID = "sha256:779a86cee7a090a3f42dabb4292ae1322b407efa0343262a91614706972d66ea"
+# Keep the qualified collected assets immutable at application startup.
+APP_V3_COMMAND = (
+    "sh", "-c", "python manage.py migrate --noinput && "
+    "exec gunicorn docappsystem.wsgi:application "
+    "--config /app/docappsystem/gunicorn_config.py "
+    "--bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 60",
+)
+
+GATEWAY_V1 = "v1"
+GATEWAY_V2 = "v2"
+ACTIVE_GATEWAY = GATEWAY_V2
+GATEWAY_V2_REF = "adaptive-security-gateway:benchmark-waf-v2"
+GATEWAY_V2_ID = "sha256:00337adb9644f51e6a39b1c747b7eedb4733b0baa59cc22ff0556acc39b89d64"
+
 # Strict candidate endpoint for the inventoried Windows Docker Desktop context.
 DOCKER_ENDPOINT = "npipe:////./pipe/dockerDesktopLinuxEngine"
 RUN_ID_PATTERN = re.compile(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{16}")
@@ -35,6 +55,22 @@ class SafetyError(RuntimeError):
 def require(condition: bool, reason: str) -> None:
     if condition is not True:
         raise SafetyError(reason)
+
+
+def app_identity(variant: str) -> tuple[str, str]:
+    """Separate the reviewed benchmark App from Development and historical runs."""
+    require(variant in (APP_LOCAL, APP_V3), "app_variant_not_approved")
+    if variant == APP_V3:
+        return APP_V3_REF, APP_V3_ID
+    return IMAGE_REFS["app"], IMAGE_IDS["app"]
+
+
+def gateway_identity(variant: str) -> tuple[str, str]:
+    """Select only an explicitly reviewed image pair; never infer from a live container."""
+    require(variant in (GATEWAY_V1, GATEWAY_V2), "gateway_variant_not_approved")
+    if variant == GATEWAY_V2:
+        return GATEWAY_V2_REF, GATEWAY_V2_ID
+    return IMAGE_REFS["gateway"], IMAGE_IDS["gateway"]
 
 
 def integer(value: object, low: int, high: int) -> bool:
@@ -101,6 +137,21 @@ def validate_plan(plan: E1Plan) -> int:
     """Validate a pilot candidate; return total scheduled slots, not launch permission."""
     require(plan.scenario == "E1" and plan.purpose == "pilot", "scenario_not_enabled")
     require(plan.arm in ORIGINS and plan.level == "L2", "pilot_level_not_allowed")
+    return _validate_e1_budget(plan)
+
+
+def validate_main_plan(plan: E1Plan) -> int:
+    """Validate main shape only; runner owns explicit freeze and launch approval."""
+    require(plan.scenario == "E1" and plan.purpose == "main", "scenario_not_enabled")
+    require(plan.arm in ORIGINS and plan.level in LEVELS, "main_level_not_allowed")
+    require(plan.warmup_vus == plan.measurement_vus == 4
+            and plan.request_timeout_s == 10 and plan.drain_s == 15
+            and plan.watchdog_s == 240 and plan.readiness_probes == 0,
+            "main_fixed_options")
+    return _validate_e1_budget(plan)
+
+
+def _validate_e1_budget(plan: E1Plan) -> int:
     require(integer(plan.warmup_s, 60, 60) and integer(plan.measurement_s, 120, 120),
             "phase_budget")
     require(integer(plan.warmup_vus, 1, 32) and integer(plan.measurement_vus, 1, 32)
@@ -192,7 +243,8 @@ TLS_MOUNT = ("bind", "", TLS_TARGET, False)
 def validate_runtime(arm: str, run_id: str, services: tuple[ServiceEvidence, ...], *,
                      expected_images: Mapping[str, str], network_member_ids: tuple[str, ...],
                      inventory_complete: bool, other_running_containers: int,
-                     opposing_port_closed: bool, host_binding_verified: bool, lab_tls: bool = False) -> None:
+                     opposing_port_closed: bool, host_binding_verified: bool, lab_tls: bool = False,
+                     gateway_variant: str = GATEWAY_V1, app_variant: str = APP_LOCAL) -> None:
     """Validate normalized evidence. Acquisition and freshness are future adapter responsibilities."""
     validate_run_id(run_id)
     require(arm in ORIGINS, "arm_not_allowed")
@@ -221,10 +273,18 @@ def validate_runtime(arm: str, run_id: str, services: tuple[ServiceEvidence, ...
     require(type(lab_tls) is bool and (not lab_tls or arm == "B"), "invalid_lab_tls")
     if lab_tls:
         mounts["gateway"] += (TLS_MOUNT,)
+    gateway_ref, gateway_id = gateway_identity(gateway_variant)
+    app_ref, app_id = app_identity(app_variant)
+    require(arm == "A" or app_variant != APP_V3 or gateway_variant == GATEWAY_V2,
+            "app_gateway_pair_not_approved")
     for s in services:
         require(s.project == PROJECT and s.networks == (NETWORK,), "project_or_network_mismatch")
-        require(s.image_ref == IMAGE_REFS[s.service] and s.image_id == expected_images[s.service]
-                and s.image_id == IMAGE_IDS.get(s.service, s.image_id), "image_identity_mismatch")
+        ref = gateway_ref if s.service == "gateway" else IMAGE_REFS[s.service]
+        identity = gateway_id if s.service == "gateway" else IMAGE_IDS.get(s.service, s.image_id)
+        if s.service == "app":
+            ref, identity = app_ref, app_id
+        require(s.image_ref == ref and s.image_id == expected_images[s.service]
+                and s.image_id == identity, "image_identity_mismatch")
         require(s.status == "running" and s.health == "healthy"
                 and integer(s.restart_count, 0, 0) and s.oom_killed is False, "runtime_unhealthy")
         require(sorted(s.mounts) == sorted(mounts[s.service]), "mount_contract_mismatch")

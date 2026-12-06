@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import stat
 
+from main_plan import PHASE_SECONDS, VERSION, selected_pair
 from safety_guards import MIB, require, validate_run_id
 
 
@@ -68,10 +69,10 @@ def validate_record(row, arm, run_id, schedule):
     require(set(row) == COMMON | ({"scenario_start_ms"} if event == "attempt_start" else TERMINAL),
             "attempt_schema_mismatch")
     phase, index = row["cohort"], row["started_index"]
-    require(phase in PHASES and type(index) is int and 0 <= index < PHASES[phase], "attempt_index")
+    require(phase in PHASES and type(index) is int and 0 <= index < len(schedule[phase]), "attempt_index")
     route = schedule[phase][index]
     expected = {"schema": 1, "run_id": run_id, "arm": arm, "scenario": "E1",
-                "trace_version": "E1-MAIN-v1", "seed": 20261203, "fixture_id": "asg-synthetic-v1",
+                "trace_version": schedule["version"], "seed": schedule["seed"], "fixture_id": "asg-synthetic-v1",
                 "label": "benign", "planned_slot_id": None, "route_id": route, "method": "GET",
                 "expected_status": 200, "marker_contract": route + "-v1"}
     require(all(row[k] == v for k, v in expected.items()), "attempt_identity_mismatch")
@@ -102,10 +103,10 @@ def validate_record(row, arm, run_id, schedule):
     return phase, index
 
 
-def collect_attempts(events, arm, run_id):
+def collect_attempts(events, arm, run_id, *, schedule=None):
     require(arm in ("A", "B"), "invalid_arm")
     validate_run_id(run_id)
-    schedule = trace()
+    schedule = trace() if schedule is None else schedule
     starts, ends = {}, {}
     header = None
     for row in events:
@@ -129,7 +130,7 @@ def collect_attempts(events, arm, run_id):
     return starts, ends
 
 
-def metric_counts(points, arm, run_id):
+def metric_counts(points, arm, run_id, *, version="E1-MAIN-v1"):
     totals = {phase: Counter() for phase in PHASES}
     for row in points:
         require(row.get("type") in {"Metric", "Point"}, "unknown_metric_record")
@@ -138,7 +139,7 @@ def metric_counts(points, arm, run_id):
         data = row["data"]
         tags = data["tags"]
         require(isinstance(tags, dict) and tags.get("scenario") in PHASES and tags.get("arm") == arm
-                and tags.get("run_id") == run_id and tags.get("trace") == "E1-MAIN-v1", "metric_identity")
+                and tags.get("run_id") == run_id and tags.get("trace") == version, "metric_identity")
         value = data["value"]
         require(numeric(value) and value == int(value), "counter_value")
         metric = row["metric"]
@@ -150,8 +151,9 @@ def metric_counts(points, arm, run_id):
     return totals
 
 
-def summarize_phase(phase, starts, ends, counters):
-    n = PHASES[phase]
+def summarize_phase(phase, starts, ends, counters, *, scheduled=None):
+    n = PHASES[phase] if scheduled is None else scheduled
+    seconds = PHASE_SECONDS[phase]
     started = [r for (p, _), r in starts.items() if p == phase]
     terminal = [r for (p, _), r in ends.items() if p == phase]
     http = [r for r in terminal if r["outcome"] == "http"]
@@ -179,8 +181,9 @@ def summarize_phase(phase, starts, ends, counters):
     return {"scheduled": n, "started": len(started), "dropped_observed": drop,
             "unaccounted_slots": gap, "http": len(http), "transport": len(transport),
             "unresolved": unresolved, "successful": len(success), "nonconforming_http": len(http)-len(success),
-            "offered_rps": n/n, "started_rps": len(started)/n, "http_rps": len(http)/n,
-            "goodput_rps": len(success)/n, "offered_success_ratio": len(success)/n,
+            "offered_rps": n/seconds, "started_rps": len(started)/seconds,
+            "http_rps": len(http)/seconds, "goodput_rps": len(success)/seconds,
+            "offered_success_ratio": len(success)/n,
             "started_success_ratio": len(success)/len(started) if started else None,
             "drop_ratio_observed": drop/n, "transport_ratio": len(transport)/len(started) if started else None,
             "unresolved_ratio": unresolved/len(started) if started else None,
@@ -203,4 +206,23 @@ def reconcile(events, points, arm, run_id, *, exit_code):
             "phases": phases, "client_accounting_complete": exit_code == 0 and
             all(not p["accounting_issues"] for p in phases.values()),
             "intended_load_delivered": exit_code == 0 and all(p["full_offered_load"] for p in phases.values()),
+            "experiment_validity": "not_evaluated", "workload_authorized": False}
+
+
+def reconcile_main(events, points, arm, run_id, *, pair_id, exit_code):
+    """Offline main accounting bound to a predeclared pair, not an execution API."""
+    pair = selected_pair(pair_id)
+    schedule = pair["schedule"]
+    starts, ends = collect_attempts(events, arm, run_id, schedule=schedule)
+    counts = metric_counts(points, arm, run_id, version=VERSION)
+    phases = {phase: summarize_phase(phase, starts, ends, counts[phase],
+                                    scheduled=len(schedule[phase])) for phase in PHASES}
+    return {"schema": 1, "kind": "main_client_accounting_candidate", "arm": arm,
+            "run_id": run_id, "pair_id": pair_id, "level": pair["level"],
+            "seed": schedule["seed"], "generator_exit_code": exit_code,
+            "schedule_sha256": pair["schedule_sha256"], "fixture_sha256": FIXTURE_SHA,
+            "phases": phases, "client_accounting_complete": exit_code == 0 and
+            all(not p["accounting_issues"] for p in phases.values()),
+            "intended_load_delivered": exit_code == 0 and
+            all(p["full_offered_load"] for p in phases.values()),
             "experiment_validity": "not_evaluated", "workload_authorized": False}

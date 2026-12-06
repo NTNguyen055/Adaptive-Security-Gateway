@@ -11,6 +11,7 @@ import ssl
 import subprocess
 import time
 
+from app_candidate import verify_app_candidate
 from evidence_manifest import process_client_evidence, seal, verify_seal
 from e1_evidence import PHASES, json_lines, metric_counts, trace
 from pilot_recovery import (
@@ -22,16 +23,21 @@ from fresh_state_acceptance import (
     fixture_readback, generator_idle, new_id, reference_receipt,
     port_open, validate_fixture_result, validate_previous_container, verify_inputs, write_json,
 )
+from gateway_candidate import verify_candidate
 from lab_tls import TLS_ROOT, verify_lab
 from predecessor_receipt import inspect_predecessor, seal_predecessor
 from pilot_preflight import K6, inspect_native
 from resource_collector import (
     ResourceCollector, Watchdog, windows_preflight_sample, meminfo, stats_rows, storage, redis_info,
+    ORIGINAL_VM_TOTAL, REBOOT_VM_TOTAL,
 )
 from runtime_inspector import (
     APPROVED_ROOT, BENCHMARK_ROOT, ROOT, COMPOSE_SHA, PROTOCOL_SHA, Docker, approved_images, labels,
 )
-from safety_guards import GIB, IMAGE_IDS, PROJECT, TLS_TARGET, SafetyError, require
+from safety_guards import (
+    ACTIVE_APP, ACTIVE_GATEWAY, APP_LOCAL, APP_V3, APP_V3_COMMAND, GATEWAY_V1, GIB,
+    IMAGE_IDS, PROJECT, TLS_TARGET, SafetyError, app_identity, gateway_identity, require,
+)
 from safety_state import RunMarker, validate_evidence_root
 
 PREVIOUS_BATCH = "20261203T092848Z-91745b9a3d58480d"
@@ -49,6 +55,10 @@ SCHEDULER_SHA = "7aa63d702a8968d66473161b8e9a5e2d5d733880ac35a076882238006c87e41
 LOG_PATHS = {"security.v2.json.log": "/usr/local/openresty/nginx/logs/security.v2.json.log",
              "security.events.json.log": "/var/log/asg-audit/security.events.json.log"}
 
+
+# Reviewed LOCAL pilot activation (2026-12-05); explicit approval and all gates remain.
+# See docs/P0_7_APP_CANDIDATE_ACCEPTANCE_2026-12-05.md.
+WAF_V2_INTEGRATION_ACCEPTED = True
 
 DEV_PROJECT = "adaptive-security-local"
 DEV_NAMES = {
@@ -111,7 +121,7 @@ if ('ACTION' -eq 'enable' -and $task.State -notin @('Ready','Running')) { throw 
     return json.loads(result.stdout)
 
 
-def source_probe(docker):
+def source_probe(docker, *, expected_total=ORIGINAL_VM_TOTAL):
     """Check collector command formats on the running Development stack without sending HTTP."""
     dev = development_rows(docker, running=True)
     w = windows_preflight_sample()
@@ -119,7 +129,8 @@ def source_probe(docker):
     require(w["available_mib"] >= 1536, "preflight_memory_floor")
     total = int(docker.call("info", "--format", "{{.MemTotal}}").strip())
     cpus = int(docker.call("info", "--format", "{{.NCPU}}").strip())
-    require(total == 4107382784 and cpus == 2, "docker_capacity_changed")
+    require(expected_total in (ORIGINAL_VM_TOTAL, REBOOT_VM_TOTAL)
+            and total == expected_total and cpus == 2, "docker_capacity_changed")
     vm = meminfo(docker.call("exec", dev["redis"]["Id"], "cat", "/proc/meminfo", timeout=5), total)
     require(vm >= 768 * 1024**2, "preflight_vm_memory_floor")
     info = docker.call("exec", dev["redis"]["Id"], "redis-cli", "INFO", timeout=5)
@@ -377,17 +388,46 @@ def run_scheduler_probe(docker, root):
     return data
 
 
-def preflight(docker, root, predecessor_batch=None):
+def image_transition_preflight(docker, root, predecessor_batch):
+    """Inspect qualified image and exact predecessor; no service or workload mutation."""
+    require(predecessor_batch is not None, "explicit_predecessor_required")
     verify_inputs()
     reference_receipt(root)
+    require(not os.path.lexists(root / ".asg-benchmark.lock")
+            and not os.path.lexists(root / "STOP-PILOT"), "pilot_lock_or_stop_exists")
+    candidate = verify_candidate(docker, root)
+    tls = verify_lab()
+    predecessor = inspect_predecessor(docker, root, predecessor_batch, TLS_ROOT / "server", tls,
+                                      sealed=True)
+    dev = development_rows(docker, running=True)
+    require({n: r["Id"] for n, r in dev.items()} == predecessor["development_ids"],
+            "predecessor_development_changed")
+    require(task_action("inspect")["state"] == "Ready", "transition_scheduler_state")
+    require(not port_open(18000) and not port_open(18443), "transition_port_open")
+    generator_idle()
+    return {"kind": "gateway_image_transition_preflight", "gateway_candidate": candidate,
+            "predecessor": predecessor, "tls": tls, "development_preserved": True,
+            "benchmark_ports_closed": True, "workload_authorized": False}
+
+
+def app_image_transition_preflight(docker, root, predecessor_batch):
+    """Requalify the exact frontend candidate without starting or changing services."""
+    transition = image_transition_preflight(docker, root, predecessor_batch)
+    app = verify_app_candidate(docker, root)
+    return {**transition, "kind": "app_image_transition_preflight", "app_candidate": app,
+            "arms": {arm: {"app_image_id": app["image_id"], "app_image_ref": app["image_ref"]}
+                     for arm in ("A", "B")}}
+
+
+def preflight(docker, root, predecessor_batch=None):
+    transition = app_image_transition_preflight(docker, root, predecessor_batch)
     native = inspect_native()
     checked_source("k6/tls_probe.js", PROBE_SHA)
     checked_source("unit/test_e1_contract.js", UNIT_SHA)
-    tls = verify_lab()
+    tls = transition["tls"]
     trust = trust_receipt(tls)
-    predecessor = (inspect_predecessor(docker, root, predecessor_batch, TLS_ROOT / "server", tls, sealed=True)
-                   if predecessor_batch else None)
-    epochs = predecessor["previous_epochs"] if predecessor else previous_state(docker, root)
+    predecessor = transition["predecessor"]
+    epochs = predecessor["previous_epochs"]
     scheduler = scheduler_receipt(root, native)
     require(not os.path.lexists(root / ".asg-benchmark.lock") and not os.path.lexists(root / "STOP-PILOT"),
             "pilot_lock_or_stop_exists")
@@ -398,7 +438,8 @@ def preflight(docker, root, predecessor_batch=None):
                     for p in sorted((BENCHMARK_ROOT / "harness").glob("*.py"))}
     return {"native": native, "tls": tls, "trust": trust, "previous_epochs": epochs,
             "resource_source_probe": probe, "scheduler_probe": scheduler, "workload_authorized": False,
-            "predecessor": predecessor,
+            "predecessor": predecessor, "gateway_candidate": transition["gateway_candidate"],
+            "app_candidate": transition["app_candidate"],
             "scheduler_policy": {"nominal_windows_s": [60, 120], "admission_s": [59.5, 119.5],
                                  "measurement_start_s": 60, "rate_rps": 1},
             "harness_sha256": fingerprints, "protocol_sha256": PROTOCOL_SHA,
@@ -432,13 +473,25 @@ def verified_health(arm, tls):
 
 
 class Pilot(Acceptance):
+    gateway_variant = ACTIVE_GATEWAY
+    previous_gateway_variant = GATEWAY_V1
+    app_variant = ACTIVE_APP
+    previous_app_variant = APP_LOCAL
+
     def __init__(self, docker, marker, directory, evidence):
         super().__init__(docker, marker, directory)
         self.evidence = evidence
+        require(verify_candidate(docker, marker.root) == evidence["gateway_candidate"],
+                "gateway_candidate_receipt_changed")
+        if self.app_variant == APP_V3:
+            require(verify_app_candidate(docker, marker.root) == evidence["app_candidate"],
+                    "app_candidate_receipt_changed")
         self.previous_epochs.extend(evidence["previous_epochs"])
         predecessor = evidence.get("predecessor")
         self.owners = dict(predecessor["owners"]) if predecessor else {"redis": FAILED_A, "gateway": PREVIOUS_B}
         self.gateway_lab_tls = bool(predecessor and predecessor["gateway_lab_tls"])
+        self.previous_gateway_variant = (predecessor or {}).get("gateway_variant", GATEWAY_V1)
+        self.previous_app_variant = (predecessor or {}).get("app_variant", APP_LOCAL)
         self.predecessor_ids = dict(predecessor["container_ids"]) if predecessor else {}
         self.predecessor_started = dict(predecessor["started_at"]) if predecessor else {}
         self.active = {}
@@ -462,15 +515,26 @@ class Pilot(Acceptance):
                     and row["State"]["ExitCode"] == 0 and row["State"]["OOMKilled"] is False
                     and row["RestartCount"] == 0, "replacement_receipt_identity")
         directory = TLS_ROOT / "server" if service == "gateway" and self.gateway_lab_tls else None
-        validate_previous_container(row, service, self.images, previous_owner, tls_directory=directory)
+        previous_images = dict(self.images)
+        previous_images["gateway"] = gateway_identity(self.previous_gateway_variant)[1]
+        previous_images["app"] = app_identity(self.previous_app_variant)[1]
+        validate_previous_container(row, service, previous_images, previous_owner,
+                                    tls_directory=directory, gateway_variant=self.previous_gateway_variant,
+                                    app_variant=self.previous_app_variant)
 
     def run_override(self, plan, run_id):
         override = super().run_override(plan, run_id)
+        if self.app_variant == APP_V3:
+            override["services"] = {"app": {"image": app_identity(self.app_variant)[0],
+                                            "command": list(APP_V3_COMMAND)}}
         if plan.arm == "B":
             verify_lab()
-            override["services"] = {"gateway": {"volumes": [{"type": "bind",
-                "source": self.tls_directory_for("B").as_posix(), "target": TLS_TARGET,
-                "read_only": True, "bind": {"create_host_path": False}}]}}
+            override.setdefault("services", {})["gateway"] = {
+                "image": gateway_identity(self.gateway_variant)[0],
+                "volumes": [{"type": "bind", "source": self.tls_directory_for("B").as_posix(),
+                             "target": TLS_TARGET, "read_only": True,
+                             "bind": {"create_host_path": False}}],
+            }
         return override
 
     def metrics(self, folder, gateway, phase):
@@ -479,6 +543,19 @@ class Pilot(Acceptance):
         require("nginx_http_requests_total" in raw or "# HELP" in raw, "gateway_metrics_shape")
         with (folder / f"metrics-{phase}.prom").open("x", encoding="utf-8", newline="\n") as handle:
             handle.write(raw)
+
+    def workload_inspect(self, plan, run_id, folder):
+        inspect_native()
+
+    def workload_command(self, plan, run_id, folder):
+        return k6_command(BENCHMARK_ROOT / "k6/e1_workload.js", folder,
+                          arm=plan.arm, run_id=run_id)
+
+    def client_report(self, plan, run_id, folder, exit_code):
+        return process_client_evidence(folder, plan.arm, run_id, exit_code=exit_code)
+
+    def manifest_identity(self):
+        return {"kind": "pilot_candidate"}
 
     def before_stop(self, plan, run_id, folder, config, running, result):
         self.active = {n: r["Id"] for n, r in running.items()}
@@ -495,7 +572,7 @@ class Pilot(Acceptance):
                     and probe["tls_version"] in ("tls1.2", "tls1.3"), "native_tls_probe_failed")
         self.snapshot(plan, run_id, config, set(running))
         generator_idle()
-        inspect_native()
+        self.workload_inspect(plan, run_id, folder)
         collector = ResourceCollector(self, plan, run_id, config, running, epoch, folder)
         timeline = {}
         with (folder / "resources.jsonl").open("x", encoding="utf-8", newline="\n") as handle:
@@ -511,7 +588,7 @@ class Pilot(Acceptance):
             generator_idle()
             watchdog.policy.check_freshness()
             self.marker.verify()
-            args, env = k6_command(BENCHMARK_ROOT / "k6/e1_workload.js", folder, arm=plan.arm, run_id=run_id)
+            args, env = self.workload_command(plan, run_id, folder)
             timeline["generator_start_utc_s"] = time.time()
             with (folder / "k6-stdout.log").open("xb") as out, (folder / "k6-stderr.log").open("xb") as err:
                 process = subprocess.Popen(args, env=env, stdout=out, stderr=err, shell=False)
@@ -531,7 +608,7 @@ class Pilot(Acceptance):
         require(all(final[n]["Id"] == self.active[n] for n in final), "post_workload_identity")
         fixture = fixture_readback(self.docker, final)
         write_json(folder / "fixture-after.json", fixture)
-        report = process_client_evidence(folder, plan.arm, run_id, exit_code=process.returncode)
+        report = self.client_report(plan, run_id, folder, process.returncode)
         self.reports[plan.arm] = report
         # Adverse results remain evidence. Only the later review decides comparison validity.
 
@@ -541,11 +618,12 @@ class Pilot(Acceptance):
                 self.docker.call("cp", self.active["gateway"] + ":" + path, str(folder / name), timeout=30)
         report = self.reports[plan.arm]
         write_json(folder / "manifest.json", {
-            "kind": "pilot_candidate", "schema": 1, "arm": plan.arm, "run_id": run_id,
+            **self.manifest_identity(), "schema": 1, "arm": plan.arm, "run_id": run_id,
             "preflight": self.evidence, "client_accounting_complete": report["client_accounting_complete"],
             "intended_load_delivered": report["intended_load_delivered"], "backup": "not_verified",
             "gateway_correlation": "pending_review" if plan.arm == "B" else "not_applicable",
-            "image_source_parity": "not_verified", "experiment_validity": "pending_review",
+            "image_source_parity": "verified_47_files" if plan.arm == "B" else "not_verified",
+            "experiment_validity": "pending_review",
             "development_restoration": "operator_pending", "workload_authorized": False,
         })
         seal(folder)
@@ -554,9 +632,11 @@ class Pilot(Acceptance):
             require(stopped[name]["Id"] == cid, "closed_runtime_identity")
             self.predecessor_ids[name] = cid
             self.predecessor_started[name] = stopped[name]["State"]["StartedAt"]
+        self.previous_app_variant = self.app_variant
         if plan.arm == "B":
             self.owners["gateway"] = run_id
             self.gateway_lab_tls = True
+            self.previous_gateway_variant = self.gateway_variant
         self.active = {}
 
     def stop_owned_after_failure(self):
@@ -577,6 +657,8 @@ def main():
     mode.add_argument("--approve-pilot", action="store_true")
     mode.add_argument("--seal-recovered", action="store_true")
     mode.add_argument("--verify-scheduler", action="store_true")
+    mode.add_argument("--verify-image-transition", action="store_true")
+    mode.add_argument("--verify-app-transition", action="store_true")
     parser.add_argument("--predecessor-batch", help="Explicit reviewed B-ready batch ID; never auto-selects")
     args = parser.parse_args()
     folder = None
@@ -607,6 +689,16 @@ def main():
             require(args.predecessor_batch is None, "scheduler_predecessor_argument_not_supported")
             print(json.dumps(run_scheduler_probe(docker, root), indent=2))
             return 0
+        if args.verify_image_transition:
+            print(json.dumps(image_transition_preflight(docker, root, args.predecessor_batch), indent=2))
+            return 0
+        if args.verify_app_transition:
+            print(json.dumps(app_image_transition_preflight(docker, root, args.predecessor_batch),
+                             indent=2))
+            return 0
+        # Requalification does not authorize traffic; live integration must be accepted first.
+        require(not args.approve_pilot or WAF_V2_INTEGRATION_ACCEPTED,
+                "waf_v2_live_integration_pending")
         evidence = preflight(docker, root, args.predecessor_batch)
         evidence["native_capture"] = native_capture(root)
         if not args.approve_pilot:
@@ -626,6 +718,10 @@ def main():
                     == current["development_ids"], "predecessor_development_changed")
         else:
             require(previous_state(docker, root) == evidence["previous_epochs"], "predecessor_changed")
+        require(verify_candidate(docker, root) == evidence["gateway_candidate"],
+                "gateway_candidate_receipt_changed")
+        require(verify_app_candidate(docker, root) == evidence["app_candidate"],
+                "app_candidate_receipt_changed")
         dev = DevelopmentSession(docker, marker, folder)
         dev.stop()
         scheduler_disabled()

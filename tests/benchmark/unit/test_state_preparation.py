@@ -98,7 +98,7 @@ class VolumePlanTests(unittest.TestCase):
 
     def test_disabled_plan_and_invalid_run(self):
         for plan, run in ((E1Plan("A", "L3"), RUN), (E1Plan("B", "L2"), "../bad"),
-                          (E1Plan("A", "L2", purpose="main"), RUN)):
+                          (E1Plan("A", "L2", purpose="main", scenario="E2"), RUN)):
             with self.subTest(plan=plan), self.assertRaises(SafetyError):
                 compose_override(plan, run)
 

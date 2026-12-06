@@ -55,7 +55,8 @@ class RuntimeIntegrationTests(unittest.TestCase):
         with patch("pilot_runner.verify_lab"):
             a = pilot.run_override(E1Plan("A", "L2"), RUN)
             b = pilot.run_override(E1Plan("B", "L2"), RUN)
-        self.assertNotIn("services", a)
+        self.assertEqual(set(a["services"]), {"app"})
+        self.assertEqual(a["services"]["app"], b["services"]["app"])
         mount = b["services"]["gateway"]["volumes"][0]
         self.assertEqual(mount["target"], TLS_TARGET)
         self.assertTrue(mount["read_only"])

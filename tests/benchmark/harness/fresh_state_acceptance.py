@@ -26,8 +26,9 @@ from runtime_inspector import (
     inspect_redis, labels, normalize, verify_files,
 )
 from safety_guards import (
-    GIB, IMAGE_IDS, IMAGE_REFS, NETWORK, PROJECT, TLS_MOUNT, TLS_TARGET, E1Plan, SafetyError, require,
-    validate_runtime, validate_volume, volume_name,
+    APP_LOCAL, APP_V3, APP_V3_COMMAND, GIB, GATEWAY_V1, GATEWAY_V2, IMAGE_REFS, NETWORK, PROJECT,
+    TLS_MOUNT, TLS_TARGET, E1Plan, SafetyError,
+    app_identity, gateway_identity, require, validate_runtime, validate_volume, volume_name,
 )
 from safety_state import RunMarker, validate_evidence_root
 from state_preparation import (
@@ -182,10 +183,20 @@ def validate_tls_mount(row, directory):
             "lab_tls_mount_source")
 
 
-def validate_service(row, service, arm, run_id, images, config, *, running, tls_directory=None):
+def validate_service(row, service, arm, run_id, images, config, *, running, tls_directory=None,
+                     gateway_variant=GATEWAY_V1, app_variant=APP_LOCAL):
+    require(arm == "A" or app_variant != APP_V3 or gateway_variant == GATEWAY_V2,
+            "app_gateway_pair_not_approved")
     observed = normalize(row)
+    ref = IMAGE_REFS[service]
+    if service == "gateway":
+        ref, identity = gateway_identity(gateway_variant)
+        require(images[service] == identity, "fresh_gateway_image_policy")
+    elif service == "app":
+        ref, identity = app_identity(app_variant)
+        require(images[service] == identity, "fresh_app_image_policy")
     require(observed.project == PROJECT and observed.service == service
-            and observed.image_ref == IMAGE_REFS[service] and observed.image_id == images[service]
+            and observed.image_ref == ref and observed.image_id == images[service]
             and (observed.networks == (NETWORK,) or (not running and observed.networks == ())),
             "fresh_service_identity")
     require(sorted(observed.mounts) == sorted(expected_mounts(service, run_id, tls_directory)),
@@ -214,6 +225,8 @@ def validate_service(row, service, arm, run_id, images, config, *, running, tls_
     if service == "redis":
         require(isinstance(config.get("command"), list) and bool(config["command"])
                 and all(type(arg) is str for arg in config["command"]), "fresh_redis_command_contract")
+    if service == "app" and app_variant == APP_V3:
+        require(config.get("command") == list(APP_V3_COMMAND), "fresh_app_command_contract")
     if config.get("command") is not None:
         require(row["Config"]["Cmd"] == config["command"], "fresh_effective_command")
     require(row["State"]["Running"] is running and observed.restart_count == 0
@@ -305,14 +318,22 @@ def generator_idle():
     require(result.returncode == 0 and result.stdout.strip() == "0", "generator_state_unverified")
 
 
-def validate_previous_container(row, service, images, previous_run, *, tls_directory=None):
+def validate_previous_container(row, service, images, previous_run, *, tls_directory=None,
+                                gateway_variant=GATEWAY_V1, app_variant=APP_LOCAL):
     """Recreation may replace only known stopped benchmark service containers."""
     require(tls_directory is None or (service == "gateway" and previous_run is not None),
             "replacement_tls_contract")
     s = normalize(row)
+    ref = IMAGE_REFS[service]
+    if service == "gateway":
+        ref, identity = gateway_identity(gateway_variant)
+        require(images[service] == identity, "replacement_gateway_image_policy")
+    elif service == "app":
+        ref, identity = app_identity(app_variant)
+        require(images[service] == identity, "replacement_app_image_policy")
     require(s.project == PROJECT and s.service == service and s.status == "exited"
             and row["State"]["Running"] is False and s.image_id == images[service]
-            and s.image_ref == IMAGE_REFS[service] and s.networks in ((), (NETWORK,)),
+            and s.image_ref == ref and s.networks in ((), (NETWORK,)),
             "replacement_identity_mismatch")
     if service == "app":
         mounts = ()
@@ -331,13 +352,18 @@ def validate_previous_container(row, service, images, previous_run, *, tls_direc
 
 
 class Acceptance:
+    # Legacy no-workload acceptance remains reproducible with its original image.
+    gateway_variant = GATEWAY_V1
+    app_variant = APP_LOCAL
+
     def __init__(self, docker, marker, directory):
         self.docker = docker
         self.marker = marker
         self.directory = directory
-        self.images = approved_images(docker)
-        gw = docker.inspect("image", "inspect", IMAGE_REFS["gateway"])
-        require(len(gw) == 1 and gw[0]["Id"] == IMAGE_IDS["gateway"], "gateway_image_changed")
+        self.images = approved_images(docker, app_variant=self.app_variant)
+        ref, identity = gateway_identity(self.gateway_variant)
+        gw = docker.inspect("image", "inspect", ref)
+        require(len(gw) == 1 and gw[0]["Id"] == identity, "gateway_image_changed")
         self.images["gateway"] = gw[0]["Id"]
         self.previous_epochs = [REFERENCE_EPOCH]
         self.previous_run = None
@@ -361,7 +387,8 @@ class Acceptance:
         return self.previous_run if service == "redis" else None
 
     def validate_replacement(self, row, service, previous_owner):
-        validate_previous_container(row, service, self.images, previous_owner)
+        validate_previous_container(row, service, self.images, previous_owner,
+                                    gateway_variant=self.gateway_variant, app_variant=self.app_variant)
 
     def before_stop(self, plan, run_id, folder, config, running, result):
         """Extension point; baseline acceptance remains no-workload."""
@@ -386,7 +413,8 @@ class Acceptance:
         require(services["db"]["Id"] == REFERENCE_DB, "canonical_db_container_changed")
         for name, row in running.items():
             validate_service(row, name, plan.arm, run_id, self.images, config[name], running=True,
-                             tls_directory=self.tls_directory_for(plan.arm))
+                             tls_directory=self.tls_directory_for(plan.arm),
+                             gateway_variant=self.gateway_variant, app_variant=self.app_variant)
         net = self.docker.inspect("network", "inspect", NETWORK)
         require(len(net) == 1, "fresh_network_inventory")
         validate_network(net[0], running)
@@ -418,22 +446,33 @@ class Acceptance:
         require({name for name, r in services.items() if r["State"]["Running"]} == set(prior_running),
                 "unexpected_start_during_create")
         validate_service(row, service, plan.arm, run_id, self.images, config[service], running=False,
-                         tls_directory=self.tls_directory_for(plan.arm))
+                         tls_directory=self.tls_directory_for(plan.arm),
+                         gateway_variant=self.gateway_variant, app_variant=self.app_variant)
         selected = {name: services[name] for name in {*prior_running, service}}
         verify_volume_set(self.docker, rows, plan, run_id, selected)
         for _, port, _ in expected_bindings(plan.arm, service):
             require(not port_open(port), "target_port_occupied_before_start")
         self.marker.verify()
+        self.record_owned_start(service, row)
         self.docker.call("container", "start", row["Id"], timeout=60)
         wait_healthy(self.docker, row["Id"])
         return row["Id"]
 
+    def make_plan(self, arm):
+        return E1Plan(arm, "L2")
+
+    def run_folder(self, arm):
+        return self.directory / arm
+
+    def record_owned_start(self, service, row):
+        """Hook for exact-ID recovery, after validation and before start."""
+
     def arm(self, arm):
         generator_idle()
         print(f"Preparing Group {arm}", flush=True)
-        plan = E1Plan(arm, "L2")
+        plan = self.make_plan(arm)
         run_id = new_id()
-        folder = self.directory / arm
+        folder = self.run_folder(arm)
         folder.mkdir(exist_ok=False)
         rows = self.guard()
         services = benchmark_rows(rows)
@@ -454,6 +493,14 @@ class Acceptance:
         resolved = json.loads(self.docker.call(*compose, "config", "--format", "json"))
         config = resolved["services"]
         require(resolved["name"] == PROJECT, "resolved_project_mismatch")
+        require(config["app"]["image"] == app_identity(self.app_variant)[0],
+                "resolved_app_image_mismatch")
+        if self.app_variant == APP_V3:
+            require(config["app"]["command"] == list(APP_V3_COMMAND),
+                    "resolved_app_command_mismatch")
+        if arm == "B":
+            require(config["gateway"]["image"] == gateway_identity(self.gateway_variant)[0],
+                    "resolved_gateway_image_mismatch")
         for key, spec in compose_override(plan, run_id)["volumes"].items():
             require(resolved["volumes"][key]["name"] == spec["name"], "resolved_volume_mismatch")
         require(resolved["volumes"]["mysql_data"]["name"] == REFERENCE_VOLUME, "resolved_db_volume_mismatch")
@@ -462,6 +509,7 @@ class Acceptance:
         validate_service(db, "db", arm, run_id, self.images, config["db"], running=False)
         verify_volume_set(self.docker, rows, plan, run_id, {"db": db})
         self.marker.verify()
+        self.record_owned_start("db", db)
         self.docker.call("container", "start", db["Id"], timeout=60)
         wait_healthy(self.docker, db["Id"])
         redis_id = self.create_start(plan, run_id, config, compose, "redis", {"db"})
@@ -485,7 +533,8 @@ class Acceptance:
                          network_member_ids=tuple(r["Id"] for r in running.values()),
                          inventory_complete=True, other_running_containers=0,
                          opposing_port_closed=True, host_binding_verified=True,
-                         lab_tls=self.tls_directory_for(arm) is not None)
+                         lab_tls=self.tls_directory_for(arm) is not None,
+                         gateway_variant=self.gateway_variant, app_variant=self.app_variant)
         print(f"Group {arm}: verifying runtime and canonical fixture", flush=True)
         fixture = fixture_readback(self.docker, running)
         _, after, _ = self.snapshot(plan, run_id, config, names)
@@ -509,7 +558,8 @@ class Acceptance:
             current = benchmark_rows(self.guard())[service]
             require(current["Id"] == after[service]["Id"], "stop_identity_changed")
             validate_service(current, service, arm, run_id, self.images, config[service], running=True,
-                             tls_directory=self.tls_directory_for(arm))
+                             tls_directory=self.tls_directory_for(arm),
+                             gateway_variant=self.gateway_variant, app_variant=self.app_variant)
             self.docker.call("container", "stop", "--timeout", "60", current["Id"], timeout=75)
         final_rows = self.guard()
         require(not any(r["State"]["Running"] for r in final_rows), "containers_not_stopped")
@@ -533,7 +583,10 @@ def failure_diagnostic(exc):
     """Bounded failure metadata; never serialize exception args, paths or source lines."""
     known_files = {"fresh_state_acceptance.py", "runtime_inspector.py", "safety_guards.py",
                    "safety_state.py", "state_preparation.py", "fixture_contract.py",
-                   "pilot_runner.py", "resource_collector.py", "lab_tls.py", "pilot_recovery.py"}
+                   "pilot_runner.py", "resource_collector.py", "lab_tls.py", "pilot_recovery.py",
+                   "gateway_candidate.py", "app_candidate.py", "predecessor_receipt.py",
+                   "waf_live_enforcement.py", "waf_live_contract.py",
+                   "main_runner.py", "main_predecessor.py", "main_native.py", "main_plan.py"}
     frames = [{"file": Path(frame.f_code.co_filename).name, "line": lineno}
               for frame, lineno in traceback.walk_tb(exc.__traceback__)
               if Path(frame.f_code.co_filename).name in known_files]

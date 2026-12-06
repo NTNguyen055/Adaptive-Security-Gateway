@@ -5,7 +5,7 @@ import re
 from typing import Mapping
 
 from safety_guards import (
-    MIB, PROJECT, E1Plan, integer, require, validate_plan, validate_run_id,
+    MIB, PROJECT, E1Plan, integer, require, validate_main_plan, validate_plan, validate_run_id,
     validate_volume, volume_name,
 )
 
@@ -25,7 +25,7 @@ def disposable_purposes(arm: str) -> tuple[str, ...]:
 
 def compose_override(plan: E1Plan, run_id: str) -> dict:
     """JSON-compatible Compose document; no services, credentials or actions added."""
-    validate_plan(plan)
+    (validate_main_plan if plan.purpose == "main" else validate_plan)(plan)
     validate_run_id(run_id)
     volumes = {}
     for purpose in disposable_purposes(plan.arm):

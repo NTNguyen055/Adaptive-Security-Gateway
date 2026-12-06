@@ -16,8 +16,8 @@ import uuid
 
 from fixture_contract import expected_fixture, validate_fixture
 from safety_guards import (
-    DOCKER_ENDPOINT, HEX64, IMAGE_IDS, IMAGE_REFS, NETWORK, PROJECT, SafetyError,
-    ServiceEvidence, require, validate_docker_context, validate_environment,
+    APP_LOCAL, DOCKER_ENDPOINT, HEX64, IMAGE_IDS, IMAGE_REFS, NETWORK, PROJECT, SafetyError,
+    ServiceEvidence, app_identity, require, validate_docker_context, validate_environment,
 )
 from safety_state import RunMarker
 from state_preparation import RedisState, REFERENCE_VOLUME, validate_reference_volume
@@ -106,17 +106,19 @@ def verify_files():
         require(actual == digest, "reviewed_configuration_changed")
 
 
-def approved_images(docker):
+def approved_images(docker, *, app_variant=APP_LOCAL):
+    app_ref, app_id = app_identity(app_variant)
     result = {}
     for service in ("db", "redis", "app"):
-        rows = docker.inspect("image", "inspect", IMAGE_REFS[service])
+        ref = app_ref if service == "app" else IMAGE_REFS[service]
+        rows = docker.inspect("image", "inspect", ref)
         require(len(rows) == 1, "image_inventory_invalid")
         row = rows[0]
         identity = row["Id"]
         require(re.fullmatch(r"sha256:[a-f0-9]{64}", identity) is not None,
                 "image_id_invalid")
-        if service in IMAGE_IDS:
-            require(identity == IMAGE_IDS[service], "candidate_image_changed")
+        if service == "app":
+            require(identity == app_id, "candidate_image_changed")
         else:
             require(IMAGE_REFS[service] in (row.get("RepoDigests") or []), "image_digest_unverified")
         result[service] = identity

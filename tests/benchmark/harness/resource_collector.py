@@ -17,6 +17,30 @@ from safety_state import ResourcePolicy
 CADENCE = 5
 COMMAND_TIMEOUT = 5
 WINDOWS_PREFLIGHT_TIMEOUT = 15
+ORIGINAL_VM_TOTAL = 4107382784
+REBOOT_VM_TOTAL = 4107378688
+CAPACITY_REVISION = {
+    "kind": "e1_capacity_revision_20261206",
+    "original_vm_total_bytes": ORIGINAL_VM_TOTAL,
+    "vm_total_bytes": REBOOT_VM_TOTAL,
+    "vm_cpus": 2,
+    "reason": "post_reboot_memtotal_minus_4096_bytes",
+}
+
+
+def expected_vm_total(adapter, plan):
+    """Historical runs retain the original exact capacity contract."""
+    freeze = adapter.evidence.get("freeze", {})
+    revision = freeze.get("capacity_revision")
+    if revision is None:
+        return ORIGINAL_VM_TOTAL
+    require(revision == CAPACITY_REVISION and plan.purpose == "main"
+            and freeze.get("kind") == "e1_segment_freeze"
+            and freeze.get("segment", {}).get("sequence") in (
+                [["L1-P3", "A"], ["L1-P3", "B"]],
+                [["L2-P3", "B"], ["L2-P3", "A"]],
+            ), "capacity_revision_scope")
+    return REBOOT_VM_TOTAL
 
 
 def _windows_sample(pid, timeout):
@@ -143,7 +167,8 @@ class ResourceCollector:
         self.growth_bytes = 0
         self.total_memory = int(adapter.docker.call("info", "--format", "{{.MemTotal}}").strip())
         self.cpu_count = int(adapter.docker.call("info", "--format", "{{.NCPU}}").strip())
-        require(self.total_memory == 4107382784 and self.cpu_count == 2, "docker_capacity_changed")
+        require(self.total_memory == expected_vm_total(adapter, plan)
+                and self.cpu_count == 2, "docker_capacity_changed")
 
     def collect(self, pid=None):
         from safety_state import ResourceSample
@@ -184,7 +209,9 @@ class ResourceCollector:
             require(row["Id"] == self.ids[name] and row["State"]["StartedAt"] ==
                     self.running[name]["State"]["StartedAt"], "resource_service_identity")
             validate_service(row, name, self.plan.arm, self.run_id, self.adapter.images, self.config[name],
-                             running=True, tls_directory=self.adapter.tls_directory_for(self.plan.arm))
+                             running=True, tls_directory=self.adapter.tls_directory_for(self.plan.arm),
+                             gateway_variant=self.adapter.gateway_variant,
+                             app_variant=self.adapter.app_variant)
             observed, baseline = normalize(row), normalize(self.running[name])
             if observed != baseline:
                 changed = [f.name for f in fields(observed)

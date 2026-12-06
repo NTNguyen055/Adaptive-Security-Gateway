@@ -2,20 +2,28 @@
 
 from dataclasses import asdict
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
+from app_candidate import (
+    BROWSER_HARNESS, BROWSER_SHA, EVIDENCE_FILES, HTTP_HARNESS, HTTP_SHA, app_receipt,
+)
 from evidence_manifest import seal, verify_seal
 from fixture_contract import expected_fixture, validate_fixture
 from fresh_state_acceptance import expected_mounts, write_json
+from gateway_candidate import candidate_receipt
 from pilot_recovery import PROM_ID
 from pilot_runner import Pilot
 from predecessor_receipt import dead_marker, inspect_predecessor, seal_predecessor
 from runtime_inspector import normalize
-from safety_guards import E1Plan, PROJECT, SafetyError, TLS_TARGET
+from safety_guards import (
+    APP_V3, APP_V3_ID, APP_V3_REF, E1Plan, GATEWAY_V2, GATEWAY_V2_ID, GATEWAY_V2_REF,
+    PROJECT, SafetyError, TLS_TARGET,
+)
 from state_preparation import REFERENCE_VOLUME, compose_override
 from test_fresh_state_acceptance import RUN, service_row
 from test_runtime_inspector import volume
@@ -180,7 +188,7 @@ class ReceiptChecks(unittest.TestCase):
         with self.assertRaisesRegex(SafetyError, "replacement_receipt_identity"):
             pilot.validate_replacement(row, "gateway", B_RUN)
 
-    def test_completed_b_receipt_adoption(self):
+    def complete_b_receipt(self):
         (self.folder / "failure.json").unlink()
         recovery = json.loads((self.folder / "operator-recovery.json").read_text(encoding="utf-8"))
         write_json(self.folder / "development-restored.json", recovery)
@@ -191,9 +199,77 @@ class ReceiptChecks(unittest.TestCase):
                    "A": RUN, "B": B_RUN, "development_restoration": "PASS", "workload_authorized": False})
         seal(self.folder / "B")
         seal(self.folder)
+
+    def test_completed_b_receipt_adoption(self):
+        self.complete_b_receipt()
         self.assertEqual(self.inspect(True)["experiment_validity"], "pending_review")
 
-    def test_live_marker_owner_denied(self):
+    def test_v2_completed_receipt_adoption(self):
+        preflight = self.folder / "preflight.json"
+        data = json.loads(preflight.read_text(encoding="utf-8"))
+        data["gateway_candidate"] = candidate_receipt("a" * 64)
+        preflight.unlink()
+        write_json(preflight, data)
+        gateway = self.records["B"]["services"]["gateway"]
+        gateway.update(image_id=GATEWAY_V2_ID, image_ref=GATEWAY_V2_REF)
+        self.current["gateway"]["Image"] = GATEWAY_V2_ID
+        self.current["gateway"]["Config"]["Image"] = GATEWAY_V2_REF
+        path = self.folder / "B/runtime-acceptance.json"
+        path.unlink()
+        write_json(path, self.records["B"])
+        self.complete_b_receipt()
+        self.assertEqual(self.inspect(True)["gateway_variant"], GATEWAY_V2)
+
+    def test_v3_completed_pair_receipt_adoption(self):
+        preflight = self.folder / "preflight.json"
+        data = json.loads(preflight.read_text(encoding="utf-8"))
+        hashes = dict.fromkeys(EVIDENCE_FILES, "a" * 64)
+        hashes.update({HTTP_HARNESS: HTTP_SHA, BROWSER_HARNESS: BROWSER_SHA})
+        data.update(app_candidate=app_receipt(hashes), gateway_candidate=candidate_receipt("a" * 64))
+        preflight.unlink()
+        write_json(preflight, data)
+        for arm in ("A", "B"):
+            self.records[arm]["services"]["app"].update(image_id=APP_V3_ID, image_ref=APP_V3_REF)
+        self.records["B"]["services"]["gateway"].update(image_id=GATEWAY_V2_ID, image_ref=GATEWAY_V2_REF)
+        for service, identity, ref in (("app", APP_V3_ID, APP_V3_REF),
+                                       ("gateway", GATEWAY_V2_ID, GATEWAY_V2_REF)):
+            self.current[service]["Image"] = identity
+            self.current[service]["Config"]["Image"] = ref
+        for arm in ("A", "B"):
+            path = self.folder / arm / "runtime-acceptance.json"
+            path.unlink()
+            write_json(path, self.records[arm])
+        (self.folder / "A/SHA256SUMS").unlink()
+        seal(self.folder / "A")
+        self.complete_b_receipt()
+        with patch("predecessor_receipt.approved_images", return_value=dict(self.images, app=APP_V3_ID)):
+            result = self.inspect(True)
+        self.assertEqual(result["app_variant"], APP_V3)
+        self.assertEqual(result["gateway_variant"], GATEWAY_V2)
+        self.assertFalse(result["workload_authorized"])
+
+    def test_v3_receipt_cannot_adopt_legacy_app(self):
+        path = self.folder / "preflight.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        hashes = dict.fromkeys(EVIDENCE_FILES, "a" * 64)
+        hashes.update({HTTP_HARNESS: HTTP_SHA, BROWSER_HARNESS: BROWSER_SHA})
+        data.update(app_candidate=app_receipt(hashes), gateway_candidate=candidate_receipt("a" * 64))
+        path.unlink()
+        write_json(path, data)
+        with patch("predecessor_receipt.approved_images", return_value=dict(self.images, app=APP_V3_ID)):
+            with self.assertRaisesRegex(SafetyError, "image_identity_mismatch"):
+                self.inspect()
+
+    def test_v2_receipt_cannot_adopt_v1_gateway(self):
+        preflight = self.folder / "preflight.json"
+        data = json.loads(preflight.read_text(encoding="utf-8"))
+        data["gateway_candidate"] = candidate_receipt("a" * 64)
+        preflight.unlink()
+        write_json(preflight, data)
+        with self.assertRaisesRegex(SafetyError, "image_identity_mismatch"):
+            self.inspect()
+
+
         marker = self.root / ".asg-benchmark.lock"
         payload = json.dumps({"run_id": BATCH, "pid": 123, "nonce": "a" * 32}).encode()
         marker.write_bytes(payload)
@@ -201,6 +277,92 @@ class ReceiptChecks(unittest.TestCase):
             with self.assertRaisesRegex(SafetyError, "marker_owner_active"):
                 dead_marker(marker, payload, BATCH)
         self.assertEqual(marker.read_bytes(), payload)
+
+    def complete_integration_receipt(self, status="PASS"):
+        from test_waf_live_contract import fixture
+        from waf_live_contract import evaluate
+
+        preflight = self.folder / "preflight.json"
+        data = json.loads(preflight.read_text(encoding="utf-8"))
+        data.update(kind="waf_live_integration_preflight", gateway_candidate=candidate_receipt("a" * 64))
+        preflight.unlink()
+        write_json(preflight, data)
+        shutil.rmtree(self.folder / "A")
+        (self.folder / "failure.json").unlink()
+        recovery = json.loads((self.folder / "operator-recovery.json").read_text(encoding="utf-8"))
+        write_json(self.folder / "development-restored.json", recovery)
+        gateway = self.records["B"]["services"]["gateway"]
+        gateway.update(image_id=GATEWAY_V2_ID, image_ref=GATEWAY_V2_REF)
+        self.current["gateway"]["Image"] = GATEWAY_V2_ID
+        self.current["gateway"]["Config"]["Image"] = GATEWAY_V2_REF
+        folder = self.folder / "B"
+        path = folder / "runtime-acceptance.json"
+        path.unlink()
+        write_json(path, self.records["B"])
+        write_json(folder / "stopped.json", {"all_containers_stopped": True,
+                   "exit_codes": {name: 0 for name in self.records["B"]["services"]}})
+        write_json(folder / "fixture-after.json", self.fixture)
+        fixture(folder)
+        write_json(folder / "live-report.json", evaluate(folder, TLS["server_sha256"], "b" * 40))
+        write_json(self.folder / "summary.json", {"kind": "waf_live_integration", "batch_id": BATCH,
+                   "B": B_RUN, "integration_status": status, "development_restoration": "PASS",
+                   "workload_authorized": False})
+        seal(folder)
+        seal(self.folder)
+
+    def test_b_only_integration_adoption(self):
+        self.complete_integration_receipt()
+        result = self.inspect(True)
+        self.assertEqual(result["experiment_validity"], "not_performance_experiment")
+        self.assertEqual(result["gateway_variant"], GATEWAY_V2)
+        self.assertEqual(result["previous_epochs"], ["c" * 40, "b" * 40])
+        self.assertFalse(result["workload_authorized"])
+
+    def test_failed_integration_not_adopted(self):
+        self.complete_integration_receipt("FAIL")
+        with self.assertRaisesRegex(SafetyError, "live_predecessor_acceptance"):
+            self.inspect(True)
+
+    def test_corrected_integration_preserves_runtime_gates(self):
+        from test_waf_live_acceptance import exact_controls, write
+        from waf_live_acceptance import (
+            FAILURE_REPORT, ORIGINAL_EVALUATOR_SHA, create_acceptance,
+        )
+
+        self.complete_integration_receipt("FAIL")
+        arm = self.folder / "B"
+        preflight = json.loads((self.folder / "preflight.json").read_text(encoding="utf-8"))
+        preflight["harness_sha256"] = {"waf_live_contract.py": ORIGINAL_EVALUATOR_SHA}
+        write(self.folder / "preflight.json", preflight)
+        write(arm / "live-report.json", FAILURE_REPORT)
+        exact_controls(arm)
+        (arm / "SHA256SUMS").unlink()
+        seal(arm)
+        (self.folder / "SHA256SUMS").unlink()
+        seal(self.folder)
+
+        with patch("waf_live_acceptance.BATCH_ID", BATCH), \
+                patch("waf_live_acceptance.RUN_ID", B_RUN), \
+                patch("waf_live_acceptance.SERVER_SHA", TLS["server_sha256"]), \
+                patch("waf_live_acceptance.REDIS_EPOCH", "b" * 40), \
+                patch("waf_live_acceptance.BUILD_MANIFEST_SHA", "a" * 64), \
+                patch("waf_live_acceptance.verify_build_evidence",
+                      return_value=preflight["gateway_candidate"]):
+            with self.assertRaisesRegex(SafetyError, "corrected_acceptance_missing"):
+                self.inspect(True)
+            create_acceptance(self.root, BATCH)
+            result = self.inspect(True)
+            self.assertEqual(result["experiment_validity"], "not_performance_experiment")
+            self.assertTrue(result["corrected_acceptance"]["report"]["accepted"])
+            self.assertFalse(result["workload_authorized"])
+            self.current["gateway"]["Id"] = "0" * 64
+            with self.assertRaisesRegex(SafetyError, "predecessor_container_state"):
+                self.inspect(True)
+
+    def test_integration_cannot_adopt_unsealed(self):
+        self.complete_integration_receipt()
+        with self.assertRaisesRegex(SafetyError, "live_predecessor_shape"):
+            self.inspect(False)
 
     def test_native_tls_record_wrong_protocol_denied(self):
         p = self.folder / "B/tls-probe/request-outcomes.jsonl"

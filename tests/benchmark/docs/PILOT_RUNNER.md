@@ -1,5 +1,33 @@
 # E1 Pilot Runner — candidate integration
 
+> **WAF v2 transition:** see [GATEWAY_IMAGE_TRANSITION.md](GATEWAY_IMAGE_TRANSITION.md).
+> The original v1 pilot procedure below is retained for historical interpretation.
+> Do not reprovision TLS or rerun the scheduler probe. Active preflight now requires
+> an explicit sealed predecessor. The historical instructions below are not
+> authorization to replay old batches.
+>
+> **App Static v3 transition (2026-12-05):** the Pilot selects the same exact
+> qualified App image in A and B and preserves the Gateway WAF v2 contract.
+> Generated run overrides skip startup collectstatic to preserve qualified assets.
+> Development, historical receipts and the earlier WAF live-integration adapter
+> retain their original App identity. Base Compose and protocol hashes are unchanged.
+> Use `--verify-app-transition --predecessor-batch 20261204T134336Z-14956ace16c840b2`
+> for the read-only gate. It checks the linked local App parity/HTTP/browser evidence,
+> the existing Gateway candidate and the explicitly selected predecessor. No traffic,
+> container recreation, retagging or workload activation is authorized by this command.
+> **Reviewed LOCAL pilot activation (2026-12-05):** see
+> [App acceptance](../../../docs/P0_7_APP_CANDIDATE_ACCEPTANCE_2026-12-05.md).
+> After activation verification, use the current predecessor below. A live run
+> requires explicit `--approve-pilot` and a maintenance window; it temporarily
+> stops Development and disables the scheduled task. All existing gates remain.
+> No main-run, attack-workload or production authorization is granted.
+>
+> Current read-only admission check (one zero-HTTP native capture):
+> `python tests/benchmark/harness/pilot_runner.py --predecessor-batch 20261204T134336Z-14956ace16c840b2`
+>
+> Current candidate live pair, only after admission PASS and owner approval:
+> `python tests/benchmark/harness/pilot_runner.py --approve-pilot --predecessor-batch 20261204T134336Z-14956ace16c840b2`
+
 Base: `0d4edcc` (`feature/p0-security-baseline`). Protocol v0.5 and the reviewed base
 Compose files remain byte-identical (LF-normalized). This is a one-pair E1 L2 candidate,
 not main-run or attack-workload authorization. Previous accepted batch is
