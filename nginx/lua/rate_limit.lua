@@ -13,19 +13,19 @@ local function get_config()
 end
 
 -- Limiter Cache được lưu trữ ở cấp độ Worker
--- LƯU Ý CHO ADMIN: Khi thay đổi thông số RATE_LIMIT_RPS trong .env, 
+-- LƯU Ý CHO ADMIN: Khi thay đổi thông số RATE_LIMIT_RPS trong .env,
 -- phải chạy lại `docker-compose up -d --force-recreate gateway` để worker tải lại cache.
 local _limiter_cache = nil
 
 local function get_limiter()
-    -- CORE HIỆU NĂNG: Khởi tạo Limiter (Token Bucket) 1 lần duy nhất cho mỗi 
+    -- CORE HIỆU NĂNG: Khởi tạo Limiter (Token Bucket) 1 lần duy nhất cho mỗi
     -- Nginx Worker Process và lưu vào biến toàn cục của script Lua (tương đương cấp Worker).
     -- Điều này giúp hệ thống không tốn chi phí rà soát bộ nhớ chia sẻ ở mỗi request.
     if _limiter_cache then return _limiter_cache end
 
     local cfg = get_config()
     local l, err = limit_req.new("limit_req_store", cfg.rate, cfg.burst)
-    
+
     if not l then
         ngx.log(ngx.ERR, "[RATE_LIMIT] Init failed")
         return nil
@@ -61,7 +61,7 @@ function _M.run(ctx)
 
     -- Đưa IP vào Token Bucket. Hàm `incoming` sẽ đánh giá:
     -- 1. Nếu delay = 0: Request hoàn toàn bình thường.
-    -- 2. Nếu delay > 0: Request này vượt Rate (RPS) nhưng vẫn chưa chạm nóc Burst. 
+    -- 2. Nếu delay > 0: Request này vượt Rate (RPS) nhưng vẫn chưa chạm nóc Burst.
     -- 3. Nếu delay = nil, err = 'rejected': Vượt cả Rate lẫn Burst. Bị Drop.
     local delay, err = limiter:incoming(key, true)
 

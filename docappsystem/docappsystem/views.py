@@ -233,7 +233,7 @@ def PROFILE_UPDATE(request):
             customuser = CustomUser.objects.get(id = request.user.id)
             customuser.first_name = first_name
             customuser.last_name = last_name
-            
+
             if profile_pic !=None and profile_pic != "":
                customuser.profile_pic = profile_pic
             customuser.save()

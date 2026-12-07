@@ -1,10 +1,10 @@
 # P0.4 — CI & Regression Pipeline
 ## Báo cáo nghiệm thu kỹ thuật (Jenkins PR Pipeline + Local Negative Contract)
 
-**Dự án:** AdaptiveSecurityGW + Machine Learning for Layer 7  
-**Ngày nghiệm thu:** 22/11/2026 (Asia/Ho_Chi_Minh)  
-**Phạm vi:** CI kiểm thử Rule-Based Security Baseline trước khi mở rộng P0.5–P0.8 và Machine Learning  
-**Kết luận:** **P0.4 TECHNICAL ACCEPTANCE — PASS**  
+**Dự án:** AdaptiveSecurityGW + Machine Learning for Layer 7\
+**Ngày nghiệm thu:** 22/11/2026 (Asia/Ho_Chi_Minh)\
+**Phạm vi:** CI kiểm thử Rule-Based Security Baseline trước khi mở rộng P0.5–P0.8 và Machine Learning\
+**Kết luận:** **P0.4 TECHNICAL ACCEPTANCE — PASS**\
 **Đóng hồ sơ Git:** Cần thêm báo cáo này và `tests/test-ci-fail-closed.sh` vào repository sau khi review; không yêu cầu lặp lại Jenkins build đã PASS nếu chỉ thêm bằng chứng độc lập và không sửa pipeline.
 
 > Phân biệt bằng chứng: (1) file `ci-unit.log` đã tải trực tiếp từ Jenkins Build Artifacts và được kiểm tra nội dung; (2) Console Output Jenkins được người thực hiện cung cấp; (3) các GitHub Checks được đối chiếu trên GitHub; (4) negative test được người thực hiện chạy ở local, không phải Jenkins failure-injection run. Không suy rộng kết quả CI offline thành bằng chứng production hoặc full integration E2E.
@@ -82,8 +82,8 @@ SHA-256 ở trên xác định đúng bản artifact đã đối chiếu; không
 
 ## 5. Negative testing — Fail-closed CI runner
 
-**Script:** `tests/test-ci-fail-closed.sh` (local, cần lưu vào Git để tái lập).  
-**Thiết kế:** Sao chép `tests/run-ci.sh` sang thư mục tạm, dùng Docker CLI giả lập, không chạy Docker daemon, không truy cập dịch vụ thật.  
+**Script:** `tests/test-ci-fail-closed.sh` (local, cần lưu vào Git để tái lập).\
+**Thiết kế:** Sao chép `tests/run-ci.sh` sang thư mục tạm, dùng Docker CLI giả lập, không chạy Docker daemon, không truy cập dịch vụ thật.\
 **Kết quả người thực hiện cung cấp:**
 
 ```text

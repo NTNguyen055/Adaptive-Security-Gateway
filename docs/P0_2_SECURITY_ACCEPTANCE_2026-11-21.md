@@ -1,7 +1,7 @@
 # BÁO CÁO NGHIỆM THU KỸ THUẬT P0.2
 
-**Adaptive Security Gateway + Machine Learning for Layer 7**  
-**Chuyên ngành:** An toàn thông tin – Đồ án tốt nghiệp  
+**Adaptive Security Gateway + Machine Learning for Layer 7**\
+**Chuyên ngành:** An toàn thông tin – Đồ án tốt nghiệp\
 **Mã báo cáo:** ASG/P0.2/ACC-01 | **Phiên bản:** 1.1
 **Ngày lập:** 21/11/2026 | **Cập nhật hồ sơ:** 25/11/2026 | **Môi trường:** Local Docker Compose / OpenResty / Django / Redis / MySQL
 **Kết luận:** **TECHNICAL ACCEPTANCE: PASS (LOCAL/SHADOW)**;

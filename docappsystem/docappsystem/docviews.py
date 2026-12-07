@@ -366,11 +366,11 @@ def Search_Appointments(request):
         query = request.GET.get('query', '')
         if query:
             # FIX 2: Vá Lỗ hổng Logic dữ liệu bằng Q Objects
-            # Logic cũ không có dấu ngoặc () nên sẽ bị lỗi ưu tiên toán tử AND/OR, 
-            # có thể làm rò rỉ lịch hẹn của Bác sĩ khác. 
+            # Logic cũ không có dấu ngoặc () nên sẽ bị lỗi ưu tiên toán tử AND/OR,
+            # có thể làm rò rỉ lịch hẹn của Bác sĩ khác.
             # Dùng Q() object giúp khóa chặt điều kiện: (Thuộc về Bác Sĩ NÀY) VÀ (Tên HOẶC Mã khớp query)
             patient = Appointment.objects.filter(
-                Q(doctor_id=doctor_reg) & 
+                Q(doctor_id=doctor_reg) &
                 (Q(fullname__icontains=query) | Q(appointmentnumber__icontains=query))
             ).order_by('-id')
 

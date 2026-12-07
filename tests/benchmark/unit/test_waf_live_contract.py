@@ -79,7 +79,7 @@ class EvidenceChecks(unittest.TestCase):
         jsonl(self.folder / "security.v2.json.log", self.access)
         with self.assertRaisesRegex(SafetyError, "live_block_reached_upstream"):
             self.check()
-            
+
     def test_json_empty_upstream_for_blocked_requests(self):
         for record in self.access:
             if record["status"] == 403:
