@@ -6,6 +6,12 @@
 * **Disposition:** SCOPED LOCAL ACCEPTANCE WITH FINDINGS AND LIMITATIONS; WP-D closed for the approved reduced scope; full experimental scope remains unverified; P0.8.1 IN PROGRESS.
 * **Phạm vi:** hợp nhất báo cáo P0.7.1–P0.7.6, bổ sung E3-F P1 và static review E3 mixed-cohort; không phải production acceptance, CI acceptance tại HEAD mới hoặc cấp quyền workload.
 
+
+* **Bản hợp nhất tài liệu:** 08/12/2026 (ICT), version 1.1; tên file giữ nguyên để các liên kết hiện có tiếp tục hoạt động.
+* **Trạng thái hiện tại:** P0.7 SCOPED ACCEPTANCE WITH FINDINGS AND LIMITATIONS; P0.8 BASELINE READY (research); P1 COMPLETE WITH FINDINGS AND LIMITATIONS (research scope); P2.1 NEXT.
+
+> **Cách đọc:** Mục 1–9 bảo toàn báo cáo acceptance tại mốc 07/12/2026, bao gồm các trạng thái lịch sử. Mục 10 cập nhật handoff ngày 08/12/2026; mục 11 chứa bản đồ và toàn văn nội dung chín technical contracts dưới dạng phụ lục có phân cấp lại heading. Các trạng thái `pending`, `INCOMPLETE`, `workload_authorized: false` và yêu cầu thực thi trong phụ lục là dữ kiện lịch sử, không phải trạng thái hoặc quyền chạy hiện tại. Khi có khác biệt theo thời gian, dùng acceptance ở mục 1–9 và cập nhật mục 10 để xác định disposition mới nhất. Không thay đổi số liệu, không rerun, không cấp quyền workload.
+
 ## 1. Mục tiêu và quyết định nghiệm thu
 
 P0.7 xác lập reference Rule-Based trước khi xây dựng behavioral dataset, model và Adaptive Decision. Đánh giá detector nội dung, architecture-level performance, legitimate availability, policy behavior và incremental monitoring cost bằng các phép đo tách biệt. Không sử dụng regression PASS thay cho hiệu quả thống kê; không lấy WAF decision, risk score hoặc HTTP status làm ground truth cho ML.
@@ -289,7 +295,7 @@ E1 18, E2-L 3, MON 6, E3-F 1 = 28 retained run observations, 5,580 accounted HTT
 
 Không có bằng chứng mới yêu cầu thay đổi security thresholds để đạt PASS. Nghiên cứu P2–P5: completed 10s/60s behavioral windows, independent schedule/ground truth, quality/missingness, leakage-safe split, controlled ML/adaptive off/shadow/enforce và fallback. E3 risk score constant trong run chỉ gợi ý nghiên cứu behavioral features; 270 requests không phải training dataset. Compare C0/C1 và baseline appropriately, control timing/topology/fixture/hardware, report variation; không giả định ML tốt hơn trước phép đo.
 
-## 8. Handoff — next work và P0.8 gate
+## 8. Handoff — next work và P0.8 gate (lịch sử 07/12/2026)
 
 1. WP-D closed theo reduced scope được owner xác nhận ở mục 5.6. Không rerun E1,
    E2, E3-F hoặc Monitoring chỉ để đồng bộ tài liệu. Full original E3 matrix
@@ -346,7 +352,7 @@ Giữ `tests/benchmark/docs/` protocols/runbooks, harness/tests và manifests. C
 
 **Delivery manifest organization:** Chín delivery SHA-256 manifests tại root được di chuyển nguyên byte vào `tests/benchmark/manifests/`. Các đường dẫn bên trong manifest vẫn tương đối với repository root. Các lệnh checksum lịch sử trong technical contracts giữ nguyên theo checkpoint `a9db30f`; khi kiểm tra từ working tree hiện tại, sử dụng đường dẫn manifest mới và đúng source revision tương ứng. Việc di chuyển không thay đổi sealed evidence archives, runtime source fingerprints hoặc checksum contracts.
 
-### 9.2. Roadmap sync — v2.7
+### 9.2. Roadmap sync — v2.7 (lịch sử)
 
 [Ke_hoach_tong_the_ASG_ML.md](Ke_hoach_tong_the_ASG_ML.md) được cập nhật cùng
 báo cáo này từ cleanup checkpoint `b556444ef5eb50ae38e55a3c2ce2100d761cb9b0`.
@@ -364,3 +370,1108 @@ báo cáo này từ cleanup checkpoint `b556444ef5eb50ae38e55a3c2ce2100d761cb9b0
 Chỉ thay đổi hồ sơ và scope disposition; không sửa protected contracts,
 source fingerprints, policy, runtime hoặc sealed evidence. Không có new CI
 acceptance hoặc workload authorization từ lần đồng bộ này.
+
+
+## 10. Current disposition và chuyển giao nghiên cứu — 08/12/2026
+
+### 10.1. Trạng thái sau P0.8 và P1
+
+| Hạng mục | Trạng thái cập nhật | Bằng chứng / giới hạn |
+|---|---|---|
+| P0.7 | SCOPED ACCEPTANCE WITH FINDINGS AND LIMITATIONS | Giữ nguyên toàn bộ phép đo và deferred cells ở mục 1–9. |
+| P0.8 | BASELINE READY (research) | Frozen commit `ba57696354ac9f9d9f25cf680b00e4bc886c5615`; annotated tag `v0.1.0-rule-based-baseline`; Jenkins PR-29 #12 được nghiệm thu theo report P0.8. |
+| Production | Main #10 qualified | Release `93342bfb6fecec50257853e948510ce1835b60d7`; image tag `ci-main-10-93342bfb6fec`; Gate E PASS WITH LIMITATIONS. Không đồng nhất image/config Production với benchmark candidate. |
+| P1 | COMPLETE WITH FINDINGS AND LIMITATIONS — RESEARCH SCOPE | RDS restore, Redis AOF/RDB và rollback readiness/mock đã có evidence; F.4 full EC2 rebuild/off-host backup deferred. |
+| P2.1 | NEXT | Dataset protocol, ground truth độc lập, privacy và feature coverage. Chưa có dataset đã nghiệm thu hoặc ML model đã huấn luyện. |
+
+Nguồn cập nhật: [P0.8 Security Baseline Acceptance](P0_8_SECURITY_BASELINE_ACCEPTANCE_2026-12-07.md), [P1 Production Acceptance](P1_PRODUCTION_ACCEPTANCE_2026-12-08.md), [kế hoạch v3.0](Ke_hoach_tong_the_ASG_ML.md) trên `develop`. Đối chiếu read-only ngày 08/12/2026: `test/test-prod-P0` tại `07cf09c1f17ba2c9be818d8b98b5b75b6cb4f03f` là ancestor của `develop` tại `9534c604e996628c945bb571777a31ab7e48f5a6`; hai nhánh có cùng blob roadmap v3.0. `main` vẫn có roadmap v2.9 tại thời điểm đọc. Không có deployment mới được thực hiện bởi lần hợp nhất này.
+
+### 10.2. Phân biệt configuration variants khi sử dụng baseline
+
+| Setting | P0.8 Development observed / Benchmark declared | P1 qualified Production |
+|---|---|---|
+| Risk limit / block | 50 / 80 | 50 / 80 |
+| Risk decay / factor | true / 0.1 | false / 0.1 |
+| Local rate / burst | 30 / 60 | 30 / 60 |
+| Redis rate / window | 150 / 60s | 150 / 60s |
+| Login Accounting v3 | false | true sau E.3.4 |
+| Security shadow / correlator shadow | true / false | default false nếu không cấu hình riêng |
+
+Đây là inventory từ hai report acceptance; không phải live attestation mới và không áp giá trị P1 cho mọi historical P0.7 run. Với P5, chốt lại treatment, source/image, policy, flags, fixture, topology, workload và phần cứng tương đương trước khi đo. Không biến P1 operational smoke thành benchmark hoặc dataset. Không chỉnh frozen baseline tag.
+
+### 10.3. Scientific handoff
+
+- P2: protocol → bounded collector/grouping → controlled capture → completed windows 10s/60s → leakage-safe split/version. Observer hiện có chỉ là aggregate metrics; `tests/behavioral/feature_reference.py` là reference offline synthetic, không phải collector thật.
+- P3: Random Forest hoặc supervised comparator tương đương, Isolation Forest nếu đủ thời gian; versioned preprocessing, calibration trên validation, locked independent test. Không dùng WAF decisions, risk score hoặc current-request outcomes làm labels.
+- P4: nội bộ inference, off/shadow/enforce, bounded stateful adaptive policy với hysteresis/cooldown/TTL và Rule-Based fallback. Không tuyên bố Adaptive ML đã triển khai chỉ vì có risk reputation hoặc feature flags.
+- P5: A (direct backend), B (Rule-Based), C0 (static ML fusion), C1 (stateful Adaptive), D (ML unavailable fallback). Đánh giá C0−B và C1−C0 riêng; A−B là architecture comparison với các điều kiện transport đã ghi nhận. Tái đo matched workloads khi cần. E3-F repeats 2/3, E3-M-S/D và E4-B vẫn deferred; E4-L optional; E5 historical evidence không thay cho ML fallback test.
+
+### 10.4. Những giới hạn không được xóa khi chuyển sang ML
+
+Giữ WAF-EVAL-02/03 (4 SQLi + 8 XSS FN), FE residuals, LOG-03, OBS-01, EXP-01, clock/topology/producer gaps và các residual P1. E3-F chỉ có 19.44% event-intent mitigation và 10% recovery rejection trên một bounded candidate, không phải capacity, FPR hay generalization estimate. MON ON/OFF đo cả acquisition overhead. Không suy ra population FPR=0 từ 0/60 benign holdout rows. Không dùng raw restricted/native logs, credentials, patient data hoặc production backups để huấn luyện.
+
+## 11. Technical contracts — bản hợp nhất nội dung và truy vết
+
+Bản báo cáo chính ở mục 1–10 là nơi đọc kết quả và trạng thái mới nhất. Các phụ lục A–I bên dưới tích hợp toàn bộ nội dung chín file kỹ thuật đã gửi, giữ nguyên tiếng Anh, identifiers, fingerprints, điều kiện lịch sử, command blocks và các giới hạn. Chỉ thay đổi cấp heading để phù hợp với cấu trúc một tài liệu. Không coi những nội dung `live pending` trong phụ lục là phủ định kết quả live sau đó ở phần acceptance; cũng không đổi chúng thành PASS hồi tố.
+
+**Quy tắc bảo toàn:** chín file gốc được SHA-256 manifests dưới `tests/benchmark/manifests/` tham chiếu bằng đường dẫn `docs/...`. SHA-256 dưới đây được tính trên bytes của file gốc upload và đối chiếu với đúng manifest trên `develop`: 9/9 khớp. File báo cáo chính upload cũng có Git blob SHA `8830ef98738774c3e5199f928e775e0b5fd6c974`, trùng bản trên `develop` trước hợp nhất. Không tuyên bố các bản nhúng có cùng byte hash với file gốc vì heading đã được điều chỉnh. Giữ các bản gốc ở vị trí hiện tại để manifest tiếp tục kiểm chứng được. Nếu muốn bỏ chúng khỏi working tree sau này, phải có quyết định migration tài liệu/manifest riêng và truy vết revision lịch sử; không sửa hoặc regenerate manifest cũ chỉ để đạt checksum mới.
+
+**Các lệnh trong phụ lục chỉ là hồ sơ lịch sử.** Không chạy lại nguyên lệnh, không sử dụng predecessor/owner hoặc approval cũ làm quyền thực thi hiện tại. Các manifest đã được chuyển vào `tests/benchmark/manifests/`; cần dùng đúng revision nếu kiểm tra source lịch sử. Lần hợp nhất này không chạy Docker, k6, suite regression, CI, hoặc xác minh lại sealed D:/E: archives.
+
+| Phụ lục | Technical contract | Acceptance liên quan | Manifest (dưới `tests/benchmark/manifests/`) |
+|---|---|---|---|
+| A | `P0_7_4_EXPERIMENTAL_REVIEW_CONTRACT_V2.md` | §5.1, §6.1 | `SHA256SUMS` |
+| B | `P0_7_4_WP2_LIVE_REVIEW_INTEGRATION.md` | §5.1, §6.1 | `SHA256SUMS_WP2` |
+| C | `P0_7_4_WP2_FINAL_WP3_E2_REPEAT.md` | §5.1 | `SHA256SUMS_WP3` |
+| D | `P0_7_5_WP4_MONITORING_CONTRACT.md` | §6.2 | `SHA256SUMS_WP4` |
+| E | `P0_7_5_WP4_RUNTIME_INTEGRATION.md` | §6.1–6.2 | `SHA256SUMS_WP4_RUNTIME` |
+| F | `P0_7_5_WP4_MON_P1_LIFECYCLE.md` | §6.2 | `SHA256SUMS_MON_P1` |
+| G | `P0_7_5_WP4_STALE_SAMPLE_REMEDIATION.md` | §6.2 | `SHA256SUMS_MON_P1_REMEDIATION` |
+| H | `P0_7_5_WP4_MON_P2_P3_CONTINUATION.md` | §6.2 | `SHA256SUMS_MON_CONTINUATION` |
+| I | `P0_7_4_E3_F_POLICY_P1_CANDIDATE.md` | §5.2–5.6 | `SHA256SUMS_E3_POLICY_P1` |
+
+### 11.1. SHA-256 inventory của 10 tài liệu đầu vào
+
+| File gốc | SHA-256 |
+|---|---|
+| `P0_7_RULE_BASED_SECURITY_BENCHMARK_ACCEPTANCE_2026-12-07(1).md` | `ae5754b6a4fa5e42fd7c4bcde075659b24823b81abd77106a8bb655364fb25a5` |
+| `P0_7_4_EXPERIMENTAL_REVIEW_CONTRACT_V2.md` | `878e1c622c909c99f8844d1863582c9b684aa1973b415faeb2bc1e78e5803158` |
+| `P0_7_4_WP2_LIVE_REVIEW_INTEGRATION.md` | `f95efd4934f4e4b08906aac0838e793b9b1faddf584938bfb96c438de0599a64` |
+| `P0_7_4_WP2_FINAL_WP3_E2_REPEAT.md` | `97ae5f1e50cb2edfa38a042431d54058d58a2a122eae6cff877ef4c0d49793af` |
+| `P0_7_5_WP4_MONITORING_CONTRACT.md` | `6e5613b6ed1774b1ce3552c05996cc750019c965ce998a9e2b31f547ebd02e84` |
+| `P0_7_5_WP4_RUNTIME_INTEGRATION.md` | `39002aa6346101dba5fdd363fd6935a0dfac1c3e3faed0e1219d2d1c9c5b25ff` |
+| `P0_7_5_WP4_MON_P1_LIFECYCLE.md` | `8c00124ef5ba8f40139cc49fbbda16568b811413f39b3de1747bff735e248231` |
+| `P0_7_5_WP4_STALE_SAMPLE_REMEDIATION.md` | `a025d7bd38d95c2a115aeee50ea6458298773e1d092926dec60b5a8cf1e36ca4` |
+| `P0_7_5_WP4_MON_P2_P3_CONTINUATION.md` | `30e17b645f784ffffe9494b30ec110cbe0e205d2138fa463d81d95f17b2584f9` |
+| `P0_7_4_E3_F_POLICY_P1_CANDIDATE.md` | `9177c60765b0d77ad7b636a8c739522ea138ab8396f94589fd4a13ade9de1e1c` |
+
+## Phụ lục — Technical contract archive
+
+### Phụ lục A — Offline review v2: clock, missingness và audit metadata
+
+**Source:** `docs/P0_7_4_EXPERIMENTAL_REVIEW_CONTRACT_V2.md`
+**Manifest:** `SHA256SUMS`
+**Original title:** P0.7.4 — Prospective experimental review contract v2
+**Disposition:** Historical contract; review current acceptance at §5.1, §6.1 and §10.
+
+
+- Version: `ASG-OFFLINE-REVIEW-v2`.
+- Date: 2026-12-06.
+- Scope: offline evidence interpretation for benign benchmarking; no execution authority.
+- Historical E2-L P1 disposition: `INCOMPLETE / e2_phase_clock_mapping` (unchanged).
+
+#### 1. Baseline and rationale
+
+The sealed E2-L P1 cohort report contains 150/150 successful requests and 150/150 terminal
+joins. The recovery scenario origin differs from the nominal origin by +1 ms. The original
+exact-origin guard failed. Resource samples were complete (49/49). The audit artifact is
+absent; three behavioral after-counts agree with 150 requests, but their before-series are
+absent. Refer to the E2-L P1 acceptance and P0.7.5 observability review reports.
+
+No historic archive, source fingerprint, schedule, policy, resource floor or original
+acceptance decision is changed by this work package.
+
+#### 2. Offline interface
+
+`tests/benchmark/harness/security_load_review_contract.py` provides:
+
+- `clock_review(plan, origins, starts, capture_start_ms=..., capture_end_ms=...)`:
+  validates a canonical E2-L candidate and reports observed phase origins, nominal half-open
+  boundaries, deviations and cross-phase start counts. The caller must already have
+  authenticated and reconciled the source records; this interface does not prove clock provenance,
+  completion, generator identity, recovery timing or workload authorization. No new tolerance
+  is introduced. The exact-origin result remains visible. Missing starts remain missing.
+- `compare_metrics(before, after)`: parses the bounded ASG counter exposition subset and
+  distinguishes `ABSENT`, `PRESENT_ZERO`, `PRESENT_NONZERO`. A numeric difference is reported
+  only for two present matching series with nondecreasing values. For error-family sums, the
+  label sets must match and no member may decrease. Epoch continuity is not independently
+  verified. This is not a general Prometheus parser.
+- `audit_inventory(folder)`: reports `ABSENT`, `EMPTY` or `PRESENT` and byte size without
+  reading raw audit contents. Presence alone does not prove audit correctness, completeness
+  or privacy. A missing artifact must never become an invented empty file.
+
+The 13 unit tests exercise synthetic evidence, including boundary crossings, missing starts,
++1 ms origin deviation, missing and zero counters, duplicate series, malformed counters, counter decrease, label identity and audit presence. They are not live results.
+
+#### 3. Integration requirements (open)
+
+Before any future live experiment, keep the nominal schedule separate from observed generator
+origins and raw request timestamps. Predeclare how clock provenance, timestamp resolution,
+window membership, completion horizons and uncertainty will be verified. Do not accept recovery
+based solely on nominal-window assignment or a near-equal clock. Preserve original records.
+
+For OBS-01, capture the audit artifact from the owned Gateway after a verified flush and stop,
+only into a restricted evidence location with verified access and backup controls. Record an
+explicit capture receipt with status, size, source identity and digest; a missing or failed
+capture is not an empty audit. Export minimized aggregates only. Never put raw source IPs or
+restricted audit contents into Git, thesis appendices or ML datasets. The actual capture hook
+and access controls have not been implemented or tested by this offline package.
+
+For OBS-02, integrate presence-aware analysis into the prospective reviewer without modifying
+historical `waf_live_contract.py`. Prove metric epoch continuity and initialization semantics
+separately before claiming a delta from an absent baseline. Keep reset and missingness explicit.
+
+#### 4. Remaining scientific work and monitoring comparison proposal
+
+- E2-L: P1 planned-cohort scope accepted with limitations. P2/P3 and exact recovery remain open.
+- E3: no live abnormal-load effectiveness, mitigation delay or distinct-peer result is established.
+  Existing held-out WAF and fault tests are separate defensive evidence, not a substitute for E3.
+- P0.7.5: observed telemetry/resource quality accepted with limitations; matched overhead open.
+
+Proposed monitoring treatment (requires prospective approval and safe lifecycle integration):
+compare Group B with the external Prometheus monitoring profile OFF versus ON under the same
+benign E1 L2 reference workload. Internal Gateway telemetry, audit policy, resource watchdog,
+application, security configuration, fixture, TLS, images and collection cadence remain unchanged.
+Use three matched pairs with documented balanced-as-possible order, fresh comparable state,
+verified monitoring state and identical paired request schedules. Record scrape configuration,
+actual scrape health and Prometheus resource usage. Measure app/Gateway latency, goodput,
+container CPU/RAM and Prometheus's incremental resource footprint. Report within-pair ON minus
+OFF differences, median and range; do not pool E1 A/B architecture differences into this analysis.
+Record all failed and interrupted runs and distinguish measurement gaps from zero values.
+
+This is a proposed protocol, not a new frozen design, a runner, or evidence that the ON treatment
+fits the current Windows/VM capacity. Keep existing safety thresholds and abort conditions.
+
+#### 5. Disposition
+
+Offline review contract: implemented and synthetic-tested. Live timing correction, audit capture,
+future benign repetitions, E3 effectiveness and monitoring overhead: open. P0.7.6 and P0.8 remain
+pending. No workload is authorized and no overall P0 PASS is implied.
+
+---
+
+### Phụ lục B — WP2: read-only owner handoff và audit receipt
+
+**Source:** `docs/P0_7_4_WP2_LIVE_REVIEW_INTEGRATION.md`
+**Manifest:** `SHA256SUMS_WP2`
+**Original title:** P0.7.4 — WP2 Live Review Integration
+**Disposition:** Historical contract; review current acceptance at §5.1, §6.1 and §10.
+
+
+- Date: 2026-12-06.
+- Scope: closed E2-L P1 review, read-only Docker ownership handoff, audit source metadata.
+- Historical disposition: `INCOMPLETE / e2_phase_clock_mapping`; unchanged.
+- Execution authority: none. No new benchmark requests are issued.
+
+#### 1. Source baseline
+
+The adapter adds a separate module, `tests/benchmark/harness/security_load_live_review.py`,
+without modifying the P1 runner, v2 contract, historical helper modules or archives.
+It pins the P1 batch `20261206T090331Z-e8addae05cc74136`, run
+`20261206T090349Z-8b89d6b506df42c9`, and the existing seal:
+
+```text
+50db3e2d86f15a805df5fd490a79f04b1a190a06626306a5fbb3940f97144372
+```
+
+The historical P1 runner and review contract must match their accepted source digests.
+The adapter verifies both P1 archives, historical source fingerprints, E1 predecessor
+archive and private-environment fingerprint. It verifies the P1 summary and original
+memory-recovery link, runtime receipt, startup journal, fixture readback, Redis epoch
+and k6 inspect evidence. The accepted old recovery receipts are not adopted as the
+current owner; P1's final ownership is used instead.
+
+#### 2. Integration interfaces
+
+- `identity(...)`: checks the pinned P1 closure, previous ownership link, images,
+  fixture consistency, Redis epoch novelty and development-restoration receipt.
+- `current_owner(...)`: reads Docker inventory and verifies exact stopped container IDs,
+  images, startup epochs, exit status, mounts, volume metadata and exclusive attachment.
+  Also checks TLS identity, Development health/identity and scheduled task readiness.
+- `review_bundle(...)`: reconciles closed benign client, native and terminal evidence;
+  applies v2 `clock_review`, `compare_metrics`, and `audit_inventory` independently.
+  The caller must authenticate the archive and native options before use. Malformed metric
+  evidence does not erase valid request accounting. Missing/ambiguous phase origins are
+  retained as incomplete timing evidence; no new temporal acceptance rule is introduced.
+- `audit_receipt(...)`: after Development restoration, verifies the stopped owner before
+  and after a bounded, read-only source attempt. It reads the exact audit file via Docker's
+  tar stream into memory, without extracting or persisting the raw file. The source is
+  `/var/log/asg-audit/security.events.json.log` in the owned Gateway.
+
+For subsequent runners, the integration point is after verified stop and Development
+restoration, before writing the new seal. The prospective runner must supply its own
+validated ownership, runtime and restoration receipts, and independently validate the new
+native script/options/design. Store only the returned minimized review and audit receipt
+in the new evidence directory. Do not retrofit the original P1 runner, archive or seal.
+No new prospective launcher is supplied in this package.
+
+#### 3. Audit privacy and limits
+
+The read attempt is bounded to 4 MiB of file content and 4 MiB + 64 KiB of tar bytes,
+with bounded subprocess waiting. Only a single regular member with the expected basename
+is accepted; symlink, wrong-name and oversized evidence is rejected. The result contains
+source identity, volume, size, digest and state (`EMPTY`, `PRESENT`, or `UNAVAILABLE`).
+A failed copy is not proof that the file is absent or empty. Raw content is never written
+to a host file, printed, or put in Git, USB or a dataset by this adapter. The code does
+not provide secure memory erasure, prove Windows ACLs, verify the audit schema or prove
+that earlier rotations or writes are complete. The current stopped-volume observation is
+retrospective and is not the original sealed audit evidence. P1's original audit artifact
+remains `ABSENT`. This metadata-only approach deliberately does not meet a requirement
+for retaining a restricted raw audit artifact. That requirement remains open if needed.
+
+#### 4. Execution on the approved Windows lab
+
+Extract the ZIP at the repository root. Its checksum file has a unique name to avoid
+replacing the WP1 `SHA256SUMS`. Keep Docker Desktop and Development running, keep USB E:
+connected, and leave the Benchmark containers stopped. No RAM thresholds are changed.
+
+```bash
+sha256sum -c SHA256SUMS_WP2 && \
+PYTHONPATH=tests/benchmark/harness \
+PYTHONDONTWRITEBYTECODE=1 \
+python -m unittest discover -s tests/benchmark/unit \
+  -p 'test_security_load_live_review.py' -v && \
+PYTHONPATH=tests/benchmark/harness \
+PYTHONDONTWRITEBYTECODE=1 \
+python tests/benchmark/harness/security_load_live_review.py
+```
+
+The command does not acquire a new marker, restart services, start k6, or alter archive
+contents. Existing idle checks may probe local listening ports; they do not send benchmark
+HTTP requests. The adapter validates the exact current stopped owner twice around the audit
+read and rechecks archive seals. This is an observational handoff, not a lock or authorization
+for a future workload; the next runner must revalidate admission and ownership.
+
+Expected: 22 unit tests pass. The final JSON reports the current owner, archived epoch history,
+clock review, accounting, native consistency, metric presence and retrospective audit receipt.
+For P1 the prior reported evidence predicts 150 successful requests, recovery origin delta
++1 ms, absent before-series, and original archived audit state `ABSENT`. The actual audit
+source state is unknown until the Windows command runs. If the command returns `DENIED`,
+retain the current containers and archives; do not remove markers or restart anything to
+force a pass.
+
+#### 5. Validation and disposition
+
+The new module was tested using synthetic closed evidence and mocked owner checks. The 22
+unit tests cover replay with clock drift, request identity, missing completion, native count
+mismatch, missing/invalid metrics, archive audit absence, tar shape/budget, metadata-only
+export, failed source reads, owner-change rejection, and the pinned predecessor/closure
+contract. The Docker binary tar-read path and Windows ownership checks have not been exercised
+in the authoring environment. Local output is required to confirm them.
+
+WP1's 13 tests and previous historical tests are not rerun here. WP2 integration code is
+ready for read-only local validation. Future live-runner wiring and native phase-clock
+provenance, prospective audit capture, E2-L repetitions 2/3, E3 security-effectiveness evaluation
+and matched Monitoring ON/OFF experiments are still open. This work package does not authorize
+or establish the results of those experiments, and does not close P0.7.4 or P0.7.5.
+
+---
+
+### Phụ lục C — WP3: E2-L repeatability P2/P3
+
+**Source:** `docs/P0_7_4_WP2_FINAL_WP3_E2_REPEAT.md`
+**Manifest:** `SHA256SUMS_WP3`
+**Original title:** P0.7.4 — WP2 Final Integration and WP3 E2-L Repeatability
+**Disposition:** Historical contract; review current acceptance at §5.1 and §10.
+
+
+Date: 2026-12-06
+
+Status: implementation and offline tests; live execution pending.
+
+#### Scope
+
+Preserve P1 (`20261206T090331Z-e8addae05cc74136`, run
+`20261206T090349Z-8b89d6b506df42c9`, seal
+`50db3e2d86f15a805df5fd490a79f04b1a190a06626306a5fbb3940f97144372`).
+WP2's local read-only verification reported 22/22 tests, current ownership verified,
+150/150 correlated responses, an empty stopped-volume audit source, and missing
+baseline metric series. P1 remains historically INCOMPLETE; its planned-cohort
+accounting is accepted with limitations. No old source or archive is edited.
+
+The new runner supports only the already reviewed benign E2-L repetitions 2 and 3.
+Each uses 150 read-only GET requests on the existing loopback lab, the canonical
+repetition-specific route sequence, unchanged timing and VU budget, unchanged
+security policy, TLS validation, resource watchdog, fixture and disposable state.
+The two JS files differ from P1 in the repetition comment, design digest and route
+sequence. No arbitrary target, abnormal cohort, retries or automatic progression.
+
+#### Design and integration
+
+- `security_load_e2_repeat.py`: selects exactly P2 or P3. P2 pins P1's archive seal;
+  P3 requires an explicit P2 batch ID and seal. Both verify the historical source
+  chain, current image/container ownership, startup epochs, attachments, environment
+  and development identity before mutation. P3 verifies its P2 predecessor link,
+  closure, archived replay, audit receipt link and distinct Redis epoch.
+- `security_load_e2_benign_p2.js`, `security_load_e2_benign_p3.js`: fixed benign
+  schedules for the two canonical design candidates. No parameter for a URL or rate.
+- `test_security_load_e2_repeat.py`: targeted offline regression for both schedules,
+  native options, closure accounting and P2 handoff.
+
+Lifecycle reuses `LiveQualification.arm`, `QualificationCollector`, existing
+DevelopmentSession and watchdog. The native inspect check is performed before
+acquiring the marker and repeated before measurement. The Windows admission floor
+remains 1536 MiB; the VM floor remains 768 MiB. Docker capacity is unchanged.
+
+After closing Benchmark services, Development is restored. The WP2 metadata-only
+read captures `B/audit-source-receipt.json` before the new archive is sealed. The
+receipt binds the stopped container and volume, size and digest; it never exports
+raw audit. This is not proof of historical rotation completeness or full audit
+coverage. An unavailable source remains UNAVAILABLE, not EMPTY.
+
+The runner calls `review_bundle` to produce `replay-v2.json`. Clock origins and
+boundary deviations are retained, missing metric endpoints remain null, and no
+clock/metric epoch or peer topology proof is fabricated. The original nominal-end
+check is diagnostic only. Request accounting is scoped to planned slot cohorts.
+`ACCOUNTING_COMPLETE` means complete offered slot accounting, native consistency,
+HTTP correlation and decision coverage, no transport errors or missing success
+latency and no unmatched/duplicate terminals; it does not require every response to
+be successful, nor does it certify temporal recovery, attack mitigation, metric
+coverage, or audit completeness. Adverse outcomes must be reported. P3 will only
+adopt a closed ACCOUNTING_COMPLETE P2 with verified local and USB seals. It will not
+choose an archive automatically. The runner preserves failure evidence and the
+marker on unverified closure. A sealed archive is not modified on backup failure.
+
+#### Local execution
+
+Extract at repository root. Keep Development healthy, Benchmark stopped and E:
+connected. Use the distinct checksum manifest, not the WP1 manifest. First run:
+
+```bash
+sha256sum -c SHA256SUMS_WP3 && \
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+python -m unittest discover -s tests/benchmark/unit \
+  -p 'test_security_load_e2_repeat.py' -v
+```
+
+After all 17 tests pass, and with stable available RAM (prefer at least 3072 MiB
+before starting; recommendation, not a changed threshold), explicitly run P2:
+
+```bash
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+python tests/benchmark/harness/security_load_e2_repeat.py \
+  --repetition 2 --approve-benign-only
+```
+
+Review the returned result, batch ID, seal, audit state, groups, clock, metrics,
+restoration, USB verification and marker status. Do not run P3 if P2 is denied,
+deferred or incomplete. Do not remove a retained marker or retry blindly. Only
+after reviewing a closed P2, substitute its actual batch and seal for the two
+shell variables and run P3 separately:
+
+```bash
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+python tests/benchmark/harness/security_load_e2_repeat.py \
+  --repetition 3 --approve-benign-only \
+  --predecessor-batch "$P2_BATCH" --predecessor-seal "$P2_SEAL"
+```
+
+#### Validation and next evaluation
+
+17 targeted tests passed in the reconstructed harness. These use synthetic
+request/native evidence and mocked identity checks. Both JS files passed Node
+syntax checks; actual native inspect and Windows lifecycle are not tested here.
+No historical files were edited. The cumulative local count remains 151 until the
+new tests pass locally. A successful P2/P3 closure is still not a full temporal
+validity certificate.
+
+For E2-L consolidation compare each repetition independently, by planned cohort.
+Report success/limit/block/reject/unknown counts, native completeness, latency
+statistics and median/min/max across repetitions. Do not pool per-run percentiles
+as if they were request-level quantiles. Do not add repeated replay as new requests.
+
+WP3 security effectiveness: use existing authenticated WAF held-out results,
+brute-force and rate-policy regression, terminal provenance and recorded defensive
+traces. Keep offline decision coverage distinct from live mitigation under load.
+E3-F/E3-M-S/E3-M-D live results and topology are not established by this package;
+record them as not evaluated until appropriate evidence is available. Do not
+reinterpret E2 legitimate traffic or synthetic traces as attack mitigation.
+Monitoring ON/OFF, final consolidation and P0.8 acceptance remain open.
+
+---
+
+### Phụ lục D — WP4: matched monitoring protocol
+
+**Source:** `docs/P0_7_5_WP4_MONITORING_CONTRACT.md`
+**Manifest:** `SHA256SUMS_WP4`
+**Original title:** P0.7.5 — WP4: Matched Monitoring Contract
+**Disposition:** Historical contract; review current acceptance at §6.2 and §10.
+
+
+**Date:** 2026-12-06 (UTC+7)
+
+**Version:** ASG-MONITORING-v1, design candidate (not runtime authorization).
+
+#### Purpose and scope
+
+Measure the incremental cost of external Prometheus scraping and TSDB storage,
+not total instrumentation cost, security effectiveness, or capacity. Both
+arms use Group B, HTTPS loopback, the qualified app/gateway images, identical
+security settings, native E1 L2 benign workload, telemetry, and watchdog.
+No production endpoints, raw audit export, or abnormal workload are included.
+
+#### Preflight evidence
+
+Owner-provided output confirms both monitoring files have no unstaged diff,
+the pinned Prometheus image is present, all five Benchmark containers exited
+with code 0, and Windows reports 2269 MiB available memory. This is not
+proof of current memory admission, running network membership, volume
+isolation, or successful scraping. Keep all historical sources and archives.
+
+The immediate predecessor is E2-L P3:
+
+- Batch: `20261206T112712Z-6fc553c4505a4019`
+- Run: `20261206T112732Z-7e8ddeee37224647`
+- Seal: `00f0bb42628bcdb5106889ed9c9946be15bd192056b5d0933329cf61d5dbabf4`
+- Reported disposition: ACCOUNTING_COMPLETE; Development restored, USB verified,
+  marker retired. Reauthenticate both archives and current ownership before a
+  new live batch. The new contract does not yet implement this handoff.
+
+#### Frozen candidate design
+
+| Pair | Native E1 reference schedule | Order |
+|---|---|---|
+| MON-P1 | L2-P1 | OFF, ON |
+| MON-P2 | L2-P2 | ON, OFF |
+| MON-P3 | L2-P3 | OFF, ON |
+
+Each run uses 60 warm-up and 120 measurement requests (1 RPS). Reuse the
+existing native benign script and schedule; retain the original timeout,
+connection behavior, resource sampling and stop policy. Total: 6 runs,
+1080 requests, 720 measurement requests. Order is fixed before measurement;
+three pairs cannot be perfectly order-balanced. Exclude no completed pair
+based on its observed overhead. Do not substitute historical OFF runs.
+
+The candidate design digest is
+`beba0e283f985c88899d63af925e108041d968a5a7bd06c995461dad1c439d93`.
+The script prints the design and checks reviewed source hashes with LF
+normalization; the Prometheus file's observed CRLF hash is
+`5a7cb26c404ca444dd210b854135f1cbc7980011420b647617fd17c6e5bb31ac`.
+
+#### Runtime and scrape contract
+
+`validate_inventory` checks complete observed membership, exact service IDs
+and StartedAt, pinned images, network and alias membership, bind source,
+loopback port, logging settings, and run-specific TSDB volume identity and
+attachment. It explicitly validates the five-service topology in ON and
+uses the historical four-core predicate only for the core subset. OFF has
+only four running services. Its caller must obtain complete Docker inventory,
+real port-boundary evidence, core volume metadata and source/config checks;
+passed-in booleans are not independent acquisition evidence. Existing
+fixture, TLS, Redis epoch, marker, recovery and resource checks stay required.
+
+`validate_fresh_volume` requires a new run-specific Prometheus data volume
+name absent from the complete existing and attached inventories. Verify
+actual creation metadata and attachment before starting. Keep original
+volumes intact; retain new TSDB volume for evidence. Never prune to force PASS.
+
+`/api/v1/targets` observations must identify the sole expected job and
+internal target, report up/no last error, and have a fresh timestamp from
+the current Prometheus process epoch. API observations are not workload
+requests. The proposed minimum before measuring is an observed healthy
+scrape. Review requires at least seven distinct observed scrape timestamps
+inside the 120-second measurement window, a preceding observation, maximum
+observed gap of 20 seconds around the measurement window, and an observed
+scrape within 30 seconds after drain. Duplicate polling observations do not
+count as additional scrapes. These are declared evidence minima, not a claim
+of continuous scrape success. Capture complete raw up sample history and
+clock provenance if claiming continuous coverage. Record any failures,
+query acquisition cost, timestamps and bounded error categories. Do not
+replace missing observations with zeros or conceal failed scrapes.
+
+#### Paired interpretation
+
+`pair_summary` consumes previously validated run summaries and checks the
+pair/trace, distinct run IDs, declared order, shared matched-context identity,
+complete accounting, resource evidence and observed scrape coverage minimum.
+The caller must derive context and flags from archived native client replay,
+actual validated runtime, source hashes, resource samples and scrape records;
+this helper does not authenticate arbitrary supplied summaries. Record core
+and Prometheus CPU/RAM, goodput, and client mean/p50/p95/p99. Report ON minus
+OFF differences; negative differences are valid observations. Preserve
+adverse HTTP outcomes; when either arm has fewer than 120 successful
+measurement requests, suppress latency differences rather than compare only
+survivors. Compare goodput independently. Do not fabricate missing samples.
+`aggregate_pairs` reports median/min/max for all three paired values, or
+null if a metric lacks a complete three-pair set. Do not pool percentiles.
+CPU uses Docker percentages, not host percent; RAM is MiB. No significance,
+SLA, maximum throughput or causal generalization is claimed.
+
+#### Integration boundary and remaining work
+
+The existing `fresh_state_acceptance.validate_service`,
+`safety_guards.validate_runtime`, and `resource_collector.ResourceCollector`
+encode the four-core-service runtime. The old stopped-owner verifier also
+pins the original Prometheus container ID. Do not run them unchanged with
+Monitoring ON, omit the fifth service from actual observations, or modify
+historical helper hashes. The new module is a pure design/validation and
+paired-review adapter, not a Docker lifecycle or measurement runner.
+
+A prospective runner must integrate the new contract with exact-ID lifecycle
+and P3 sealed handoff, separate ON/OFF resource acquisition (same cadence and
+core checks, include Prometheus CPU/RAM/storage in ON), live scrape capture,
+post-drain check, original-volume preservation, exact-ID stop/restoration,
+prospective audit metadata, seal and independent USB verification. It must
+record and adopt each new stopped owner including Prometheus, preserve the
+marker/evidence on uncertain failure and never auto-retry. The existing E1/E2
+runners must remain unchanged. Use one matched pair per segment and review
+closure before progressing. Keep temporal provenance limitations explicit.
+
+#### Test and disposition
+
+27 unit cases passed on reconstructed source. Synthetic inspect records exercise
+actual core validation predicates; scrape payloads and paired summaries are
+synthetic. No live Docker, Prometheus or k6 execution was performed. Local
+source integrity and targeted unit regression are the immediate next checks.
+Monitoring overhead remains NOT EVALUATED; no runtime permission is granted.
+
+---
+
+### Phụ lục E — WP4: monitoring acquisition adapter
+
+**Source:** `docs/P0_7_5_WP4_RUNTIME_INTEGRATION.md`
+**Manifest:** `SHA256SUMS_WP4_RUNTIME`
+**Original title:** WP4.3 — Monitoring Runtime Integration (acquisition adapter)
+**Disposition:** Historical contract; review current acceptance at §6.1–6.2 and §10.
+
+
+**Date:** 2026-12-06
+
+**Status:** implementation and offline regression only; no monitoring workload
+execution or live five-service lifecycle acceptance.
+
+#### 1. Scope
+
+This additive adapter keeps the original E1/E2 runners and the accepted
+`ASG-MONITORING-v1` design unchanged. It implements a pinned read-only P3
+handoff and a `Watchdog`-compatible collector for a separately admitted B-OFF
+or B-ON runtime. It does not implement container creation, startup, shutdown,
+Development suspension/restoration, matched-pair dispatch or evidence sealing.
+Do not use it as an execution authorization or modify old guards to run ON.
+
+#### 2. Predecessor and integrity
+
+- P2 batch: `20261206T111129Z-234bbd1f79154b47`.
+- P3 batch: `20261206T112712Z-6fc553c4505a4019`.
+- P3 run: `20261206T112732Z-7e8ddeee37224647`.
+- P3 seal: `00f0bb42628bcdb5106889ed9c9946be15bd192056b5d0933329cf61d5dbabf4`.
+
+`p3_handoff()` authenticates both copies of the E1 predecessor and pinned
+P1/P2/P3 archives, verifies historical and new source identities, replays P2
+and P3 evidence, validates P3 closure/fixture/audit provenance and checks
+current stopped ownership using the existing WP2 predicate. The old Prometheus
+ID is relevant only at this initial handoff; later ON runs need a new,
+explicitly verified stopped-owner receipt for all services. P1's historical
+INCOMPLETE disposition is preserved. The CLI performs no benchmark startup,
+workload, archive writes or state changes. Its receipt is a read-only snapshot,
+not a persistent lock or a workload gate.
+
+#### 3. Collector interface and requirements
+
+`MonitoringCollector(adapter, run_id, config, running, epoch, folder,
+treatment, prom_volume=None)` returns the original `(ResourceSample, detail)`
+interface. An orchestrator must provide independently verified exact IDs,
+startup epochs, resolved configuration, images, Redis epoch, marker and
+storage paths. The ON arm requires the fresh TSDB volume metadata. Both arms
+use the same class and the existing resource parser, policy and watchdog;
+no resource threshold is changed. `collect()` verifies the complete inventory
+before and after acquisition, including network and port state, identity and
+health. It uses fixed read-only Docker commands. ON additionally collects
+TSDB size and the validated, minimized target observation from the fixed
+loopback API. HTTP status, response size, target identity, scrape freshness
+and target health are checked. OFF does not contact the Prometheus API.
+
+`lab_tree_bytes` and `log_growth_bytes` include TSDB growth in ON; the same
+existing storage-growth budget applies. `prometheus_storage_bytes` and
+`scrape_observation` remain null in OFF. Polling and TSDB inspection add
+measurement instrumentation cost in ON, so the paired estimate must be
+reported as external monitoring plus treatment-specific acquisition overhead,
+not isolated Prometheus process cost. The actual collection duration and
+watchdog freshness must be observed; extra inventory checks may increase
+sample latency. Prometheus image shell-tool compatibility, host mount path,
+clock provenance and target readiness are not proved by mocked tests.
+
+#### 4. Required orchestration before live MON-P1
+
+The lifecycle coordinator must still integrate the original exact-ID guards,
+fresh core and TSDB volumes, immutable source/config checks, scheduler lock,
+resource admission, target readiness, fixed E1 L2 workload, post-drain scrape
+coverage, independent client replay, measurement-window resource summary,
+exact-ID stop, restore and archive/USB verification. It must adopt each new
+closed owner and preserve evidence and marker on uncertain failure; no retry
+or volume deletion by default. Validate the real five-service inventory
+without impersonating a four-service run. Use the same acquisition code in
+both arms. Do not treat successful unit tests or the read-only receipt as
+live admission. No MON-P1 run has been performed by this package.
+
+#### 5. Tests
+
+13 targeted offline tests cover pinned P3 identity, wrong chain, repeated
+Redis epoch, incomplete closure, changed service identity, failed restore,
+fixed API, redirect rejection, response budget, OFF/ON collector integration,
+foreign runtime and wrong OFF port state. Docker calls, storage and HTTP
+responses in these tests are synthetic/mocked; they do not test Windows
+Docker or actual Prometheus. No historical file has been modified.
+
+Run the targeted test and the read-only P3 handoff once locally; do not repeat
+previous regressions. If handoff fails, preserve the reported evidence and
+leave runtime state unchanged. Monitoring overhead remains NOT EVALUATED.
+
+---
+
+### Phụ lục F — WP4: MON-P1 lifecycle
+
+**Source:** `docs/P0_7_5_WP4_MON_P1_LIFECYCLE.md`
+**Manifest:** `SHA256SUMS_MON_P1`
+**Original title:** WP4.3b / WP4.4 — MON-P1 lifecycle and first matched pair
+**Disposition:** Historical contract; review current acceptance at §6.2 and §10.
+
+
+**Date:** 2026-12-06
+
+**Status:** implementation and offline regression; first live pair pending.
+This package does not establish a monitoring overhead result.
+
+#### 1. Scope and predecessor
+
+One fixed benign MON-P1 pair: B-OFF then B-ON, using the already qualified
+E1 L2-P1 read-only schedule (60 warm-up and 120 measurement slots per arm,
+1 request/s, 360 planned requests total). No other pair, destination, rate,
+script, attack workload, automatic retry, policy or resource configuration
+change is exposed. The only CLI approval is `--approve-mon-p1-benign-only`.
+
+Design `ASG-MONITORING-v1` is unchanged, SHA-256:
+`beba0e283f985c88899d63af925e108041d968a5a7bd06c995461dad1c439d93`.
+The runner uses the existing `monitoring_contract.py`, `monitoring_runtime.py`,
+E1 native script, E1 client evidence and resource watchdog. Historical files
+and archives are not edited. It pins the P3 handoff (both local and USB seals),
+38 prior Redis epochs, exact core IDs, fixture, TLS, private environment and
+approved source/image fingerprints. The previously validated monitoring
+adapter hashes are checked again before launch. No rebuild, pull or volume
+removal occurs. P2/P3 of the monitoring experiment require a subsequent
+handoff implementation based on the new sealed owner; do not rerun this
+P1-specific entrypoint after a new Benchmark owner is established.
+
+#### 2. Lifecycle
+
+The coordinator acquires the existing exclusive marker, verifies predecessor
+again, stops the verified Development stack with the existing session helper,
+and runs the two treatments sequentially under one batch. A known post-stop
+Windows admission-floor failure before Benchmark mutation restores and seals
+as DEFERRED with the P3 predecessor retained. Other uncertain failures keep
+the marker and evidence; owned stop is attempted using exact validated IDs.
+Development restoration after such an uncertain failure is not automatic.
+
+The core arm procedure is copied from `Acceptance.arm()` so the existing
+preparation and exact-ID checks remain intact while explicitly accounting
+for the additional TSDB volume. `Pilot` helpers are reused for core creation,
+replacement, snapshots, TLS/health probes and metrics. Core volumes are
+fresh and the canonical MySQL fixture is reused and checked. Earlier run
+volumes must remain unchanged and detached after replacement. No historical
+runner, helper or guard is overwritten. E1Plan is used only for the existing
+core volume/workload contract; monitoring inventory is separately verified.
+
+ON creates a fresh run-specific `prometheus_data` volume through a distinct
+Compose override, only replacing the exact stopped original Prometheus
+container identified at the P3 handoff. The original TSDB volume is retained.
+The new service must match the pinned image, command, network, read-only
+configuration bind, loopback port and volume labels. A successful scrape
+must be observed before the common 30-second idle interval. A bounded
+readiness wait (30 seconds) and memory checks precede workload. OFF leaves
+Prometheus stopped; ON stops its exact owner before normal core shutdown.
+Both use the same MonitoringCollector, Watchdog and safety floors. ON includes
+additional API polling and TSDB inspection; these operations are part of the
+measured incremental monitoring/acquisition cost, not isolated process cost.
+
+After each treatment, the client evidence is replayed, terminal log counts
+are compared at aggregate level and a bounded metadata-only audit receipt is
+collected. This E1 client schema does not provide a request-level log join;
+no claim of one is made. Raw audit data is never written to host. The core
+and Prometheus epochs, volumes and Development readiness are revalidated after
+restoration. The closed batch uses the existing generic integrity seal with
+128 MiB total budget; it does not impersonate a complete 18-run E1 batch.
+Both archive copies must verify before marker retirement. A valid adverse
+HTTP outcome is retained, not discarded or counted as success.
+
+#### 3. Predeclared review additions
+
+- Both treatments have a common 25-second settle after observed process exit.
+- Measurement windows use the recorded client measurement-scenario origin
+  and its nominal 120 seconds. Host resource acquisition is approximated by
+  `utc_epoch_s - duration_s` to `utc_epoch_s`; only samples fully within the
+  window count. This is not verified cross-source clock provenance.
+- Require at least 20 measurement samples and no gap exceeding 10 seconds
+  including window edges, with no missing/rejected records. These are new
+  evidence-quality gates for MON-P1, not relaxed runtime safety thresholds.
+- ON requires the already defined scrape coverage: at least 7 distinct
+  measurement timestamps, maximum observed surrounding gap 20 seconds, and
+  a post-drain observation. The drain boundary is the later of the nominal
+  measurement end and observed generator exit. Nominal admission duration
+  can end slightly early; generator exit is not treated as a request clock.
+- Source-specific scrape timestamps and host timestamps remain uncalibrated;
+  the coverage predicate is a candidate evidence check, not proof of
+  continuous scrape availability. Readiness may add time in ON before the
+  common idle/warm-up, so startup/cache timing is not perfectly identical.
+- OFF must meet accounting, offered-load, resource and aggregate terminal
+  gates before ON is dispatched. Adverse HTTP with complete accounting is
+  retained; latency differences are null if either measurement has fewer
+  than 120 successes. The final pair is a descriptive candidate only.
+
+#### 4. Local usage
+
+Extract the ZIP at repository root (all three source/document/test paths are
+new). Retain the previous monitoring contract and runtime work packages.
+Ensure Docker Desktop is running, Development is healthy, Benchmark stopped,
+USB E: attached and memory headroom available. Do not change VM settings.
+
+```bash
+sha256sum -c SHA256SUMS_MON_P1 && \
+PYTHONPATH=tests/benchmark/harness \
+PYTHONDONTWRITEBYTECODE=1 \
+python -m unittest discover -s tests/benchmark/unit \
+  -p 'test_monitoring_pair_runner.py' -v && \
+PYTHONPATH=tests/benchmark/harness \
+PYTHONDONTWRITEBYTECODE=1 \
+python tests/benchmark/harness/monitoring_pair_runner.py \
+  --approve-mon-p1-benign-only
+```
+
+The CLI stops/restores Development and runs the two benign treatments only
+if admitted. Keep the shell open; the existing STOP-PILOT operator-stop
+mechanism remains in effect. Do not run other generators, Docker Compose
+commands, or alter volumes while the batch is active. In DENIED/INCOMPLETE/
+DEFERRED cases preserve all evidence and marker state; no automatic retry.
+
+Expected successful closure: `PAIR_CANDIDATE_COMPLETE`, completed treatments
+`["OFF", "ON"]`, `development_restoration: PASS`, `runtime_owner_verified:
+true`, `usb_copy_verified: true`, `marker_retired: true`. Actual counts,
+latencies, scrape coverage and resources are determined by measurement.
+The result keeps `experimental_validity: pending_review`,
+`monitoring_overhead_evaluated: false`, and `workload_authorized: false`.
+`OFF/` and `ON/` store separate core runtime, monitoring runtime, timeline,
+resource, client, terminal, metrics, audit metadata and final owner receipts.
+The root summary holds candidate paired deltas and the new ownership chain.
+
+#### 5. Regression and limitations
+
+23 new tests exercise mocked lifecycle dispatch/deferral/abort, Prometheus
+create/start/stop identity, closed-owner checks, measurement boundaries,
+resource selection, scrape coverage, terminal accounting and adverse latency
+handling. The generic seal and copy are also exercised on a real temporary
+local directory; this is not USB hardware validation. Tests import fixtures
+from the existing `test_monitoring_contract.py` in the unit directory.
+The reconstructed environment cannot execute the actual Windows Docker/k6
+lifecycle. Actual container creation/config resolution, Prometheus shell-tool
+compatibility, collection cadence, API readiness, TSDB growth and restoration
+need the live Local result. This package is scoped to MON-P1; MON-P2/P3 and
+P0.7.5 final quantitative acceptance remain open. No historical E3 gaps or
+P0.8 formal acceptance are closed by the first pair.
+
+---
+
+### Phụ lục G — MON-ERR-02: stale sample remediation
+
+**Source:** `docs/P0_7_5_WP4_STALE_SAMPLE_REMEDIATION.md`
+**Manifest:** `SHA256SUMS_MON_P1_REMEDIATION`
+**Original title:** P0.7.5 — MON-ERR-02: Stale sample remediation
+**Disposition:** Historical contract; review current acceptance at §6.2 and §10.
+
+
+Date: 2026-12-06. Status: OFFLINE REGRESSION PASS; LOCAL runtime qualification pending.
+
+#### Evidence and disposition
+
+- Failed batch: `20261206T145420Z-7f2428c7533e4045` (no main measurement; TLS probe only).
+- First idle acquisition: 11.297 s; remaining freshness at collection end: 3.703 s.
+- Recovered owner: `20261206T145444Z-b265fe6e420b44df`.
+- Redis epoch: `4a1ebd28d2060d4b83073f6a183d4a14546a5ea7` (39 unique epochs reported).
+- Recovery seal: `c69e25ba7dec908c48be571d09e93e1412190d882c3afd4171d102ad1a53e595`.
+- Failed inventory: `94b43bdea527f40c76e24abc988d86ce2a390bee6a9ade43c114259c0b820b76`.
+- Local operator output reports Development restoration, USB restore and marker retirement PASS.
+
+P3 is historical, not current runtime authority. This patch does not mutate its archives, the
+failed batch, the recovery receipt, E1/E2 source, Compose, k6 scripts, or safety thresholds.
+Preserve the original MON-P1 ZIP, previous patch and checksum manifests for reproducibility.
+
+#### Implementation
+
+`monitoring_runtime.py`: split sealed P3 archive authentication from historical live P3 handoff.
+For `MON-ACQUISITION-v2`, one full runtime verification runs alongside fixed-ID, read-only
+resource acquisition. Its complete container inventory has before/after ID fences, and network,
+port and optional TSDB metadata observations are parallelized. A final running-ID fence and
+marker checks occur before returning each sample. Retain all full inventory predicates and
+phase-boundary verification. This is a change in observation timing: it is not two full snapshots
+surrounding every acquisition and cannot prove uninterrupted identity between observations.
+Nested concurrency can itself incur contention on a two-CPU VM; live timing must decide.
+
+`monitoring_pair_runner.py`: authenticate the pinned recovery receipt and failed inventory on both
+D: and E:, link the exact historical P3 chain, verify current stopped owner, fixture, images,
+volumes, development identity, environment and TLS. The recovery adds exactly one epoch.
+Do not run the old standalone `monitoring_runtime.py` P3-only entry point for current admission.
+
+Complete expensive TLS/environment checks before idle; repeat source and generator checks before
+the final launch sample. The actual full runtime verification remains part of that fresh sample.
+Do not reset `ResourcePolicy`, alter start timestamps or raise freshness limits.
+
+Predeclare a 30-second idle timing gate for each treatment: at least five accepted v2 samples,
+no missing/rejected rows, duration <= 5 s, consecutive start gaps <= 6 s. Require final launch
+sample duration <= 5 s and unchanged memory/freshness checks. These are conservative new
+qualification conditions; not a claim of measured capability. A timing-specific prelaunch
+failure can close the owned treatment normally, retain gate evidence, restore Development and
+seal a DEFERRED batch if all exact-ID closure and archive assertions pass. Otherwise retain
+marker and evidence. Do not launch ON when OFF is deferred. Other safety errors are not converted
+into successful deferrals. Main workload failures after launch retain existing abort behavior.
+
+`idle-admission.json` records observed component timing maxima; `measurement_started: false`
+refers to the gate snapshot before launch, not a successful run's final disposition.
+`closed_without_measurement` distinguishes a normally closed timing deferral from a completed
+measurement. The final summary includes the gate evidence. No workload or automatic retry is
+introduced beyond the existing fixed benign MON-P1 pair.
+
+#### Verification
+
+Offline: 86 monitoring tests passed in a reconstructed harness (65 prior tests, 21 additional
+tests). Tests use synthetic receipts, mocked acquisition/lifecycle, and temporary evidence files;
+no Windows Docker, k6 live execution or direct verification of the operator's D:/E: archives.
+The new sampling algorithm and no-measurement restoration path are not live-qualified yet.
+
+From repository root, after applying the patch and verifying the new manifest:
+
+```bash
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+python -m unittest discover -s tests/benchmark/unit -p 'test_monitoring*.py' -v
+```
+
+Run the existing fixed benign MON-P1 command only after tests and checksum pass. Keep USB E:
+connected, Development healthy, Docker context unchanged, no concurrent Compose/k6 operations.
+A DEFERRED or DENIED batch must be reviewed before any retry; a newly closed owner needs adoption.
+Keep all historical evidence. Monitoring overhead remains NOT EVALUATED until matched live runs
+and quantitative review are complete.
+
+---
+
+### Phụ lục H — MON-P2/P3: continuation
+
+**Source:** `docs/P0_7_5_WP4_MON_P2_P3_CONTINUATION.md`
+**Manifest:** `SHA256SUMS_MON_CONTINUATION`
+**Original title:** WP4 — Monitoring continuation: MON-P2 and MON-P3
+**Disposition:** Historical contract; review current acceptance at §6.2 and §10.
+
+
+Date: 2026-12-06. Scope: LOCAL benign E1 L2 monitoring overhead only.
+
+#### Accepted input and remaining work
+
+MON-P1 is a completed candidate, reviewed with limitations from the operator's
+console export `Pasted text(20261206-155513).txt`. Batch
+`20261206T153646Z-ff60b34f523b4c66`, seal
+`4f69d863d08eea66a4b0f492a2648cc5ae8702e0b505f1fd3dd847e4fa886ae7`.
+The operator reported verified USB backup, restored Development, retired marker,
+and 41 distinct Redis epochs. The archive files and Docker state are not available
+in the authoring environment; the continuation verifies them locally before mutation.
+
+| P1 statistic | OFF | ON | ON minus OFF |
+|---|---:|---:|---:|
+| Successful measurement requests | 120 | 120 | 0 |
+| Mean HTTP latency (ms) | 54.6318 | 60.5794 | +5.9476 |
+| p95 HTTP latency (ms) | 208.5524 | 226.1734 | +17.6210 |
+| Sum of service mean CPU (%) | 11.6475 | 10.73625 | -0.91125 pp |
+| Sum of service mean RAM (MiB) | 566.4405 | 581.2039 | +14.763375 |
+| Maximum collection duration (s) | 2.484 | 2.360 | -0.124 |
+
+Eight distinct ON measurement scrapes, minimum coverage passed; continuous scrape
+coverage and cross-source clock provenance remain unverified. Terminal accounting
+is aggregate, not request-level join. One pair is not a final overhead estimate.
+The two previous pre-start failures do not count as measurement runs.
+
+#### Frozen design and implementation
+
+The existing ASG-MONITORING-v1 design SHA-256 remains
+`beba0e283f985c88899d63af925e108041d968a5a7bd06c995461dad1c439d93`.
+MON-P2 uses L2-P2, ON then OFF; MON-P3 uses L2-P3, OFF then ON.
+Each treatment uses 60 warm-up and 120 measurement requests, 1 RPS.
+
+`monitoring_continuation.py` is a new runner derived from the reviewed MON-P1
+implementation. It inherits the closed-stream handling, exact-ID abort handling,
+run-folder naming and Prometheus shutdown methods. Pair-specific startup,
+measurement and review methods are carried forward with explicit per-instance
+schedule and order. This intentionally duplicates some orchestration code to
+avoid rewriting the sealed MON-P1 source. Reconcile this duplication after baseline
+acceptance, not during this experiment. The P1 runner, collector v2 and all historical
+source files are unchanged. The same idle gate, watchdog, resource thresholds,
+workload script, security settings and sample semantics apply.
+
+The continuation verifies both copies of the historical E2-L, recovery and P1 archives.
+P1 client/resource/terminal summaries are replayed locally. P2 requires the pinned
+P1 batch and seal; P3 requires an explicit completed P2 batch and seal and replays
+both preceding monitoring pairs. Recomputed summaries must agree with sealed data.
+Runtime admission checks current core IDs, epochs, original Prometheus volume,
+retained TSDB metadata, Development readiness, TLS and source fingerprints.
+The current Prometheus container is verified against its own ON run ID rather than
+the most recent core-services run ID. This matters for P2, which ends with OFF.
+Old TSDBs must remain detached after replacement. The previous ON TSDB stays
+attached to its stopped Prometheus container during OFF; it is not used for scraping.
+Every new ON creates its own run-specific volume. No volume deletion or image pull.
+The 41 existing Redis epochs are retained; a fully completed P2 should append two
+new epochs, and a fully completed P3 another two. Failed or deferred runs are not
+silently retried or counted as complete pairs.
+
+#### Local execution
+
+Extract the archive at the repository root. No existing source is overwritten.
+Keep USB E: connected and Development healthy, with Docker Desktop running.
+The runner performs admission and replay before suspending Development. Do not run
+Docker Compose or k6 concurrently. Execute P2 only after the checksum and tests pass:
+
+```bash
+sha256sum -c SHA256SUMS_MON_CONTINUATION && \
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+python -m unittest discover -s tests/benchmark/unit -p 'test_monitoring_continuation.py' -v && \
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+python tests/benchmark/harness/monitoring_continuation.py --pair 2 --approve-benign-only
+```
+
+P3 is implemented but requires the actual P2 batch ID and seal. After P2 review:
+
+```bash
+PYTHONPATH=tests/benchmark/harness PYTHONDONTWRITEBYTECODE=1 \
+python tests/benchmark/harness/monitoring_continuation.py --pair 3 \
+  --predecessor-batch "$P2_BATCH" --predecessor-seal "$P2_SEAL" --approve-benign-only
+```
+
+Set the two shell variables to the actual reviewed P2 result; do not invent values.
+Expected complete result: `PAIR_CANDIDATE_COMPLETE`, `development_restoration=PASS`,
+`runtime_owner_verified=true`, `usb_copy_verified=true`, `marker_retired=true`.
+`experimental_validity=pending_review`, `monitoring_overhead_evaluated=false` and
+`workload_authorized=false` remain evidence disposition fields, not a production gate.
+If DENIED/DEFERRED/INCOMPLETE, retain all files and marker if present; no automatic retry.
+
+#### Test evidence and limits
+
+Authoring environment: reconstructed Python harness from the delivered archives and
+applied patches. 104/104 monitoring tests passed, including 18 new continuation tests.
+New coverage includes exact pair order, invalid CLI predecessor, historical seal/source/
+owner rejection, incomplete pair, static global references, prior TSDB replacement,
+wrong TSDB epoch/run and cross-run Prometheus ownership after OFF. Docker/native/API
+operations are mocked in these tests. The archive replay itself still needs the actual
+sealed local archives; negative archive tests use synthetic inputs. No claim of live
+P2/P3 success, production readiness, continuous clock/scrape coverage or E3 mitigation.
+
+---
+
+### Phụ lục I — E3-F P1: bounded policy candidate và remediation
+
+**Source:** `docs/P0_7_4_E3_F_POLICY_P1_CANDIDATE.md`
+**Manifest:** `SHA256SUMS_E3_POLICY_P1`
+**Original title:** P0.7.4 — E3-F P1 bounded policy candidate
+**Disposition:** Historical contract; review current acceptance at §5.2–5.6 and §10.
+
+
+Date: 2026-12-07. Status: implementation candidate, offline checks only.
+This package does not establish live mitigation acceptance.
+
+#### Scope
+
+Execute one predetermined, low-rate, read-only policy-boundary observation in the
+existing isolated benchmark lab, using only ordinary GETs on the three previously
+qualified application routes at the fixed loopback TLS origin. No attack payloads,
+external destinations, configurable target/rate, automatic retry or escalation.
+The E3-F event label comes from the frozen scenario intent, not actual malicious
+content or Gateway decisions. Do not describe the experiment as a DDoS capacity test.
+No mutation, credential attempts, policy tuning or threshold changes are intended.
+
+The design is the existing canonical E3-F repetition 1 candidate. Only a single
+run is supported. A zero observed mitigation count is a valid outcome if accounting
+is complete; there is no minimum mitigation requirement for candidate completion.
+The 20% sustained-mitigation and recovery window rules remain descriptive.
+
+#### Lifecycle and source identity
+
+- Adopt the sealed MON-P3 owner, verify all historical archive links and 45 epochs.
+- Preserve the original monitoring runner and prior archives. No historical source
+  or checksum file is replaced. The wrapper reuses the MON continuation's Group B
+  core lifecycle and OFF treatment; the inherited E1Plan is used only for runtime
+  preparation, not for workload identity or measurement acceptance.
+- Recheck source, fixed design, native options, TLS, environment, fixture and image
+  identities; preserve the existing resource and disk checks, marker and USB backup.
+- Suspend Development only after preflight. Use fresh disposable Benchmark volumes.
+  Preserve existing Prometheus owner and volumes without starting the collector service.
+- Apply idle timing admission, a fresh launch sample and the unchanged resource
+  watchdog. Preserve the exact process handle. No automatic re-execution.
+- Close exact owned Benchmark containers, restore Development, verify final owner,
+  seal the archive and verify the USB copy. Retire the marker only after closure.
+
+The owner must explicitly approve the fixed local policy candidate using the
+runner's single CLI flag. The historical `workload_authorized: false` field remains
+false; it must not be used as an approval for another workload or future repetition.
+Do not execute the JavaScript file directly outside the guarded lifecycle.
+
+#### Evidence and interpretation
+
+The run writes a new `D:/ASG-Benchmark/<batch>` tree and its verified USB copy.
+`B/` includes the canonical design, native inspect, original client records,
+terminal records, resource samples, clock probes, runtime and fixture receipts,
+and audit-source metadata (not raw audit payloads). The root includes preflight,
+capture boundaries, review, summary and the seal. Nominal-window analysis retains
+observed phase-origin deltas; it does not prove clock synchronization or actual
+peer topology. Resource summary covers the whole nominal scenario, not an isolated
+estimate of event-phase or per-control CPU cost. No E3 mixed-cohort collateral
+claim is possible from this cell. No external Prometheus overhead comparison is
+performed in this run.
+
+`ACCOUNTING_CANDIDATE_COMPLETE` means full accounting and decision coverage,
+consistent native counters, resource sample acceptance and verified closure. It
+is not a mitigation efficacy PASS or final E3 acceptance. `DEFERRED` means
+pre-measurement admission did not qualify. `INCOMPLETE` preserves adverse/missing
+evidence. On an unexpected error, the runner retains the ownership marker if
+created; do not retry or remove the marker blindly. Review the specific failure.
+
+#### Validation boundary
+
+Nine targeted Python tests passed in a reconstructed source tree. They check the
+fixed schedule and source, native option admission, replay and clock limitations,
+count mismatch and route rejection, and mocked one-arm/deferral orchestration.
+JavaScript syntax and Python imports were checked. The tests use synthetic
+fixtures, not actual E3 observations. No Windows Docker Desktop, live k6 execution,
+real current archives, actual clock or peer topology was validated in the sandbox.
+The new live integration is a candidate, not an already qualified runner.
+
+#### E3-ERR-01 — Native option declaration correction
+
+The first Local invocation passed nine offline tests and was denied by
+`e2_native_option:noConnectionReuse` before marker acquisition. The k6 script
+now explicitly declares the three false boolean options required by the existing
+E2 validator. The script fingerprint and delivery manifest are updated. The
+validator, schedule, target, policy and resource limits remain unchanged. A
+regression checks both source declarations and strict rejection of missing or
+invalid values. The native k6 inspection on Windows remains the runtime gate;
+offline success is not live acceptance.
+
+#### E3-ERR-02 — Recovery receipt and pre-measurement memory deferral
+
+The first post-options invocation was denied by `monitor_windows_floor` after
+runtime preparation, before the collector or main generator started. The failed
+batch is `20261206T180415Z-a90339c722954f67`; the recovered core owner is
+`20261206T180443Z-b271106a3e0f410b`. The original failed tree remains unsealed;
+its inventory fingerprint is recorded separately in the sealed recovery receipt.
+The recovery reported Development restored, USB verified, marker retired and
+46 distinct historical Redis epochs. Prometheus remains the stopped MON-P3 owner.
+The 1,737 MiB recovery sample preceded Development restoration and must not be
+interpreted as current capacity or a guarantee of measurement admission.
+
+This correction pins the recovery script, two recovery archive copies and failed
+inventory. It uses the recovery script's read-only receipt validators, not its
+recovery entry point. The original policy runner digest is preserved as historical
+metadata inside the failed preflight. The recovery directory is now the predecessor
+receipt locator, not the original failed batch's nonexistent seal. The existing
+live closed-owner, volume, TLS, environment and scheduler checks remain mandatory.
+
+Windows/VM admission records actual sampled memory, preserving the 1,536/768 MiB
+floors and VM-total validation. Insufficient pre-measurement memory is a deferral;
+unrelated source, runtime or command failures remain errors. A deferred arm closes
+its exact owned containers through the inherited lifecycle, records ownership and
+explicitly omits unneeded post-measurement terminal/audit exports and fixture
+readback. No missing measurement is represented as success. A fresh Windows
+memory check is required before restoration following a deferred arm; if this or
+any closure/restoration/backup check fails, retain the marker for operator review.
+The final launch memory floor is also a pre-measurement deferral. No change to
+workload, target, policy, timing thresholds, watchdog or historical archives.
+
+Nineteen targeted tests pass in the reconstructed harness, including nine new
+regressions for memory floors, VM scope, pre-launch deferral, deferred closure,
+recovery receipt integrity and mocked restoration. Actual D:/E: archive replay,
+Windows memory behavior and full live lifecycle still require Local verification.
+Use a read-only recovered-owner review first; no automatic retry or new E3 run
+is authorized by this correction. E3 main mitigation remains unevaluated.
+
+---
