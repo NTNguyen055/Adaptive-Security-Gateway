@@ -113,6 +113,7 @@ pipeline {
                         tests/check-ci-suite-parity.sh \
                         tests/gateway-suite-runtime.sh \
                         tests/run-ci.sh \
+                        tests/run-research-ci.sh \
                         tests/check_risk_config.py \
                         tests/test_check_risk_config.py \
                         tests/gateway_fault_lab/run_lab.py \
@@ -140,6 +141,7 @@ pipeline {
                     # 3. Shell syntax and Lua suite parity
                     bash -n tests/run-ci.sh
                     bash -n tests/run-unit.sh
+                    bash -n tests/run-research-ci.sh
                     bash -n tests/gateway-suite-runtime.sh
                     bash -n tests/check-ci-suite-parity.sh
                     bash tests/check-ci-suite-parity.sh
@@ -173,6 +175,8 @@ pipeline {
 
                     # 7. Git whitespace validation
                     git diff --check
+                    git diff --cached --check
+                    git diff --check HEAD^1 HEAD
 
                     # Gateway HTTPS Fault Lab preflight
                     echo 'Checking Gateway Fault Lab Python syntax...'

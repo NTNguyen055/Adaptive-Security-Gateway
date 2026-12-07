@@ -97,4 +97,7 @@ docker run --rm --network none \
   manage.py test docappsystem.tests \
   --settings=docappsystem.settings_test --noinput --verbosity=1
 
+# Offline benchmark and behavioral feature regressions.
+bash "$ROOT/tests/run-research-ci.sh"
+
 printf '\nJENKINS OFFLINE REGRESSION: PASS\n'

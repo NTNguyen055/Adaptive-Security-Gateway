@@ -1,8 +1,13 @@
 # ASG benchmark lab
 
-Status: no-load State Preparation, E1 contract/inspection and client evidence
-preflight accepted locally. Live resource collectors, TLS policy, workload runner
-and pilot are not yet accepted. No workload authorization is granted by this README.
+Status: P0.7 scoped LOCAL technical acceptance with findings and limitations.
+E1, E2-L, E3-F P1 and Monitoring ON/OFF evidence are available within their
+reviewed experimental scopes. Remaining mixed-cohort experiments are deferred
+to P5. P0.8 baseline acceptance is in progress.
+
+See the [consolidated P0.7 acceptance report](../../docs/P0_7_RULE_BASED_SECURITY_BENCHMARK_ACCEPTANCE_2026-12-07.md).
+
+No workload authorization is granted by this README.
 
 ## Layout
 
@@ -13,6 +18,7 @@ tests/benchmark/
   unit/       # Python regression tests and pure JavaScript contract test
   k6/         # workload, deterministic schedule and generator configuration
   docs/       # benchmark protocol, technical contracts and runbooks
+  manifests/  # historical delivery SHA-256 manifests
 ```
 
 Keep new functional Python modules in `harness/`, tests in `unit/`, and
@@ -41,11 +47,26 @@ k6 run --no-usage-report \
     tests/benchmark/unit/test_e1_contract.js
 
 PYTHONDONTWRITEBYTECODE=1 python tests/benchmark/harness/pilot_preflight.py
+
+PYTHONDONTWRITEBYTECODE=1 \
+    python -m unittest discover \
+    -s tests/behavioral \
+    -p 'test_feature_reference.py' -v
 ```
 
-Run with no inherited workload, proxy or Compose overrides. Expected: 103 Python
-unit tests, 13 JavaScript contract tests, and read-only A/B inspection. None of
-these commands starts Docker containers or sends HTTP workload.
+Run with no inherited workload, proxy or Compose overrides.
+
+The P0.8.1 qualification at c3bccdc recorded 563 Benchmark Python tests,
+13 Behavioral Feature Reference tests and 13 E1 JavaScript contract checks.
+
+Benchmark Python and Behavioral Feature Reference regressions are mandatory
+CI suites through `tests/run-research-ci.sh`. JavaScript contract checks remain
+a separate offline manual acceptance gate.
+
+Delivery manifests are stored in `tests/benchmark/manifests/`. Verify them
+from the repository root against their corresponding source revisions.
+
+Offline regression commands do not authorize live workloads.
 
 ## Scope and isolation
 
