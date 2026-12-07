@@ -8,7 +8,7 @@
         <nav aria-label="breadcrumb animated slideInDown">
             <ol class="breadcrumb text-uppercase mb-0">
                 <li class="breadcrumb-item"><a class="text-white" href="{% url 'index' %}">Trang chủ</a></li>
-              
+
                 <li class="breadcrumb-item text-primary active" aria-current="page">Tìm kiếm lịch hẹn</li>
             </ol>
         </nav>
@@ -23,11 +23,11 @@
     <div class="container">
         <div class="row">
             <div class="col-sm-12">
-             
+
                 <div class="card-block">
                     <h4 class="sub-title">Tìm kiếm lịch hẹn </h4>
                     <form  method="GET">
-                        
+
                         {% csrf_token %}
                         <div class="form-group row">
                             <label class="col-sm-12 col-form-label">Nhập (Tên/Mã lịch hẹn)</label>
@@ -37,17 +37,17 @@
 
                             </div>
                         </div>
-                      
-                       
+
+
                     <br>
-                        <button type="submit" class="btn btn-primary btn-user btn-block">Tìm kiếm</button>    
+                        <button type="submit" class="btn btn-primary btn-user btn-block">Tìm kiếm</button>
                                 </form>
-                            
+
                 </div>
                     <br>
-                                
+
             <div class="card card-table">
-        
+
             <div class="card-body">
                 {% if messages %}
                 {% for message in messages %}
@@ -90,7 +90,7 @@
             <tbody>
                 {% for i in patient %}
             <tr>
-        
+
             <td>{{i.appointmentnumber}}</td>
             <td>{{i.fullname}}</td>
             <td>{{i.date_of_appointment}}</td>
@@ -105,23 +105,23 @@
             <a href="{% url 'viewappointmentdetails' i.id %}">
             <i class="btn btn-primary btn-block">View</i>
             </a>
-          
+
             </div>
             </td>
             </tr> {% endfor %}
-           
+
             </tbody>
             {% else %}
             {% if query %}
                 <p style="font-size: 20px;color: blue;text-align: center;">Không tìm thấy hồ sơ nào cho: "{{ query }}"</p>
-           
+
             {% endif %}
-        
+
             {% endif %}
             </table>
-           
-            
-        
+
+
+
             </div>
             </div>
             </div>
@@ -132,4 +132,3 @@
 <!-- Appointment End -->
 
 {% endblock %}
-

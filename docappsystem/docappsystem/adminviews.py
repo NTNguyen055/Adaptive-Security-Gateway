@@ -30,7 +30,7 @@ def ADMINHOME(request):
         'doctor_count':doctor_count,
         'specialization_count':specialization_count,
 
-    } 
+    }
     return render(request,'admin/adminhome.html',context)
 
 @admin_required
@@ -87,7 +87,7 @@ def DELETE_SPECIALIZATION(request, id):
 @require_safe
 def UPDATE_SPECIALIZATION(request, id):
     specialization = Specialization.objects.get(id=id)
-    
+
     context = {
          'specialization':specialization,
     }

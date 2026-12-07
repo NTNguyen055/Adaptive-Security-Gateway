@@ -121,7 +121,7 @@ pass 'Healthy loopback-only local runtime and safe security settings'
 
 # Relative paths keep curl cookie/header files portable in Windows Git Bash,
 # including when MSYS path conversion is disabled for Docker arguments.
-workdir="$(mktemp -d ./.asg-auth-e2e-XXXXXXXX)" || fail 'Cannot create a private temporary directory' 
+workdir="$(mktemp -d ./.asg-auth-e2e-XXXXXXXX)" || fail 'Cannot create a private temporary directory'
 chmod 700 "$workdir" 2>/dev/null || true
 cookies="$workdir/cookies.txt"
 headers="$workdir/headers.txt"

@@ -25,14 +25,14 @@ local PUBLIC_PATHS = {
     ["/login/"]          = true,
     ["/doLogin"]         = true,
     ["/doLogin/"]        = true,
-    ["/logout/"]         = true,  
-    ["/logout"]          = true,  
+    ["/logout/"]         = true,
+    ["/logout"]          = true,
     ["/health/"]         = true,
     ["/health"]          = true,
     ["/favicon.ico"]     = true,
-    ["/doctor/signup/"]  = true,  
-    ["/userappointment/"] = true,         
-    ["/User_SearchAppointment/"] = true,  
+    ["/doctor/signup/"]  = true,
+    ["/userappointment/"] = true,
+    ["/User_SearchAppointment/"] = true,
 }
 
 -- =============================================================================
@@ -115,7 +115,7 @@ function _M.run(ctx)
     end
 
     -- ── FORMAT CHECK ─────────────────────────────────────────
-    -- Kiểm tra định dạng nhanh bằng Regex. Chặn đứng các payload rác 
+    -- Kiểm tra định dạng nhanh bằng Regex. Chặn đứng các payload rác
     -- trước khi đưa vào hàm thư viện JWT phân tích (giúp tiết kiệm CPU).
     local m = re_match(
         auth_header,
@@ -134,15 +134,15 @@ function _M.run(ctx)
 
     local token   = m[1]
     local jwt_lib = get_libs()
-    
+
     -- [FIX NHẤT QUÁN CODEBASE]: Sử dụng SHA-256 thay cho MD5 để chuẩn hóa bảo mật
-    -- Băm (Hash) Token thành một chuỗi ngắn cố định. Tránh việc dùng toàn bộ 
+    -- Băm (Hash) Token thành một chuỗi ngắn cố định. Tránh việc dùng toàn bộ
     -- chuỗi Token dài làm Key lưu vào Cache gây lãng phí bộ nhớ (RAM).
     local sha256 = resty_sha256:new()
     sha256:update(token)
     local digest = sha256:final()
     local token_hash = str.to_hex(digest)
-    
+
     local cache      = ngx.shared.jwt_cache
 
     -- ── L1 CACHE HIT ─────────────────────────────────────────
@@ -212,8 +212,8 @@ function _M.run(ctx)
     end
 
     -- ── ALG CHECK ────────────────────────────────────────────
-    -- BẢO MẬT CORE: Ngăn chặn "Algorithm Confusion Attack". 
-    -- Hacker có thể đổi header `alg` thành "none" (bỏ qua ký) hoặc "RS256" (dùng Public Key làm Secret). 
+    -- BẢO MẬT CORE: Ngăn chặn "Algorithm Confusion Attack".
+    -- Hacker có thể đổi header `alg` thành "none" (bỏ qua ký) hoặc "RS256" (dùng Public Key làm Secret).
     -- Ép cứng kiểm tra phải là `HS256` để triệt tiêu toàn bộ rủi ro này.
     if not jwt_obj.header or jwt_obj.header.alg ~= "HS256" then
         ctx.security.jwt_alg_attack = true
@@ -295,14 +295,14 @@ function _M.run(ctx)
     -- ── REPLAY DETECTION ─────────────────────────────────────
     local replay_key = "jwt_ip:" .. token_hash
     if cache then
-        -- CHỐNG ĐÁNH CẮP TOKEN (Token Theft / XSS): Mỗi token hợp lệ được gắn 
+        -- CHỐNG ĐÁNH CẮP TOKEN (Token Theft / XSS): Mỗi token hợp lệ được gắn
         -- chặt vào IP gọi nó lần đầu. Nếu cùng một Token hợp lệ nhưng lát sau lại phát sinh từ một IP khác lạ,
         -- có nghĩa là Token đã bị đánh cắp (hack qua XSS/MITM). Khóa cứng + đẩy Risk lên 100 (Max).
         local prev_ip = cache:get(replay_key)
         if prev_ip and prev_ip ~= ip then
             ctx.security.jwt_replay = true
             -- JWT bị đánh cắp mang từ thiết bị khác sang -> Block cứng lập tức!
-            ctx.security.block      = true 
+            ctx.security.block      = true
             ctx.security.risk       = 100
             table.insert(ctx.security.signals, "jwt_replay")
             ngx.log(ngx.WARN, "[JWT] Token IP binding mismatch")
@@ -313,12 +313,12 @@ function _M.run(ctx)
     end
 
     -- ── FORWARD IDENTITY HEADERS ─────────────────────────────
-    -- Backend không cần tự verify JWT nữa. Nginx đẩy luôn thông tin User xuống 
+    -- Backend không cần tự verify JWT nữa. Nginx đẩy luôn thông tin User xuống
     -- qua Header HTTP. Rất tiện cho kiến trúc Microservices.
     ngx.req.set_header("X-User-ID", tostring(payload.user_id))
-    
+
     -- Khử trùng (Sanitize) Role để chặn đứng Header Injection
-    -- Xóa bỏ mọi ký tự lạ (chỉ giữ lại chữ, số, gạch ngang, gạch dưới) 
+    -- Xóa bỏ mọi ký tự lạ (chỉ giữ lại chữ, số, gạch ngang, gạch dưới)
     -- khỏi trường "role" để đề phòng kỹ thuật HTTP Header Injection nhắm vào Backend.
     local role = tostring(payload.role or "user"):gsub("[^%w_%-]", "")
 

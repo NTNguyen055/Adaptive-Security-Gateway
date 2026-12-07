@@ -95,21 +95,21 @@ local SQLI_PATTERN = table.concat({
     [=[^\s*(?:['"]|[+-]?[0-9]{1,10})\s*(?:or|and)\b\s+(?:(?:not\s+)?exists\s*)?\(\s*select\s+\S]=],
 }, "|")
 
--- Các mẫu nhận diện Cross-Site Scripting (XSS). Nhắm vào thẻ <script>, iframe, 
+-- Các mẫu nhận diện Cross-Site Scripting (XSS). Nhắm vào thẻ <script>, iframe,
 -- các hàm Javascript (alert, location) và các Event Handler (onload, onerror).
 local XSS_PATTERN = table.concat({
     [[<\s*script\b]],
     [[javascript\s*:]],
-    [[vbscript\s*:]],                              
-    [[on(?:error|load|click|mouseover|focus|blur|keyup|keydown|submit|change|input|resize|scroll)\s*=]], 
+    [[vbscript\s*:]],
+    [[on(?:error|load|click|mouseover|focus|blur|keyup|keydown|submit|change|input|resize|scroll)\s*=]],
     [[<\s*(?:svg|img|body|input|link|meta|object|embed|iframe|frame|base)\b[^>]*?on\w+\s*=]],
     [[<\s*iframe\b]],
     [[document\s*\.\s*(?:cookie|write|location)]],
     [[window\s*\.\s*(?:location|open)]],
-    [[(?:alert|confirm|prompt)\s*\(]],             
-    [[&#\s*x?[0-9a-f]+\s*;]],                     
-    [[\\u[0-9a-f]{4}]],                            
-    [[expression\s*\(]],                           
+    [[(?:alert|confirm|prompt)\s*\(]],
+    [[&#\s*x?[0-9a-f]+\s*;]],
+    [[\\u[0-9a-f]{4}]],
+    [[expression\s*\(]],
     [[<\s*style\b[^>]*>.*?(?:expression|javascript)]],
 }, "|")
 
@@ -295,7 +295,7 @@ local function check(value, ctx, source)
         -- ACTION CORE: Gắn cờ bị chặn lập tức khi có SQLi và đẩy điểm rủi ro
         -- thẳng lên 80 (chạm ngưỡng block của Risk Engine).
         ctx.security.waf_sqli = true
-        ctx.security.block    = true   
+        ctx.security.block    = true
         local base = 80
         -- Combination Bonus: Tăng max 100 điểm nếu nhận diện được là Bot/Scanner
         -- thực hiện cuộc tấn công này (phối hợp với module chống Bot).
@@ -304,19 +304,19 @@ local function check(value, ctx, source)
         table.insert(ctx.security.signals, "waf_sqli")
 
         ngx.log(ngx.WARN, "[WAF][SQLi] detected")
-        
+
         is_attack = true
     end
 
     -- ── XSS ──────────────────────────────────────────────────
     if checked_find(v, XSS_PATTERN, ctx) then
         ctx.security.waf_xss = true
-        ctx.security.block   = true   
+        ctx.security.block   = true
         ctx.security.risk = math_min((ctx.security.risk or 0) + 80, 100)
         table.insert(ctx.security.signals, "waf_xss")
 
         ngx.log(ngx.WARN, "[WAF][XSS] detected")
-        
+
         is_attack = true
     end
 

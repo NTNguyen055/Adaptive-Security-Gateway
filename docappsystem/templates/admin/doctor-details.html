@@ -13,10 +13,10 @@
     <li class="breadcrumb-item active">Chi tiết Bác sĩ</li>
     </ul>
     </div>
-   
+
     </div>
     </div>
-    
+
     <div class="row">
     <div class="col-sm-12">
     <div class="card card-table">
@@ -48,25 +48,25 @@
     <div class="table-responsive">
         <table class="table table-hover table-center mb-0">
             {% for i in doctorlist1 %}
-            
+
               <tr>
-                  
+
                   <th>Tên của Bác sĩ</th>
                   <td>{{i.admin.first_name}} {{i.admin.last_name}}</td>
                   <th>SĐT liên hệ</th>
                   <td>{{i.mobilenumber}}</td>
                 </tr>
                 <tr>
-                  
+
                   <th>Email liên hệ</th>
                   <td>{{i.admin.email}}</td>
                   <th>Chuyên môn</th>
                   <td>{{i.specialization_id.sname}}</td>
                 </tr>
                 <tr>
-                  
+
                   <th>Ảnh đại diện</th>
-                  
+
                   <td><img src="{{i.admin.profile_pic.url}}" width="50" height="50"></td>
                   <th>Ngày tạo tài khoản</th>
                   <td>{{i.regdate_at}}</td>

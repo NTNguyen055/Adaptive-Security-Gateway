@@ -95,7 +95,3 @@ def View_Appointment_Details(request, id):
     return HttpResponseForbidden(
         "Appointment details require identity verification."
     )
-
-
-
-
