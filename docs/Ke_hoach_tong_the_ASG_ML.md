@@ -2,14 +2,14 @@
 
 **Đề tài:** Nghiên cứu giải pháp Adaptive Security Gateway phòng chống tấn công lớp 7 dựa trên OpenResty và Machine Learning
 **English:** Research on an Adaptive Security Gateway Solution for Defending Against Layer 7 Attacks Based on OpenResty and Machine Learning
-**Phiên bản kế hoạch:** 2.8 — cập nhật ngày 07/12/2026 (GMT+7)
+**Phiên bản kế hoạch:** 2.9 — P0 research baseline freeze (07/12/2026, GMT+7)
 **Repository:** https://github.com/NTNguyen055/Adaptive-Security-Gateway
 **Nhánh phát triển:** `feature/p0-security-baseline`
 **Checkpoint source P0.6 (LOCAL):** [`6dccf966b118353081a95253d1b25956aed1d27b`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/6dccf966b118353081a95253d1b25956aed1d27b) — final LOCAL tests ngày 01/12/2026.
-**Checkpoint CI đã nghiệm thu:** `74b2ccd4a658791787b62361f34e50e8695f8b58` — Jenkins PR-29 #11 SUCCESS, artifacts verified; #10 `207da318` là evidence lịch sử.
+**Checkpoint CI đã nghiệm thu:** `ba57696354ac9f9d9f25cf680b00e4bc886c5615` — Jenkins PR-29 #12 SUCCESS, artifacts verified; #11 `74b2ccd` là evidence lịch sử. Research tag `v0.1.0-rule-based-baseline`.
 **Checkpoint P0.7.2 detector (LOCAL):** `a6bee40328e5dc839e855d2e90899fbc086fdd2f` (historical).
 **Checkpoint P0.7 source:** `a9db30f7aa22fe94f527ab7b1c746b6bbced49cb`; cleanup `b556444ef5eb50ae38e55a3c2ce2100d761cb9b0` (GitHub verified).
-**Công việc tiếp theo:** P0.8.3 owner scope acceptance → final candidate CI → P0.8.4 research tag; chuẩn bị P2 song song. Baseline Ready chưa được tuyên bố.
+**Công việc tiếp theo:** P2.1 Dataset Protocol & ground truth; P1 operational gates song song có giới hạn. Baseline Ready theo phạm vi research; chưa production ready.
 
 > **Quy tắc trạng thái:** `PASS` chỉ áp dụng cho phạm vi có bằng chứng kiểm thử; `TECHNICAL PASS (LOCAL/SHADOW/CI)` nêu rõ môi trường; `FORMAL PENDING` còn xác nhận/hồ sơ; `CODE/REPORTED` có source hoặc kết quả lịch sử chưa nghiệm thu lại; `OPEN` chưa đạt gate; `PLANNED` chưa triển khai. Feature checkpoint không đồng nghĩa đã merge `develop`/`main`, đã release production hoặc đã đạt Baseline Ready. Người thực hiện tự sửa, kiểm thử, commit, push và merge; trợ lý chỉ đọc/review GitHub.
 
@@ -31,7 +31,7 @@ Rule-Based là lớp bảo vệ độc lập; ML không là single point of fail
 
 | Giai đoạn gốc | Workstream | Trọng tâm | Trạng thái 07/12/2026 |
 |---|---|---|---|
-| GĐ1 — Rule-Based Security Baseline | P0 | Authorization, NAT-aware security, CSRF, CI, risk, WAF/privacy, benchmark | P0.1–P0.7 scoped technical acceptance; P0.8.1 complete, .2 PASS tại #11, .3 inventory PASS có giới hạn; final CI/tag OPEN |
+| GĐ1 — Rule-Based Security Baseline | P0 | Authorization, NAT-aware security, CSRF, CI, risk, WAF/privacy, benchmark | BASELINE READY (research; accepted with findings and limitations); final #12 and annotated tag verified |
 | GĐ2 — AWS Deployment & Operations | P1 | Preflight, vận hành, recovery, rollback, monitoring, chi phí | Có nền tảng source và lịch sử vận hành; cần nghiệm thu chọn lọc |
 | GĐ3 — ML Research & Hybrid | P2 + P3 + P4 | Dataset/feature → training → inference + Adaptive Decision | Có observer aggregate và reference contract; collector, dataset, model và adaptive enforcement PLANNED |
 | GĐ4 — Experiments & Thesis | P5 | E1–E5; A/B/C0/C1/D; luận văn, slide, demo | Có Rule-Based reference; comparative ML/Adaptive và deferred E3/E4 cells PLANNED |
@@ -94,7 +94,7 @@ Các báo cáo nghiệm thu là nguồn chi tiết theo từng mốc, không c�
 | P0.5 | Risk, reputation, decay/TTL, fault guard, rollback | TECHNICAL PASS LOCAL + CI | Xác nhận hồ sơ nếu còn formal pending |
 | P0.6 | WAF, privacy, telemetry | TECHNICAL PASS SCOPED LOCAL + CI; ARTIFACT PASS | Owner residual review (formal closure); docs v1.1 đã trên remote |
 | **P0.7** | **Rule-Based Security Benchmark** | **SCOPED ACCEPTANCE WITH FINDINGS AND LIMITATIONS** | WP-D reduced scope closed; mixed/repeats/E4-B deferred P5, residuals tracked at P0.8 |
-| **P0.8** | **Baseline Versioning & Acceptance** | **FINAL CANDIDATE PREPARATION** | #11 CI PASS tại `74b2ccd`; config/image inventory PASS theo scope; media cleanup, owner sign-off, final CI/tag chưa hoàn tất |
+| **P0.8** | **Baseline Versioning & Acceptance** | **COMPLETE WITH LIMITATIONS** | Final CI #12, owner acceptance, config/image inventory, rollback documentation, media tree hygiene and research tag verified |
 
 ### III.1. P0.2 — Kiến trúc và ranh giới an toàn
 
@@ -168,18 +168,20 @@ và exact revision acceptance thuộc P0.8. Không rerun accepted experiments v�
 | Bước | Công việc | Điều kiện đóng |
 |---|---|---|
 | P0.8.1 | COMPLETE: 30 Lua suites/32 invocations; 563 benchmark + 13 feature reference Python tests trong CI; 13 JS checks manual PASS | Giữ 12 Django opt-in skips và manual live labs; không chạy live benchmark trong Jenkins |
-| P0.8.2 | PASS tại `74b2ccd`/PR-29 #11: 1394 regression cases PASS, 12 skips; 17/17 Fault Lab, 12/12 observability; 142 artifacts reviewed | Final candidate sau media cleanup cần CI mới tại đúng SHA; không chuyển PASS sang SHA khác |
-| P0.8.3 | Config inventory và 4/4 Local image IDs PASS; 2/2 Local tags MATCH; 19 tracked media removals staged, 0 tracked media trong index | Owner residual scope sign-off, privacy history review và rollback limitations; không có restore proof |
-| P0.8.4 | OPEN: final candidate commit, exact-SHA CI/artifacts, approved annotated research tag; feature → develop → main theo gate riêng | Không tag SHA chưa nghiệm thu; không tự merge/release; Baseline Ready không đồng nghĩa production ready |
+| P0.8.2 | PASS tại `ba57696`/PR-29 #12: 1394 PASS, 12 skips; Fault Lab 17/17, observability 12/12, 142 artifacts reviewed | #11 là historical evidence; không chuyển PASS sang SHA khác |
+| P0.8.3 | ACCEPTED WITH LIMITATIONS: config, image inventory, rollback documentation, owner scope trailer, 0 tracked media in candidate tree | Restore, historical privacy, production provenance/rotation chưa được chứng minh |
+| P0.8.4 | COMPLETE: annotated research tag `v0.1.0-rule-based-baseline` tại `ba57696354ac9f9d9f25cf680b00e4bc886c5615`; #12 verified | Feature source freeze; merge/deploy theo gate riêng |
 
 ### III.6. Điều kiện đóng Baseline Ready
 
-- [ ] P0.1–P0.6 có hồ sơ và owner xác nhận các giới hạn; P0.7 benchmark có evidence.
-- [ ] Không còn security regression nghiêm trọng trong các contract được nghiệm thu; NAT-aware ban boundaries được bảo toàn.
-- [ ] CI mới trên revision được chốt; logs/artifacts và skip reasons rõ, không cộng trùng test counts.
-- [ ] Source SHA, config không chứa secret, image identity, benchmark protocol và baseline tag được versioned.
-- [ ] Legitimate burst và scoped dependency failure có evidence; E3 shared/distinct peer, repetitions và clock proof deferred P5 theo owner scope decision. Không coi deferred cells là PASS; HTTP status/risk không bị gán trực tiếp thành attack label.
-- [ ] Native log residual, retention, observation coverage và missingness có disposition rõ trước P2.
+- [x] P0.1–P0.6 có hồ sơ và owner xác nhận các giới hạn; P0.7 benchmark có evidence.
+- [x] Không còn security regression nghiêm trọng trong các contract được nghiệm thu; NAT-aware ban boundaries được bảo toàn.
+- [x] CI mới trên revision được chốt; logs/artifacts và skip reasons rõ, không cộng trùng test counts.
+- [x] Source SHA, config không chứa secret, image identity, benchmark protocol và baseline tag được versioned.
+- [x] Legitimate burst và scoped dependency failure có evidence; E3 shared/distinct peer, repetitions và clock proof deferred P5 theo owner scope decision. Không coi deferred cells là PASS; HTTP status/risk không bị gán trực tiếp thành attack label.
+- [x] Native log residual, retention, observation coverage và missingness có disposition rõ trước P2.
+
+Research scope only: các ô trên xác nhận evidence và disposition theo phạm vi đã duyệt; không xác nhận production restore, full attack effectiveness hoặc deferred experiments đã PASS.
 
 ## IV. GIAI ĐOẠN 2 — P1: AWS VẬN HÀNH & KHẢ NĂNG PHỤC HỒI
 
@@ -367,9 +369,9 @@ Bản gốc của logs/artifacts được lưu theo quyền truy cập và reten
 
 | Ưu tiên | Hành động | Trạng thái/đầu ra |
 |---|---|---|
-| Ngay | P0.8.3 owner residual sign-off, media cleanup và final candidate commit | Config/image inventories PASS theo scope; owner decision pending |
-| Tiếp theo | P0.8.2 final candidate revalidation: Jenkins/PR checks và artifacts | #11 PASS tại `74b2ccd`; final candidate CI OPEN |
-| Sau đó | P0.8.4 exact-SHA research tag và PR workflow | OPEN; không tự động production release |
+| Ngay | P2.1 Dataset Protocol, ground truth độc lập và privacy | NEXT; chưa thu thập/training dataset khi contract chưa duyệt |
+| Tiếp theo | P2 collector, feature schema, missingness và group/time split | PLANNED; không đưa raw native logs hoặc restricted archives vào ML |
+| Sau đó | P2 Dataset Ready gates → P3 model training/evaluation | PLANNED; không dùng locked holdout để tuning |
 | Song song có giới hạn | P1 production guardrails/recovery và P2 collector/data protocol | PARTIAL/PLANNED; không trì hoãn toàn bộ P2 do AWS |
 | Khi Dataset Ready | P3 model training/validation/test | PLANNED |
 | Khi Model Ready | P4 hybrid/adaptive policy + fallback | PLANNED |
@@ -390,5 +392,6 @@ Bản gốc của logs/artifacts được lưu theo quyền truy cập và reten
 | v2.6 | 04/12/2026 | Cập nhật protocol/pilot v1, P0.7.2 LOCAL technical acceptance WITH FINDINGS, remediation/holdout, live corrected acceptance và predecessor v2; chuyển NEXT sang P0.7.3 preparation, giữ authorization gate và lịch 5 tuần |
 | v2.7 | 07/12/2026 | P0.7 unified report và cleanup; scoped closure E3-F, deferred mixed/repeats/E4-B sang P5; P0.8.1 IN PROGRESS, giữ final CI/residual/version gates |
 | v2.8 | 07/12/2026 | Jenkins #11 scoped CI/artifact PASS; Development config/image inventory, media index remediation, rollback and residual review; final candidate CI/owner/tag gates OPEN |
+| v2.9 | 07/12/2026 | Final Jenkins #12/artifacts PASS, owner acceptance and research tag verified; P0 scoped closure, P2.1 NEXT; P1/P5 residual gates retained |
 
-**Quyết định hiện tại:** P0.7 scoped acceptance with findings and limitations. P0.8 final candidate preparation; xem [P0.8 Security Baseline Acceptance](P0_8_SECURITY_BASELINE_ACCEPTANCE_2026-12-07.md). Giữ WAF-EVAL-02/03, FE-01–04/07, LOG-03, OBS-01, provenance, backup/restore và experimental limitations trong risk register. Owner scope acceptance được ghi bằng commit trailer `Owner-Research-Scope: accepted-with-limitations` nếu owner phê duyệt. Chưa Baseline Ready cho đến final exact-SHA CI/tag; chưa production acceptance, trained model hoặc research validated.
+**Quyết định hiện tại:** P0 BASELINE READY theo research scope, accepted with findings and limitations. Frozen `ba57696354ac9f9d9f25cf680b00e4bc886c5615` / `v0.1.0-rule-based-baseline`; [P0.8 Security Baseline Acceptance](P0_8_SECURITY_BASELINE_ACCEPTANCE_2026-12-07.md). Giữ WAF-EVAL-02/03, FE-01–04/07, LOG-03, OBS-01, provenance, backup/restore và experimental limitations. P2.1 NEXT; P1 operational gates riêng; chưa production acceptance, trained model hoặc research validated.

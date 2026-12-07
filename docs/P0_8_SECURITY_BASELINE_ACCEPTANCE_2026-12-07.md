@@ -1,15 +1,14 @@
 # P0.8 — Security Baseline Acceptance
 
 - Ngày review: 07/12/2026.
-- Trạng thái: DRAFT — P0.8.1 static/qualification PASS; P0.8.2 scoped CI/artifact review PASS;
-  P0.8.3 configuration and rollback inventory PASS (scoped); privacy remediation staged;
-  owner acceptance and final candidate CI pending; P0.8.4 versioning OPEN.
+- Trạng thái: ACCEPTED WITH FINDINGS AND LIMITATIONS — BASELINE READY (research).
 - CI-accepted predecessor: `74b2ccd4a658791787b62361f34e50e8695f8b58` (Jenkins #11).
-- Final candidate: the subsequent commit containing media cleanup and this report/roadmap;
-  exact SHA and fresh CI evidence to be recorded after commit. No final tag yet.
+- Frozen source: `ba57696354ac9f9d9f25cf680b00e4bc886c5615` (Jenkins #12).
+- Annotated research tag: `v0.1.0-rule-based-baseline`; tag object `406a6eeb7c40f41b56da6bc729bc845ccf89057b`.
+- Tag target verified against Local and origin; production release is not authorized.
 - PR: [#29](https://github.com/NTNguyen055/Adaptive-Security-Gateway/pull/29), feature → develop;
   base observed `5d805d81ae35d077da490d69837b739fd64eead9`, open, mergeable, not merged.
-- Jenkins: [PR-29 #11](https://jenkins-datn.duckdns.org/job/asg-multibranch/job/PR-29/11/display/redirect).
+- Jenkins: [PR-29 #12](https://jenkins-datn.duckdns.org/job/asg-multibranch/job/PR-29/12/display/redirect) (final); [#11](https://jenkins-datn.duckdns.org/job/asg-multibranch/job/PR-29/11/display/redirect) (predecessor).
 - Scope: Rule-Based research baseline; no production, AWS, ML, or release acceptance implied.
 
 ## 1. Predecessor and CI integration
@@ -27,7 +26,7 @@ limits. Discovery floors are 32 modules/563 cases and 1 module/13 cases; skips a
 CI success demonstrates this execution path completed for the reviewed checkout, not continuous
 attestation or proof of every possible input. JavaScript/native scheduler/live benchmarks remain manual.
 
-## 2. P0.8.2 — CI status and artifact identity
+## 2. P0.8.2 — Historical predecessor CI and artifact identity (#11)
 
 Jenkins UI supplied by owner: SUCCESS, 5m09s. GitHub read-only API independently returned 13 completed
 check runs (7 success, 6 skipped), plus Jenkins `pr-head` success (14 total, 8 successful).
@@ -117,7 +116,7 @@ real Django business-flow acceptance, recovery under load, or ML fallback eviden
 Archive contains native log context, lab IP/path Redis keys and generated configuration. Keep raw ZIP
 restricted outside Git and ML ingestion. CRC/hash verification is not proof of full privacy.
 
-## 3. P0.8.3 — Baseline acceptance gates (IN PROGRESS)
+## 3. P0.8.3 — Baseline acceptance gates (SCOPED ACCEPTANCE)
 
 | Gate / finding | Required disposition |
 |---|---|
@@ -131,8 +130,8 @@ restricted outside Git and ML ingestion. CRC/hash verification is not proof of f
 | Owner | Accept residual scope for research baseline explicitly; distinguish technical acceptance from formal sign-off |
 
 Historical P0.2–P0.7 reports retain detailed evidence and scope. New CI does not eliminate known residuals.
-P0.8.4 remains OPEN until reviewed source, configuration, evidence, rollback and version/tag are agreed.
-No tag, merge, deployment, GitHub mutation or additional benchmark was performed during review.
+Final candidate and tag acceptance are recorded in section 8; residual limits remain in force.
+The reviewer performed no GitHub mutation, deployment or additional benchmark; the owner created the research tag.
 
 
 ## 4. P0.8.3.2 — Non-secret configuration inventory (07/12/2026)
@@ -186,15 +185,16 @@ of disk quotas, retention duration or absence of private data.
 | Development, observed | `sha256:55f75aadd97eaf6cf3d24f0bebfd02dc3c6b81d73666f5f5f98e853091327901` | `sha256:565033e94352cd0548b806809fd0d1caa72c53369d69207241a258107fa4f8c3` |
 | P0.7 qualified benchmark | `sha256:779a86cee7a090a3f42dabb4292ae1322b407efa0343262a91614706972d66ea` | `sha256:00337adb9644f51e6a39b1c747b7eedb4733b0baa59cc22ff0556acc39b89d64` |
 | P0.8 Jenkins #11 | `sha256:35fcfc065329ed252d70590281f4020cd1442eea6472bf2e8c95ddfb7db88369` | `sha256:1d913a4d738ddd1ce490e3ac5ab718c2cf4a446c2b63c1ef7a8d8cd3dbc1ba66` |
+| P0.8 Jenkins #12 | `sha256:52337d6c9153d1bb46d4b2856036179fc98d7647edcbab5dc93d63ba54dc06a6` | `sha256:8c54e216bf7ab99d381c9aa1ae46e51faef5726252e4b97a694efbbb0b543779` |
 
-These are three distinct pairs, not interchangeable. CI post actions attempt to remove CI image tags;
+These are four distinct pairs, not interchangeable. CI post actions attempt to remove CI image tags;
 recorded image identity is not a retained rollback artifact. No image/source equivalence across
 these scopes is asserted. Local availability and revision labels were subsequently inventoried
 in section 6; empty Development revision labels remain a provenance limitation.
 
-## 5. P0.8.3.1 — Residual and privacy disposition proposal
+## 5. P0.8.3.1 — Owner-accepted residual and privacy disposition
 
-| Finding | Disposition proposed; owner approval pending | Follow-up |
+| Finding | Disposition accepted for research scope | Follow-up |
 |---|---|---|
 | WAF-EVAL-02/03 | Retain measured 4 SQLi + 8 XSS false negatives; no universal detector claim | P2/P5, defense in depth; independent test not tuning target |
 | FE-01–04 | Historical scoped remediation accepted; residual DOM/exposure review, not universal closure | P1 before production use; re-evaluate untrusted inputs |
@@ -203,7 +203,7 @@ in section 6; empty Development revision labels remain a provenance limitation.
 | EXP-01 / E3 mixed/repeats | Owner already approved deferral of remaining mixed/repeat cells; clock/topology proof still missing | P5 matched design, no retrospective proof |
 | CI exclusions | 12 real-Redis opt-in methods; E1 JS 13 checks manual PASS; scheduler/live tests manual | Retain evidence scopes; no blanket CI claim |
 | Credentials / AWS | Rotation, actual production config and restore not established | P1 before exposure/deploy; rotate any exposed credentials promptly |
-| BASE-PRIV-01 | 19 paths removed from Git index; 0 tracked media remain; commit/remote verification pending | Owner verifies authorized local copies and provenance; historical exposure remains a separate review |
+| BASE-PRIV-01 | 19 paths removed; final GitHub tree at `ba57696` has 0 tracked media; historical exposure remains separate | Owner verifies authorized local copies and provenance; historical exposure remains a separate review |
 
 Read-only GitHub tree review at `74b2ccd` found 19 tracked blob paths under
 `docappsystem/media/media/profile_pic/`. No images were opened; filenames and sizes alone cannot
@@ -222,7 +222,7 @@ removing paths in a subsequent commit alone does not erase prior copies or Git h
 Operator output at `74b2ccd` records `git rm -r --cached` on the 19 tracked profile-media paths.
 All 19 removals are staged, with no source-code modification; subsequent `git ls-files --
 docappsystem/media/` count is 0. Staged whitespace check emitted no errors. The updated P0.8
-report is untracked at this point. This is an index-level remediation, not yet a remote commit.
+report is untracked at this point. This historical index-level remediation was subsequently committed and verified in the GitHub tree at `ba57696`.
 The command preserves working files by design; file presence, provenance and authorized backups
 were not independently inspected. Do not infer erasure of historic Git objects or copies.
 
@@ -263,7 +263,7 @@ this scoped research source freeze.
 
 ## 7. P0.8.3.4 — Owner acceptance and final candidate
 
-Proposed scope: research Rule-Based baseline only, retaining all findings and exclusions in this
+Accepted scope: research Rule-Based baseline only, retaining all findings and exclusions in this
 report and historical P0.1–P0.7 reports. P0.5/P0.6 formal residual acknowledgment is included in
 this consolidated owner gate, not represented as historical test reruns. In particular:
 
@@ -275,34 +275,82 @@ this consolidated owner gate, not represented as historical test reruns. In part
   The owner retains authorized data and reviews any real personal media/history separately.
 - No feature flags or policy thresholds are changed by this acceptance.
 
-Owner decision is pending unless the operator explicitly approves the above scope and records
-`Owner-Research-Scope: accepted-with-limitations` in the final candidate commit message. This
+Owner acceptance is recorded by the commit trailer
+`Owner-Research-Scope: accepted-with-limitations` in `ba57696`, verified on GitHub. This
 acceptance is not approval to expose data, deploy production, or enable additional workload.
 
-## 8. P0.8.4 — Final versioning (OPEN)
+## 8. P0.8.4 — Final candidate CI, evidence and version freeze
 
-The new candidate contains the 19 media index deletions, this consolidated report and roadmap v2.8.
-Verify exact staged scope and whitespace, then commit and push the feature branch without force.
-Check the committed tree has no `docappsystem/media/` files. Run one fresh Jenkins PR-29 build for
-the new candidate (reuse an automatic build if already triggered). Verify checkout SHA, all required
-stages, expected skips, research regression counts, source/image receipts and fault artifacts.
-Jenkins #11 is retained as predecessor evidence only. No need to rerun P0.7 or Local qualification.
+Final candidate `ba57696354ac9f9d9f25cf680b00e4bc886c5615` contains exactly 19 media deletions and two documentation
+changes. Owner scope approval is recorded in the commit message. Read-only GitHub tree review
+confirmed zero tracked files under `docappsystem/media/`; historic Git objects are unaffected.
+Jenkins PR-29 #12 SUCCESS was reported by the owner and confirmed through GitHub at this SHA.
+13 completed check runs (7 successful, 6 expected skipped) and one successful Jenkins status
+produce 8 successful / 6 skipped checks overall. PR #29 was open and mergeable at review;
+production publishing, migration and deployment were skipped.
 
-Proposed annotated research tag: `v0.1.0-rule-based-baseline`. Check naming and absence of collision;
-create only after owner acceptance and exact-candidate CI/artifact verification. Point the tag to
-that tested SHA, not an unrelated later documentation commit or a mutable branch. Record final
-CI receipt and limitations in tag annotation and subsequently synchronize the documentation if needed.
-Do not infer that a later documentation-only commit has the same CI result. Feature PR #29 remains
-open until the owner chooses merge; no main merge or production release is approved by this report.
+### 8.1. Final CI evidence identity
 
-| Gate | Current disposition |
+`BuildArtifacts(3).zip` (byte-identical SHA-256 to `BuildArtifacts(2).zip`), 281664 bytes,
+142 files, 1125387 uncompressed bytes; CRC PASS, duplicate names 0. Both source receipts match
+`ba57696354ac9f9d9f25cf680b00e4bc886c5615`. The ZIP was read without executing archive content.
+
+| Evidence | SHA-256 |
 |---|---|
-| P0.8.1 | COMPLETE; CI wiring exercised in #11 |
-| P0.8.2 | PASS for predecessor `74b2ccd`; final candidate revalidation pending |
-| P0.8.3.1 | Residual review documented; owner scope acknowledgment pending |
-| P0.8.3.2 | Scoped non-secret configuration inventory PASS |
-| P0.8.3.3 | Scoped image inventory PASS; documented rollback, no restore proof |
-| BASE-PRIV-01 | Remediated in index; final tree and historical privacy review separate |
-| P0.8.3.4 | Owner decision and candidate commit pending |
-| P0.8.4 | OPEN; fresh CI, final exact SHA and approved tag pending |
-| Baseline Ready | NOT YET DECLARED |
+| ZIP | `2d79036e8338b8dcd481e86c5a1e1c9a17abee9186adc85efab2494dd9ef5b9c` |
+| Unit log | `bc880c7a7839ca14785da91343a5ca5e9b880474ba7a6dfd8bb1cad0d59a5db0` |
+| Fault manifest | `ee008aa231f14e42c27cb35e926cd08b5086b4fbf72344e870765e0d2f5cbfe1` |
+| Fault summary | `a4a7987e330d95ca7f2f97174007878a5cd3b8b9145bb84f7aa07d0f042ef99d` |
+| Fault runner log | `34ef0068708703e157d92f397b4e0c35f63c6cb144f715c306c886406e46b695` |
+| Source receipt | `d5cfd3821c7eef3984f25d90340f7b54bb97261873b9db523eb07b0578a73775` |
+
+Fault lab `asg-fault-lab-4477a4359062`; archive directory
+`archive/gateway-fault-lab-results-ci-Jy9z5wuw/`. App and Gateway IDs in section 4.1;
+Redis ID unchanged from #11. App ID matches unit log and manifest. All 17 recorded Gateway
+file fingerprints and the fixture/runner/mock-backend hashes match #11; runner reports
+image/source match PASS. This is receipt consistency, not independent OCI extraction or a
+registry digest. Archive hashes fingerprint the received copy, not authenticated signatures.
+
+### 8.2. Final regression and fault verification
+
+| Suite | PASS | Skip | Fail/error |
+|---|---:|---:|---:|
+| Gateway, 30 suites / 32 invocations | 699 | 0 | 0 |
+| Django in-memory | 119 | 12 | 0 |
+| Benchmark Python | 563 | 0 | 0 |
+| Behavioral Feature Reference | 13 | 0 | 0 |
+| Total | 1394 | 12 | 0 |
+
+Lua totals independently summed from 32 invocation summaries; Python suite results and both
+research/offline PASS markers reviewed. The same exclusions as #11 apply, including 13 manual
+JavaScript checks (not counted in CI). Fault Lab 17/17: raw HTTP statuses match summary
+(5 HTTP 200, 10 HTTP 503, 1 HTTP 403, 1 HTTP 429). Reported upstream delta 1 for admissions,
+0 for denials. All 12 denial IDs uniquely correlate with header, summary, observability and
+terminal records; schema v3, null risk score and empty upstream time. Matching decision,
+total decision and HTTP status counter deltas independently recomputed as +1 for each denial.
+Metric errors 0 in both snapshots. Risk histogram absent in both snapshots for every denial;
+no inference that an observed numeric series is zero. Runner reports no error and cleanup PASS.
+No new live inspection, production restore, attack efficacy or load benchmark is claimed.
+Raw archives remain restricted outside Git and are not ML training data.
+
+### 8.3. Version identity and final disposition
+
+- Annotated research tag: `v0.1.0-rule-based-baseline`.
+- Tag object: `406a6eeb7c40f41b56da6bc729bc845ccf89057b`; peeled commit: `ba57696354ac9f9d9f25cf680b00e4bc886c5615`.
+- Local tag object and target matched origin's tag refs before documentation finalization.
+- This documentation update is a later record of the frozen revision, not a new CI claim.
+  Do not move the tag to a later documentation commit or treat a branch merge as tested at #12.
+- Preserve historical media/privacy review, LOG-03, all P0.7 findings and deferred experiments.
+  Production operations and restore gates remain P1; actual peer/clock/mixed experiments remain P5.
+
+| Gate | Disposition |
+|---|---|
+| P0.8.1 | COMPLETE; offline coverage validated and integrated |
+| P0.8.2 | PASS at #11 and final exact candidate #12 |
+| P0.8.3 | ACCEPTED WITH LIMITATIONS; owner trailer, scoped config/image inventory, documented rollback |
+| BASE-PRIV-01 | 0 tracked media in candidate tree; historical privacy separate |
+| P0.8.4 | COMPLETE for research source freeze; annotated tag verified |
+| Baseline Ready | DECLARED FOR RESEARCH SCOPE ONLY |
+
+Next: P2.1 Dataset Protocol and independent ground truth; P1 operational gates separately.
+No production release, model validation, adaptive enforcement or full E3 experimental claim.
