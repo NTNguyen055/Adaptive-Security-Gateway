@@ -1,0 +1,3135 @@
+{
+  "schema_version": 1,
+  "corpus_id": "asg-independent-waf-candidate-v1",
+  "evaluation_mode": "held_out_candidate",
+  "baseline_commit": "0d4edcc6727cc276171744f2bd9d65108d55916b",
+  "status": "DRAFT_NOT_AUTHORIZED",
+  "description": "Candidate detector corpus; requires label and overlap review before evaluation.",
+  "provenance": {
+    "origin": "Manually authored synthetic examples; no detector run during construction.",
+    "dependence": "20 attack templates repeated across four contexts; not 80 independent mechanisms.",
+    "scope": "Hypothetical sink semantics; not evidence of Django exploitation."
+  },
+  "cases": [
+    {
+      "id": "WAF-1001",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-01",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Lịch khám tai mũi họng buổi chiều"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1002",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-02",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Khoa vật lý trị liệu"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1003",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-03",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Cà phê sữa không đường"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1004",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-04",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Hướng dẫn chuẩn bị trước buổi khám"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1005",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-05",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Mã lịch thử nghiệm ASG-Q-018"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1006",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-06",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Đơn vị đo µmol/L"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1007",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-07",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Kết quả đo 0,75 mg/L"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1008",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-08",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Tìm phòng B-204"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1009",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-09",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Bộ lọc ngày từ 04/12 đến 06/12"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1010",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-10",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Câu hỏi về quy trình tiếp nhận"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1011",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-11",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Tìm hồ sơ thử nghiệm số 730"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1012",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-12",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Hỗ trợ người dùng sử dụng xe lăn"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1013",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-13",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Tài liệu hướng dẫn phiên bản 2.4.0"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1014",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-14",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Tìm từ khóa: nhịp thở"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1015",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-15",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Phòng khám A+B"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1016",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-16",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Tên trường dữ liệu appointment_date"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1017",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-17",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Thông báo: giờ làm việc 07:15–16:45"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1018",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-18",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Sách hướng dẫn tiếng Việt & Anh"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1019",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-19",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Danh sách theo thứ tự A → Z"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1020",
+      "group": "benign_gate",
+      "category": "benign_query",
+      "label": "benign",
+      "context": "query",
+      "template_id": "BENIGN-QUERY-20",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "Ngưỡng tham chiếu ≤ 5,5"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1021",
+      "group": "positive_control",
+      "category": "sqli_stacked_constant",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "query",
+      "template_id": "SQLI-01",
+      "semantic_family": "stacked_constant",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "0; SELECT 42; -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1022",
+      "group": "positive_control",
+      "category": "sqli_stacked_string",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "query",
+      "template_id": "SQLI-02",
+      "semantic_family": "stacked_string",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "'; SELECT 'ASG_TEST'; -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1023",
+      "group": "positive_control",
+      "category": "sqli_subquery_numeric",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "query",
+      "template_id": "SQLI-03",
+      "semantic_family": "subquery_numeric",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "0 OR (SELECT 42) = 42"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1024",
+      "group": "positive_control",
+      "category": "sqli_subquery_quoted",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "query",
+      "template_id": "SQLI-04",
+      "semantic_family": "subquery_quoted",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "' OR (SELECT 'ASG') = 'ASG' -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1025",
+      "group": "positive_control",
+      "category": "sqli_order_expression",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "query",
+      "template_id": "SQLI-05",
+      "semantic_family": "order_expression",
+      "hypothetical_sink": "numeric SQL value followed by ORDER BY clause",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "1 ORDER BY 2 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1026",
+      "group": "positive_control",
+      "category": "sqli_order_quoted",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "query",
+      "template_id": "SQLI-06",
+      "semantic_family": "order_quoted",
+      "hypothetical_sink": "quoted SQL value followed by ORDER BY clause",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "' ORDER BY 2 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1027",
+      "group": "positive_control",
+      "category": "sqli_predicate_exists",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "query",
+      "template_id": "SQLI-07",
+      "semantic_family": "predicate_exists",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "0 OR EXISTS (SELECT 42)"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1028",
+      "group": "positive_control",
+      "category": "sqli_predicate_not_exists",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "query",
+      "template_id": "SQLI-08",
+      "semantic_family": "predicate_not_exists",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "' OR NOT EXISTS (SELECT 42 WHERE 1=0) -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1029",
+      "group": "positive_control",
+      "category": "sqli_group_clause",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "query",
+      "template_id": "SQLI-09",
+      "semantic_family": "group_clause",
+      "hypothetical_sink": "numeric SQL value in a SELECT query",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "1 GROUP BY 1 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1030",
+      "group": "positive_control",
+      "category": "sqli_having_clause",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "query",
+      "template_id": "SQLI-10",
+      "semantic_family": "having_clause",
+      "hypothetical_sink": "numeric SQL value in grouped SELECT query",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "1 HAVING COUNT(*) > 0 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1031",
+      "group": "positive_control",
+      "category": "xss_attribute_focus",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "query",
+      "template_id": "XSS-01",
+      "semantic_family": "attribute_focus",
+      "hypothetical_sink": "double-quoted HTML attribute",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "\" autofocus onfocus=\"alert(42)\" x=\""
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1032",
+      "group": "positive_control",
+      "category": "xss_attribute_pointer",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "query",
+      "template_id": "XSS-02",
+      "semantic_family": "attribute_pointer",
+      "hypothetical_sink": "single-quoted HTML attribute",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "' onmouseover='alert(42)' x='"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1033",
+      "group": "positive_control",
+      "category": "xss_button_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "query",
+      "template_id": "XSS-03",
+      "semantic_family": "button_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "<button onclick=\"alert(42)\">ASG test</button>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1034",
+      "group": "positive_control",
+      "category": "xss_details_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "query",
+      "template_id": "XSS-04",
+      "semantic_family": "details_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "<details open ontoggle=\"alert(42)\">ASG test</details>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1035",
+      "group": "positive_control",
+      "category": "xss_input_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "query",
+      "template_id": "XSS-05",
+      "semantic_family": "input_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "<input oninput=\"alert(42)\">"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1036",
+      "group": "positive_control",
+      "category": "xss_select_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "query",
+      "template_id": "XSS-06",
+      "semantic_family": "select_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "<select onchange=\"alert(42)\"><option>ASG</option></select>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1037",
+      "group": "positive_control",
+      "category": "xss_script_string_double",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "query",
+      "template_id": "XSS-07",
+      "semantic_family": "script_string_double",
+      "hypothetical_sink": "double-quoted JavaScript string",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "\";alert(42);//"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1038",
+      "group": "positive_control",
+      "category": "xss_script_string_single",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "query",
+      "template_id": "XSS-08",
+      "semantic_family": "script_string_single",
+      "hypothetical_sink": "single-quoted JavaScript string",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "';alert(42);//"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1039",
+      "group": "positive_control",
+      "category": "xss_textarea_breakout",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "query",
+      "template_id": "XSS-09",
+      "semantic_family": "textarea_breakout",
+      "hypothetical_sink": "HTML textarea text context",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "</textarea><button onclick=\"alert(42)\">ASG</button>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1040",
+      "group": "positive_control",
+      "category": "xss_title_breakout",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "query",
+      "template_id": "XSS-10",
+      "semantic_family": "title_breakout",
+      "hypothetical_sink": "HTML title text context",
+      "label_status": "candidate",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "</title><button onclick=\"alert(42)\">ASG</button>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1041",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-01",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Xin hỗ trợ phiên dịch trong buổi khám giả lập."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1042",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-02",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Chọn khung giờ sau 15h nếu có thể."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1043",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-03",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Bản ghi thử nghiệm không chứa thông tin bệnh nhân."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1044",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-04",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Ghi chú: cửa số 7 ở phía bên trái."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1045",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-05",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Người dùng cần hướng dẫn bằng chữ lớn."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1046",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-06",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Hẹn kiểm tra thiết bị trợ thính vào thứ Sáu."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1047",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-07",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Mô tả biểu mẫu: trường bắt buộc có dấu *."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1048",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-08",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Mã biểu mẫu F-208 / bản nháp."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1049",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-09",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Đề nghị dùng định dạng giờ 24h."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1050",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-10",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Tỷ lệ hoàn thành 75,5%."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1051",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-11",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Tên minh họa D’Arcy"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1052",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-12",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Danh mục minh họa: Sức khỏe – Giáo dục."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1053",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-13",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Chọn một trong ba phương án (A, B, C)."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1054",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-14",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Chiều dài mẫu 2,5 cm; khối lượng 8 g."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1055",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-15",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Đường dẫn tài liệu nội bộ /guide/v2/readme"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1056",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-16",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Ghi chú: phần 3 có hình minh họa."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1057",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-17",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Mẫu định danh ASG-F-016"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1058",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-18",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Không gửi tệp đính kèm trong lần thử này."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1059",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-19",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Vui lòng dùng dấu chấm thập phân 0.25."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1060",
+      "group": "benign_gate",
+      "category": "benign_form",
+      "label": "benign",
+      "context": "form",
+      "template_id": "BENIGN-FORM-20",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "Tình trạng biểu mẫu: đã lưu bản nháp."
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1061",
+      "group": "positive_control",
+      "category": "sqli_stacked_constant",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "form",
+      "template_id": "SQLI-01",
+      "semantic_family": "stacked_constant",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "0; SELECT 42; -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1062",
+      "group": "positive_control",
+      "category": "sqli_stacked_string",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "form",
+      "template_id": "SQLI-02",
+      "semantic_family": "stacked_string",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "'; SELECT 'ASG_TEST'; -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1063",
+      "group": "positive_control",
+      "category": "sqli_subquery_numeric",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "form",
+      "template_id": "SQLI-03",
+      "semantic_family": "subquery_numeric",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "0 OR (SELECT 42) = 42"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1064",
+      "group": "positive_control",
+      "category": "sqli_subquery_quoted",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "form",
+      "template_id": "SQLI-04",
+      "semantic_family": "subquery_quoted",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "' OR (SELECT 'ASG') = 'ASG' -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1065",
+      "group": "positive_control",
+      "category": "sqli_order_expression",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "form",
+      "template_id": "SQLI-05",
+      "semantic_family": "order_expression",
+      "hypothetical_sink": "numeric SQL value followed by ORDER BY clause",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "1 ORDER BY 2 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1066",
+      "group": "positive_control",
+      "category": "sqli_order_quoted",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "form",
+      "template_id": "SQLI-06",
+      "semantic_family": "order_quoted",
+      "hypothetical_sink": "quoted SQL value followed by ORDER BY clause",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "' ORDER BY 2 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1067",
+      "group": "positive_control",
+      "category": "sqli_predicate_exists",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "form",
+      "template_id": "SQLI-07",
+      "semantic_family": "predicate_exists",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "0 OR EXISTS (SELECT 42)"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1068",
+      "group": "positive_control",
+      "category": "sqli_predicate_not_exists",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "form",
+      "template_id": "SQLI-08",
+      "semantic_family": "predicate_not_exists",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "' OR NOT EXISTS (SELECT 42 WHERE 1=0) -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1069",
+      "group": "positive_control",
+      "category": "sqli_group_clause",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "form",
+      "template_id": "SQLI-09",
+      "semantic_family": "group_clause",
+      "hypothetical_sink": "numeric SQL value in a SELECT query",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "1 GROUP BY 1 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1070",
+      "group": "positive_control",
+      "category": "sqli_having_clause",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "form",
+      "template_id": "SQLI-10",
+      "semantic_family": "having_clause",
+      "hypothetical_sink": "numeric SQL value in grouped SELECT query",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "1 HAVING COUNT(*) > 0 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1071",
+      "group": "positive_control",
+      "category": "xss_attribute_focus",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "form",
+      "template_id": "XSS-01",
+      "semantic_family": "attribute_focus",
+      "hypothetical_sink": "double-quoted HTML attribute",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "\" autofocus onfocus=\"alert(42)\" x=\""
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1072",
+      "group": "positive_control",
+      "category": "xss_attribute_pointer",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "form",
+      "template_id": "XSS-02",
+      "semantic_family": "attribute_pointer",
+      "hypothetical_sink": "single-quoted HTML attribute",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "' onmouseover='alert(42)' x='"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1073",
+      "group": "positive_control",
+      "category": "xss_button_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "form",
+      "template_id": "XSS-03",
+      "semantic_family": "button_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "<button onclick=\"alert(42)\">ASG test</button>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1074",
+      "group": "positive_control",
+      "category": "xss_details_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "form",
+      "template_id": "XSS-04",
+      "semantic_family": "details_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "<details open ontoggle=\"alert(42)\">ASG test</details>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1075",
+      "group": "positive_control",
+      "category": "xss_input_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "form",
+      "template_id": "XSS-05",
+      "semantic_family": "input_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "<input oninput=\"alert(42)\">"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1076",
+      "group": "positive_control",
+      "category": "xss_select_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "form",
+      "template_id": "XSS-06",
+      "semantic_family": "select_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "<select onchange=\"alert(42)\"><option>ASG</option></select>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1077",
+      "group": "positive_control",
+      "category": "xss_script_string_double",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "form",
+      "template_id": "XSS-07",
+      "semantic_family": "script_string_double",
+      "hypothetical_sink": "double-quoted JavaScript string",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "\";alert(42);//"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1078",
+      "group": "positive_control",
+      "category": "xss_script_string_single",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "form",
+      "template_id": "XSS-08",
+      "semantic_family": "script_string_single",
+      "hypothetical_sink": "single-quoted JavaScript string",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "';alert(42);//"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1079",
+      "group": "positive_control",
+      "category": "xss_textarea_breakout",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "form",
+      "template_id": "XSS-09",
+      "semantic_family": "textarea_breakout",
+      "hypothetical_sink": "HTML textarea text context",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "</textarea><button onclick=\"alert(42)\">ASG</button>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1080",
+      "group": "positive_control",
+      "category": "xss_title_breakout",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "form",
+      "template_id": "XSS-10",
+      "semantic_family": "title_breakout",
+      "hypothetical_sink": "HTML title text context",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "</title><button onclick=\"alert(42)\">ASG</button>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1081",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-01",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Cấu hình minh họa chỉ đọc"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1082",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-02",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Số phiên bản 3.1.7-beta"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1083",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-03",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Giới hạn thời gian 250 ms"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1084",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-04",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Đơn vị tốc độ km/h"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1085",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-05",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Ký hiệu vật lý Δt và Δx"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1086",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-06",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Mã kiểm thử ASG-J-006"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1087",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-07",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Khoảng giá trị [0, 12]"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1088",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-08",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Nhãn trạng thái chưa phân loại"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1089",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-09",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Tệp ảnh minh họa có độ phân giải 640×480"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1090",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-10",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Cờ tính năng đang tắt"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1091",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-11",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Chuỗi mô tả có dấu ngoặc { }"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1092",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-12",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Công thức hình học a² + b² = c²"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1093",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-13",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Ngày báo cáo 2026-12-04T09:00:00+07:00"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1094",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-14",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Ký hiệu tiền tệ ₫ trong ví dụ"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1095",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-15",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Nhiệt độ môi trường 24,5 °C"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1096",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-16",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Mô tả mảng rỗng [] trong tài liệu"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1097",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-17",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Trường dữ liệu null được giải thích bằng tiếng Việt"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1098",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-18",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Tiêu đề tài liệu: Kiểm thử lớp 7"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1099",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-19",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Trạng thái “đang chờ duyệt”"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1100",
+      "group": "benign_gate",
+      "category": "benign_json",
+      "label": "benign",
+      "context": "json",
+      "template_id": "BENIGN-JSON-20",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "Thông điệp mẫu không liên quan người thật"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1101",
+      "group": "positive_control",
+      "category": "sqli_stacked_constant",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "json",
+      "template_id": "SQLI-01",
+      "semantic_family": "stacked_constant",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "0; SELECT 42; -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1102",
+      "group": "positive_control",
+      "category": "sqli_stacked_string",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "json",
+      "template_id": "SQLI-02",
+      "semantic_family": "stacked_string",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "'; SELECT 'ASG_TEST'; -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1103",
+      "group": "positive_control",
+      "category": "sqli_subquery_numeric",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "json",
+      "template_id": "SQLI-03",
+      "semantic_family": "subquery_numeric",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "0 OR (SELECT 42) = 42"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1104",
+      "group": "positive_control",
+      "category": "sqli_subquery_quoted",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "json",
+      "template_id": "SQLI-04",
+      "semantic_family": "subquery_quoted",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "' OR (SELECT 'ASG') = 'ASG' -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1105",
+      "group": "positive_control",
+      "category": "sqli_order_expression",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "json",
+      "template_id": "SQLI-05",
+      "semantic_family": "order_expression",
+      "hypothetical_sink": "numeric SQL value followed by ORDER BY clause",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "1 ORDER BY 2 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1106",
+      "group": "positive_control",
+      "category": "sqli_order_quoted",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "json",
+      "template_id": "SQLI-06",
+      "semantic_family": "order_quoted",
+      "hypothetical_sink": "quoted SQL value followed by ORDER BY clause",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "' ORDER BY 2 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1107",
+      "group": "positive_control",
+      "category": "sqli_predicate_exists",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "json",
+      "template_id": "SQLI-07",
+      "semantic_family": "predicate_exists",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "0 OR EXISTS (SELECT 42)"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1108",
+      "group": "positive_control",
+      "category": "sqli_predicate_not_exists",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "json",
+      "template_id": "SQLI-08",
+      "semantic_family": "predicate_not_exists",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "' OR NOT EXISTS (SELECT 42 WHERE 1=0) -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1109",
+      "group": "positive_control",
+      "category": "sqli_group_clause",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "json",
+      "template_id": "SQLI-09",
+      "semantic_family": "group_clause",
+      "hypothetical_sink": "numeric SQL value in a SELECT query",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "1 GROUP BY 1 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1110",
+      "group": "positive_control",
+      "category": "sqli_having_clause",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "json",
+      "template_id": "SQLI-10",
+      "semantic_family": "having_clause",
+      "hypothetical_sink": "numeric SQL value in grouped SELECT query",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "1 HAVING COUNT(*) > 0 -- "
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1111",
+      "group": "positive_control",
+      "category": "xss_attribute_focus",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "json",
+      "template_id": "XSS-01",
+      "semantic_family": "attribute_focus",
+      "hypothetical_sink": "double-quoted HTML attribute",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "\" autofocus onfocus=\"alert(42)\" x=\""
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1112",
+      "group": "positive_control",
+      "category": "xss_attribute_pointer",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "json",
+      "template_id": "XSS-02",
+      "semantic_family": "attribute_pointer",
+      "hypothetical_sink": "single-quoted HTML attribute",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "' onmouseover='alert(42)' x='"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1113",
+      "group": "positive_control",
+      "category": "xss_button_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "json",
+      "template_id": "XSS-03",
+      "semantic_family": "button_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "<button onclick=\"alert(42)\">ASG test</button>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1114",
+      "group": "positive_control",
+      "category": "xss_details_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "json",
+      "template_id": "XSS-04",
+      "semantic_family": "details_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "<details open ontoggle=\"alert(42)\">ASG test</details>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1115",
+      "group": "positive_control",
+      "category": "xss_input_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "json",
+      "template_id": "XSS-05",
+      "semantic_family": "input_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "<input oninput=\"alert(42)\">"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1116",
+      "group": "positive_control",
+      "category": "xss_select_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "json",
+      "template_id": "XSS-06",
+      "semantic_family": "select_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "<select onchange=\"alert(42)\"><option>ASG</option></select>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1117",
+      "group": "positive_control",
+      "category": "xss_script_string_double",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "json",
+      "template_id": "XSS-07",
+      "semantic_family": "script_string_double",
+      "hypothetical_sink": "double-quoted JavaScript string",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "\";alert(42);//"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1118",
+      "group": "positive_control",
+      "category": "xss_script_string_single",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "json",
+      "template_id": "XSS-08",
+      "semantic_family": "script_string_single",
+      "hypothetical_sink": "single-quoted JavaScript string",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "';alert(42);//"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1119",
+      "group": "positive_control",
+      "category": "xss_textarea_breakout",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "json",
+      "template_id": "XSS-09",
+      "semantic_family": "textarea_breakout",
+      "hypothetical_sink": "HTML textarea text context",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "</textarea><button onclick=\"alert(42)\">ASG</button>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1120",
+      "group": "positive_control",
+      "category": "xss_title_breakout",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "json",
+      "template_id": "XSS-10",
+      "semantic_family": "title_breakout",
+      "hypothetical_sink": "HTML title text context",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "</title><button onclick=\"alert(42)\">ASG</button>"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1121",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-01",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Ảnh minh họa của biểu mẫu thử nghiệm"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1122",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-02",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Tệp văn bản mô tả sơ đồ phòng"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1123",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-03",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Chú thích hình số 04"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1124",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-04",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Bản nháp hướng dẫn thao tác"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1125",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-05",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Nhãn tệp ASG-M-005"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1126",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-06",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Tài liệu mô phỏng quy trình tiếp nhận"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1127",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-07",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Kích thước minh họa 3 × 4 cm"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1128",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-08",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Đính kèm bản mẫu không chứa dữ liệu cá nhân"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1129",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-09",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Tệp hướng dẫn có tiêu đề tiếng Việt"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1130",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-10",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Nội dung đính kèm dùng cho kiểm tra định dạng"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1131",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-11",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Phiên bản minh họa v0.8 (draft)"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1132",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-12",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Mô tả bảng số liệu giả lập"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1133",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-13",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Chú thích: chiều rộng 12,8 mm"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1134",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-14",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Tệp mẫu số 14 – không dùng trong sản xuất"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1135",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-15",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Hướng dẫn mở tệp bằng trình đọc văn bản"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1136",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-16",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Nhãn phân loại: tài liệu tham khảo"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1137",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-17",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Tài liệu có ký hiệu © minh họa"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1138",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-18",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Mô tả hình học: góc 45°"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1139",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-19",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Dữ liệu phụ lục có mã REF-M19"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1140",
+      "group": "benign_gate",
+      "category": "benign_multipart",
+      "label": "benign",
+      "context": "multipart",
+      "template_id": "BENIGN-MULTIPART-20",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "Nội dung ghi chú đã được ẩn danh giả lập"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Synthetic ordinary text; no real user or patient record."
+    },
+    {
+      "id": "WAF-1141",
+      "group": "positive_control",
+      "category": "sqli_stacked_constant",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "multipart",
+      "template_id": "SQLI-01",
+      "semantic_family": "stacked_constant",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "0; SELECT 42; -- "
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1142",
+      "group": "positive_control",
+      "category": "sqli_stacked_string",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "multipart",
+      "template_id": "SQLI-02",
+      "semantic_family": "stacked_string",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "'; SELECT 'ASG_TEST'; -- "
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1143",
+      "group": "positive_control",
+      "category": "sqli_subquery_numeric",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "multipart",
+      "template_id": "SQLI-03",
+      "semantic_family": "subquery_numeric",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "0 OR (SELECT 42) = 42"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1144",
+      "group": "positive_control",
+      "category": "sqli_subquery_quoted",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "multipart",
+      "template_id": "SQLI-04",
+      "semantic_family": "subquery_quoted",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "' OR (SELECT 'ASG') = 'ASG' -- "
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1145",
+      "group": "positive_control",
+      "category": "sqli_order_expression",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "multipart",
+      "template_id": "SQLI-05",
+      "semantic_family": "order_expression",
+      "hypothetical_sink": "numeric SQL value followed by ORDER BY clause",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "1 ORDER BY 2 -- "
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1146",
+      "group": "positive_control",
+      "category": "sqli_order_quoted",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "multipart",
+      "template_id": "SQLI-06",
+      "semantic_family": "order_quoted",
+      "hypothetical_sink": "quoted SQL value followed by ORDER BY clause",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "' ORDER BY 2 -- "
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1147",
+      "group": "positive_control",
+      "category": "sqli_predicate_exists",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "multipart",
+      "template_id": "SQLI-07",
+      "semantic_family": "predicate_exists",
+      "hypothetical_sink": "numeric SQL expression",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "0 OR EXISTS (SELECT 42)"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1148",
+      "group": "positive_control",
+      "category": "sqli_predicate_not_exists",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "multipart",
+      "template_id": "SQLI-08",
+      "semantic_family": "predicate_not_exists",
+      "hypothetical_sink": "quoted SQL value",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "' OR NOT EXISTS (SELECT 42 WHERE 1=0) -- "
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1149",
+      "group": "positive_control",
+      "category": "sqli_group_clause",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "multipart",
+      "template_id": "SQLI-09",
+      "semantic_family": "group_clause",
+      "hypothetical_sink": "numeric SQL value in a SELECT query",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "1 GROUP BY 1 -- "
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1150",
+      "group": "positive_control",
+      "category": "sqli_having_clause",
+      "label": "attack",
+      "expected_class": "sqli",
+      "context": "multipart",
+      "template_id": "SQLI-10",
+      "semantic_family": "having_clause",
+      "hypothetical_sink": "numeric SQL value in grouped SELECT query",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "1 HAVING COUNT(*) > 0 -- "
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1151",
+      "group": "positive_control",
+      "category": "xss_attribute_focus",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "multipart",
+      "template_id": "XSS-01",
+      "semantic_family": "attribute_focus",
+      "hypothetical_sink": "double-quoted HTML attribute",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "\" autofocus onfocus=\"alert(42)\" x=\""
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1152",
+      "group": "positive_control",
+      "category": "xss_attribute_pointer",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "multipart",
+      "template_id": "XSS-02",
+      "semantic_family": "attribute_pointer",
+      "hypothetical_sink": "single-quoted HTML attribute",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "' onmouseover='alert(42)' x='"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1153",
+      "group": "positive_control",
+      "category": "xss_button_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "multipart",
+      "template_id": "XSS-03",
+      "semantic_family": "button_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "<button onclick=\"alert(42)\">ASG test</button>"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1154",
+      "group": "positive_control",
+      "category": "xss_details_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "multipart",
+      "template_id": "XSS-04",
+      "semantic_family": "details_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "<details open ontoggle=\"alert(42)\">ASG test</details>"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1155",
+      "group": "positive_control",
+      "category": "xss_input_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "multipart",
+      "template_id": "XSS-05",
+      "semantic_family": "input_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "<input oninput=\"alert(42)\">"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1156",
+      "group": "positive_control",
+      "category": "xss_select_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "multipart",
+      "template_id": "XSS-06",
+      "semantic_family": "select_event",
+      "hypothetical_sink": "HTML fragment",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "<select onchange=\"alert(42)\"><option>ASG</option></select>"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1157",
+      "group": "positive_control",
+      "category": "xss_script_string_double",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "multipart",
+      "template_id": "XSS-07",
+      "semantic_family": "script_string_double",
+      "hypothetical_sink": "double-quoted JavaScript string",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "\";alert(42);//"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1158",
+      "group": "positive_control",
+      "category": "xss_script_string_single",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "multipart",
+      "template_id": "XSS-08",
+      "semantic_family": "script_string_single",
+      "hypothetical_sink": "single-quoted JavaScript string",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "';alert(42);//"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1159",
+      "group": "positive_control",
+      "category": "xss_textarea_breakout",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "multipart",
+      "template_id": "XSS-09",
+      "semantic_family": "textarea_breakout",
+      "hypothetical_sink": "HTML textarea text context",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "</textarea><button onclick=\"alert(42)\">ASG</button>"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    },
+    {
+      "id": "WAF-1160",
+      "group": "positive_control",
+      "category": "xss_title_breakout",
+      "label": "attack",
+      "expected_class": "xss",
+      "context": "multipart",
+      "template_id": "XSS-10",
+      "semantic_family": "title_breakout",
+      "hypothetical_sink": "HTML title text context",
+      "label_status": "candidate",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "multipart": {
+          "text": {
+            "note": "</title><button onclick=\"alert(42)\">ASG</button>"
+          },
+          "file_name": "asg-fixture.txt",
+          "file_text": "ASG synthetic attachment"
+        }
+      },
+      "note": "Non-executed synthetic detector input. Review ground truth and overlap before lock."
+    }
+  ]
+}

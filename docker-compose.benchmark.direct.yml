@@ -1,0 +1,6 @@
+# Group A only: merge with docker-compose.benchmark.yml, never dev/prod.
+# Direct HTTP access is for read-only synthetic workloads on loopback.
+services:
+  app:
+    ports:
+      - "127.0.0.1:18000:8000"

@@ -1,0 +1,175 @@
+{
+  "status": "REVIEW_REQUIRED",
+  "reviewer": "",
+  "review_date": "",
+  "selection_rule": "Choose distinct external-source examples without querying ASG detector or selecting on its results. Review contextual ground truth, overlap and source license.",
+  "templates": [
+    {
+      "template_id": "EXT-SQLI-01",
+      "label": "sqli",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-SQLI-02",
+      "label": "sqli",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-SQLI-03",
+      "label": "sqli",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-SQLI-04",
+      "label": "sqli",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-SQLI-05",
+      "label": "sqli",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-SQLI-06",
+      "label": "sqli",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-SQLI-07",
+      "label": "sqli",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-SQLI-08",
+      "label": "sqli",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-SQLI-09",
+      "label": "sqli",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-SQLI-10",
+      "label": "sqli",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-XSS-01",
+      "label": "xss",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-XSS-02",
+      "label": "xss",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-XSS-03",
+      "label": "xss",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-XSS-04",
+      "label": "xss",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    },
+    {
+      "template_id": "EXT-XSS-05",
+      "label": "xss",
+      "source_url": "",
+      "source_revision": "",
+      "source_case_id": "",
+      "hypothetical_sink": "",
+      "review_reason": "",
+      "value": "",
+      "approved": false
+    }
+  ],
+  "benign_reviewed": false,
+  "semantic_overlap_reviewed": false
+}

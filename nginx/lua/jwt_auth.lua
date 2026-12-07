@@ -46,6 +46,10 @@ local function is_web_route(uri)
     return re_find(uri, WEB_PREFIXES_PATTERN, "ijo") ~= nil
 end
 
+function _M.requires_jwt(uri)
+    return not (PUBLIC_PATHS[uri] or is_web_route(uri))
+end
+
 local MAX_REPLAY_TTL = 3600  -- 1 giờ
 local INVALID_TTL    = 60    -- Giảm thời gian cache Token lỗi xuống 60s để tiết kiệm RAM
 
@@ -60,7 +64,7 @@ function _M.run(ctx)
     local uri = ngx.var.uri
 
     -- Public endpoints và Web routes sử dụng Django Session.
-    if PUBLIC_PATHS[uri] or is_web_route(uri) then
+    if not _M.requires_jwt(uri) then
         ctx.security = ctx.security or {}
         ctx.security.jwt_public_path = true
         return
@@ -106,7 +110,7 @@ function _M.run(ctx)
         ctx.security.risk = math_min((ctx.security.risk or 0) + base, 100)
         table.insert(ctx.security.signals, "jwt_missing")
 
-        ngx.log(ngx.WARN, "[JWT] Missing ip=", ip, " uri=", uri)
+        ngx.log(ngx.WARN, "[JWT] Missing token")
         return
     end
 
@@ -124,7 +128,7 @@ function _M.run(ctx)
         ctx.security.block         = true
         ctx.security.risk = math_min((ctx.security.risk or 0) + 80, 100)
         table.insert(ctx.security.signals, "jwt_malformed")
-        ngx.log(ngx.WARN, "[JWT] Malformed header ip=", ip)
+        ngx.log(ngx.WARN, "[JWT] Malformed authorization header")
         return
     end
 
@@ -166,13 +170,7 @@ function _M.run(ctx)
                         "jwt_replay"
                     )
 
-                    ngx.log(
-                        ngx.WARN,
-                        "[JWT] Cached token IP mismatch ip=",
-                        ip,
-                        " expected_ip=",
-                        bound_ip
-                    )
+                    ngx.log(ngx.WARN, "[JWT] Cached token IP mismatch")
 
                     return
                 end
@@ -222,7 +220,7 @@ function _M.run(ctx)
         ctx.security.block          = true
         ctx.security.risk = math_min((ctx.security.risk or 0) + 80, 100)
         table.insert(ctx.security.signals, "jwt_alg_attack")
-        ngx.log(ngx.WARN, "[JWT] Alg attack ip=", ip, " alg=", tostring(jwt_obj.header and jwt_obj.header.alg))
+        ngx.log(ngx.WARN, "[JWT] Disallowed algorithm")
         if cache then cache:set(token_hash, 2, INVALID_TTL) end
         return
     end
@@ -237,7 +235,7 @@ function _M.run(ctx)
         ctx.security.block       = true
         ctx.security.risk = math_min((ctx.security.risk or 0) + 80, 100)
         table.insert(ctx.security.signals, "jwt_invalid")
-        ngx.log(ngx.WARN, "[JWT] Invalid signature ip=", ip, " reason=", tostring(jwt_obj and jwt_obj.reason))
+        ngx.log(ngx.WARN, "[JWT] Invalid signature")
         if cache then cache:set(token_hash, 2, INVALID_TTL) end
         return
     end
@@ -269,7 +267,7 @@ function _M.run(ctx)
         ctx.security.block       = true
         ctx.security.risk = math_min((ctx.security.risk or 0) + 80, 100)
         table.insert(ctx.security.signals, "jwt_expired")
-        ngx.log(ngx.WARN, "[JWT] Expired ip=", ip, " expired_ago=", math.abs(ttl), "s")
+        ngx.log(ngx.WARN, "[JWT] Expired token")
         return
     end
 
@@ -307,7 +305,7 @@ function _M.run(ctx)
             ctx.security.block      = true 
             ctx.security.risk       = 100
             table.insert(ctx.security.signals, "jwt_replay")
-            ngx.log(ngx.WARN, "[JWT] Replay detected (STOLEN TOKEN!) ip=", ip, " prev_ip=", prev_ip, " user_id=", payload.user_id)
+            ngx.log(ngx.WARN, "[JWT] Token IP binding mismatch")
             return
         else
             cache:set(replay_key, ip, math.min(ttl, MAX_REPLAY_TTL))

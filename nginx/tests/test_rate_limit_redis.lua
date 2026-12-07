@@ -8,27 +8,32 @@ local original_getenv = os.getenv
 
 -- Make the expected limit/window deterministic even when a local .env differs.
 os.getenv = function(name)
-    if name == "REDIS_RATE_LIMIT" then return "30" end
-    if name == "REDIS_RL_WINDOW" then return "60" end
+    if name == "REDIS_RATE_LIMIT" then
+        return "30"
+    end
+    if name == "REDIS_RL_WINDOW" then
+        return "60"
+    end
     return original_getenv(name)
 end
 
 local function eq(actual, expected, label)
     if actual ~= expected then
-        error((label or "value") .. ": expected " .. tostring(expected)
-            .. ", got " .. tostring(actual), 2)
+        error((label or "value") .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual), 2)
     end
 end
 
 local function contains(values, wanted)
     for _, v in ipairs(values or {}) do
-        if v == wanted then return true end
+        if v == wanted then
+            return true
+        end
     end
     return false
 end
 
 local function run_case(name, config, verify)
-    local state = {evals = {}, init_calls = 0, pooled = 0, closed = 0, db = nil}
+    local state = { evals = {}, init_calls = 0, pooled = 0, closed = 0, db = nil }
     local red = {}
 
     function red:init_pipeline()
@@ -37,8 +42,12 @@ local function run_case(name, config, verify)
 
     function red:eval(script, nkeys, k1, k2, now, window)
         table.insert(state.evals, {
-            script = script, nkeys = nkeys, key = k1,
-            sequence_key = k2, now = now, window = window,
+            script = script,
+            nkeys = nkeys,
+            key = k1,
+            sequence_key = k2,
+            now = now,
+            window = window,
         })
     end
 
@@ -56,7 +65,9 @@ local function run_case(name, config, verify)
     package.loaded["redis_helper"] = {
         get_redis = function(db)
             state.db = db
-            if config.connection_error then return nil, "simulated connection refused" end
+            if config.connection_error then
+                return nil, "simulated connection refused"
+            end
             return red
         end,
         close = function(connection)
@@ -73,13 +84,17 @@ local function run_case(name, config, verify)
             realip_remote_addr = "198.51.100.24",
             uri = "/test-resource/",
         },
-        now = function() return 123.456 end,
+        now = function()
+            return 123.456
+        end,
         log = function(...) end,
     }
     _G.metric_blocked = nil
 
     local chunk, load_error = loadfile(source)
-    if not chunk then error("Cannot load source: " .. tostring(load_error)) end
+    if not chunk then
+        error("Cannot load source: " .. tostring(load_error))
+    end
     local module = chunk()
     local ctx = {
         security = {
@@ -95,7 +110,7 @@ end
 local cases = {
     {
         "healthy pipeline uses two unique-member scripts and passes",
-        {replies = {5, 4}},
+        { replies = { 5, 4 } },
         function(ctx, state)
             eq(state.db, 0, "Redis database")
             eq(state.init_calls, 1, "pipeline count")
@@ -107,8 +122,14 @@ local cases = {
             eq(state.evals[2].sequence_key, "rrl:198.51.100.24:/test-resource/:seq", "URI seq key")
             eq(state.evals[1].now, 123456, "milliseconds")
             eq(state.evals[1].window, 60, "window seconds")
-            assert(state.evals[1].script:find("redis.call('INCR', seq_key)", 1, true), "missing unique-member sequence")
-            assert(state.evals[1].script:find("redis.call('PEXPIRE', seq_key, window_ms)", 1, true), "missing sequence TTL")
+            assert(
+                state.evals[1].script:find("redis.call('INCR', seq_key)", 1, true),
+                "missing unique-member sequence"
+            )
+            assert(
+                state.evals[1].script:find("redis.call('PEXPIRE', seq_key, window_ms)", 1, true),
+                "missing sequence TTL"
+            )
             assert(not ctx.security.block, "normal request should not be blocked")
             assert(not ctx.security.redis_rl_error, "healthy response marked as error")
             eq(state.pooled, 1, "pooled connections")
@@ -117,23 +138,21 @@ local cases = {
     },
     {
         "near-limit traffic warns without increasing risk",
-        {replies = {22, 5}, initial_risk = 17},
+        { replies = { 22, 5 }, initial_risk = 17 },
         function(ctx, state)
             eq(ctx.security.redis_rate_warn, true, "warning flag")
             eq(ctx.security.risk, 17, "warning must not increase risk")
 
-            assert(not ctx.security.block,
-                "near-limit traffic must not be blocked")
+            assert(not ctx.security.block, "near-limit traffic must not be blocked")
 
-            assert(contains(ctx.security.signals, "redis_rate_warn"),
-                "warning signal missing")
+            assert(contains(ctx.security.signals, "redis_rate_warn"), "warning signal missing")
 
             eq(state.pooled, 1, "pooled Redis connection")
         end,
     },
     {
         "over-limit Redis counts trigger a request block",
-        {replies = {31, 22}},
+        { replies = { 31, 22 } },
         function(ctx, state)
             eq(ctx.security.redis_rate_exceeded, true, "rate-exceeded flag")
             eq(ctx.security.block, true, "request block flag")
@@ -143,7 +162,7 @@ local cases = {
     },
     {
         "Redis connection outage does not punish client IP",
-        {connection_error = true, initial_risk = 17},
+        { connection_error = true, initial_risk = 17 },
         function(ctx, state)
             eq(ctx.security.redis_rl_fail, true, "Redis outage signal")
             eq(ctx.security.risk, 17, "risk must not increase because Redis is down")
@@ -155,7 +174,7 @@ local cases = {
     },
     {
         "whole pipeline failure is not interpreted as zero counts",
-        {transport_error = true},
+        { transport_error = true },
         function(ctx, state)
             eq(ctx.security.redis_rl_error, true, "pipeline error flag")
             eq(ctx.security.risk, 0, "risk increment on infrastructure failure")
@@ -166,7 +185,7 @@ local cases = {
     },
     {
         "one failed EVAL reply is not interpreted as zero counts",
-        {replies = {{false, "ERR simulated script failure"}, 4}},
+        { replies = { { false, "ERR simulated script failure" }, 4 } },
         function(ctx, state)
             eq(ctx.security.redis_rl_error, true, "EVAL error flag")
             eq(ctx.security.risk, 0, "risk increment on EVAL failure")
@@ -176,7 +195,7 @@ local cases = {
     },
     {
         "wrong-type replies are rejected instead of coerced",
-        {replies = {"5", 4}},
+        { replies = { "5", 4 } },
         function(ctx, state)
             eq(ctx.security.redis_rl_error, true, "reply type validation")
             assert(not ctx.security.redis_rate_exceeded, "invalid reply called over-limit")
@@ -197,5 +216,14 @@ for _, case in ipairs(cases) do
 end
 
 os.getenv = original_getenv
-print(string.format("Redis Rate Limiter mock tests: %d passed, %d failed, %d total", passed, failed, passed + failed))
-if failed > 0 then os.exit(1) end
+print(
+    string.format(
+        "Redis Rate Limiter mock tests: %d passed, %d failed, %d total",
+        passed,
+        failed,
+        passed + failed
+    )
+)
+if failed > 0 then
+    os.exit(1)
+end
