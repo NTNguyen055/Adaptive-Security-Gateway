@@ -63,12 +63,23 @@ COPY lua/ /usr/local/openresty/nginx/lua/
 # Giao quyền sở hữu thư mục log và config cho user gateway (non-root)
 # Nginx master process vẫn cần bind port 80/443 nên phải chạy root ở init,
 # nhưng worker processes sẽ chạy dưới user 'gateway' (được cấu hình trong nginx.conf)
-RUN chown -R gateway:gateway /usr/local/openresty/nginx/logs \
+RUN chown root:gateway /usr/local/openresty/nginx/logs \
     && chown -R gateway:gateway /usr/local/openresty/nginx/lua \
-    && chmod -R 755 /usr/local/openresty/nginx/logs \
+    && chmod 0750 /usr/local/openresty/nginx/logs \
+    && touch /usr/local/openresty/nginx/logs/security.v2.json.log \
+    && chown gateway:gateway /usr/local/openresty/nginx/logs/security.v2.json.log \
+    && chmod 0640 /usr/local/openresty/nginx/logs/security.v2.json.log \
     && chmod 644 /usr/local/openresty/nginx/conf/nginx.conf \
     && chmod -R 644 /usr/local/openresty/nginx/lua/ \
     && find /usr/local/openresty/nginx/lua/ -type d -exec chmod 755 {} \;
+
+# ================= RESTRICTED SECURITY AUDIT =================
+RUN mkdir -p /var/log/asg-audit \
+    && chown root:gateway /var/log/asg-audit \
+    && chmod 0750 /var/log/asg-audit \
+    && touch /var/log/asg-audit/security.events.json.log \
+    && chown gateway:gateway /var/log/asg-audit/security.events.json.log \
+    && chmod 0640 /var/log/asg-audit/security.events.json.log
 
 # ================= PORT =================
 EXPOSE 80 443 9145

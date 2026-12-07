@@ -87,7 +87,7 @@ function _M.run(ctx)
     local res, err = geo.lookup(ip)
 
     if not res then
-        ngx.log(ngx.ERR, "[GEO] lookup failed ip=", ip, " err=", err or "unknown")
+        ngx.log(ngx.ERR, "[GEO] lookup failed")
         ctx.security.geo_lookup_fail = true
         return
     end
@@ -191,14 +191,9 @@ function _M.run(ctx)
 
     ngx.log(
         ngx.WARN,
-        "[GEO] BLOCK country=",
-        country,
-        " ip=",
-        ip,
-        " risk_add=",
-        risk_add,
-        " multiplier=",
-        multiplier
+        "[GEO] BLOCK",
+        " risk_add=", risk_add,
+        " multiplier=", multiplier
     )
 end
 

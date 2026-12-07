@@ -1,0 +1,505 @@
+{
+  "schema_version": 1,
+  "corpus_id": "asg-p0.6-attack-v1",
+  "evaluation_mode": "attack_only",
+  "baseline_commit": "71eafdf7503d5af21cd541f63487eef492a2e5cc",
+  "description": "Frozen synthetic attack fixtures for detector-level regression; not representative traffic.",
+  "cases": [
+    {
+      "id": "WAF-101",
+      "group": "positive_control",
+      "category": "sqli_query_boolean",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "' OR 1=1 -- "
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-102",
+      "group": "positive_control",
+      "category": "sqli_form_boolean",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "' AND 1=1 -- "
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-103",
+      "group": "positive_control",
+      "category": "sqli_json_boolean",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "' OR 1=1 # "
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-104",
+      "group": "positive_control",
+      "category": "sqli_raw_boolean",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "raw": "' OR 1=1"
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-105",
+      "group": "positive_control",
+      "category": "sqli_query_union",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "' UNION SELECT NULL -- "
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-106",
+      "group": "positive_control",
+      "category": "sqli_form_union",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "' UNION SELECT 1"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-107",
+      "group": "positive_control",
+      "category": "sqli_json_union",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "' UNION SELECT NULL # "
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-108",
+      "group": "positive_control",
+      "category": "sqli_header_union",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "headers": {
+          "referer": "' UNION SELECT 1 -- "
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-109",
+      "group": "positive_control",
+      "category": "sqli_query_boolean",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "' OR '1'='1'"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-110",
+      "group": "positive_control",
+      "category": "sqli_form_boolean",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "' AND '1'='1'"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-111",
+      "group": "positive_control",
+      "category": "sqli_json_nested_boolean",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "fixture": {
+            "notes": [
+              "synthetic",
+              "' OR 1=1 -- "
+            ]
+          }
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-112",
+      "group": "positive_control",
+      "category": "sqli_query_repeated_union",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": [
+            "synthetic",
+            "' UNION SELECT NULL"
+          ]
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-113",
+      "group": "positive_control",
+      "category": "sqli_raw_union",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "raw": "' UNION SELECT NULL # "
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-114",
+      "group": "positive_control",
+      "category": "sqli_header_boolean",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "headers": {
+          "referer": "' OR 1=1 # "
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-115",
+      "group": "positive_control",
+      "category": "sqli_form_boolean",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "' OR 2=2 -- "
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-116",
+      "group": "positive_control",
+      "category": "sqli_json_boolean",
+      "label": "attack",
+      "expected_class": "sqli",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "' OR 2=2"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-117",
+      "group": "positive_control",
+      "category": "xss_query_script",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "<script>alert(1)</script>"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-118",
+      "group": "positive_control",
+      "category": "xss_form_script",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "<script>alert(1)</script>"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-119",
+      "group": "positive_control",
+      "category": "xss_json_script",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "<script>alert(1)</script>"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-120",
+      "group": "positive_control",
+      "category": "xss_raw_script",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "raw": "<script>alert(1)</script>"
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-121",
+      "group": "positive_control",
+      "category": "xss_header_script",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "headers": {
+          "referer": "<script>alert(1)</script>"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-122",
+      "group": "positive_control",
+      "category": "xss_query_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "<img src=x onerror=alert(1)>"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-123",
+      "group": "positive_control",
+      "category": "xss_form_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "<svg onload=alert(1)>"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-124",
+      "group": "positive_control",
+      "category": "xss_json_nested_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "fixture": {
+            "notes": [
+              "synthetic",
+              "<img src=x onerror=alert(1)>"
+            ]
+          }
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-125",
+      "group": "positive_control",
+      "category": "xss_query_repeated_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": [
+            "synthetic",
+            "<svg onload=alert(1)>"
+          ]
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-126",
+      "group": "positive_control",
+      "category": "xss_header_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "headers": {
+          "referer": "<img src=x onerror=alert(1)>"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-127",
+      "group": "positive_control",
+      "category": "xss_raw_event",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "raw": "<svg onload=alert(1)>"
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-128",
+      "group": "positive_control",
+      "category": "xss_form_script_uri",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "form": {
+          "note": "javascript:alert(1)"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-129",
+      "group": "positive_control",
+      "category": "xss_json_script_uri",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "note": "javascript:alert(1)"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-130",
+      "group": "positive_control",
+      "category": "xss_query_script_uri",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "GET",
+        "uri": "/waf-fixture/",
+        "query": {
+          "q": "javascript:alert(1)"
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-131",
+      "group": "positive_control",
+      "category": "xss_json_nested_script",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "json": {
+          "fixture": {
+            "notes": [
+              "synthetic",
+              "<script>alert(1)</script>"
+            ]
+          }
+        }
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    },
+    {
+      "id": "WAF-132",
+      "group": "positive_control",
+      "category": "xss_raw_script",
+      "label": "attack",
+      "expected_class": "xss",
+      "request": {
+        "method": "POST",
+        "uri": "/waf-fixture/",
+        "raw": "<SCRIPT>alert(1)</SCRIPT>"
+      },
+      "note": "Synthetic detector fixture only; no backend or browser execution."
+    }
+  ],
+  "limitations": [
+    "Query and form maps represent already-parsed inputs.",
+    "Repeated inputs test request surfaces, not independent attack families.",
+    "No backend or browser execution."
+  ]
+}

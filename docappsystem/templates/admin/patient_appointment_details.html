@@ -13,10 +13,10 @@
     <li class="breadcrumb-item active">Xem lịch hẹn</li>
     </ul>
     </div>
-    
+
     </div>
     </div>
-    
+
     <div class="row">
     <div class="col-sm-12">
     <div class="card card-table">
@@ -46,32 +46,32 @@
         {% endfor %}
        {% endif %}
     <div class="table-responsive">
-    <table class="table table-hover table-center mb-0 datatable">
+    <table class="table table-hover table-center mb-0">
       {% for i in patientdetails %}
       <tr><label style="font-size: medium;text-align: center;">Mã lịch hẹn: {{i.appointmentnumber}}</label></tr>
         <tr>
-            
+
             <th>Tên bệnh nhân</th>
             <td>{{i.fullname}}</td>
             <th>SĐT bệnh nhân</th>
             <td>{{i.mobilenumber}}</td>
           </tr>
           <tr>
-            
+
             <th>Email bệnh nhân</th>
             <td>{{i.email}}</td>
             <th>Ngày hẹn</th>
             <td>{{i.date_of_appointment}}</td>
           </tr>
           <tr>
-            
+
             <th>Giờ hẹn</th>
             <td>{{i.time_of_appointment}}</td>
             <th>Tin nhắn của bệnh nhân</th>
             <td>{{i.additional_msg}}</td>
           </tr>
           <tr>
-                              
+
             {% if i.status == '0' %}
             <th>Nhận xét của Bác sĩ</th>
             <td>Chưa được cập nhật</td>
@@ -79,7 +79,7 @@
             <tr>
             <th>Nhận xét của Bác sĩ</th>
             <td>{{ i.remark}}</td>{% endif %}
-            
+
               {% if i.status == '0' %}
               <th>Trạng thái</th>
               <td>Chưa được cập nhật</td>
@@ -87,7 +87,7 @@
               <th>Trạng thái</th>
               <td>{{ i.status}}</td> {% endif %}
               </tr>
-          
+
               <tr>
                 {% if i.status == 'Completed' %}
                 <th>Đơn thuốc theo toa</th>
@@ -106,13 +106,13 @@
                   </tr>
     </table>
     {% endfor %}
- 
-    
+
+
               </div>
-            
-              
+
+
                         </div>
-    
+
 
     </div>
     </div>

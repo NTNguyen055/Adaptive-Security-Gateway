@@ -15,15 +15,15 @@
     <li class="breadcrumb-item active">Tìm kiếm lịch hẹn</li>
     </ul>
     </div>
-    
+
     </div>
     </div>
-    
+
     <div class="row">
     <div class="col-sm-12">
         <div class="card-block">
             <form  method="GET">
-                
+
                 {% csrf_token %}
                 <div class="form-group row">
                     <label class="col-sm-4 col-form-label">Tìm kiếm (Tên/Mã lịch hẹn)</label>
@@ -31,11 +31,11 @@
                         <input type="text" id="query" name="query" class="form-control" required="">
                     </div>
                 </div>
-               
-             
-                <button type="submit" class="btn btn-primary btn-user btn-block">Đồng ý</button>    
+
+
+                <button type="submit" class="btn btn-primary btn-user btn-block">Đồng ý</button>
                         </form>
-                    
+
                         </div>
     <div class="card card-table">
 
@@ -65,7 +65,7 @@
         {% endfor %}
        {% endif %}
     <div class="table-responsive">
-    <table class="table table-hover table-center mb-0 datatable">
+    <table class="table table-hover table-center mb-0">
     <thead>
     <tr>
         {% if patient %}
@@ -96,21 +96,21 @@
     <a href="{% url 'patientappointmentdetails' i.id %}">
     <i class="btn btn-primary btn-block">View</i>
     </a>
-  
+
     </div>
     </td>
     </tr> {% endfor %}
-   
+
     </tbody>
     </table>
     {% else %}
     {% if query %}
         <p style="font-size: 20px;color: blue;text-align: center;">No records found for: "{{ query }}"</p>
-    
+
     {% endif %}
 
     {% endif %}
-    
+
 
     </div>
     </div>

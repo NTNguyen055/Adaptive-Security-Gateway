@@ -28,10 +28,6 @@ local function parse_xff(xff_str)
     return ips
 end
 
-local function trim(s, n)
-    return (s and #s > n) and s:sub(1, n) .. "..." or s
-end
-
 -- ============================================================
 -- MAIN
 -- ============================================================
@@ -47,7 +43,6 @@ function _M.run(ctx)
     -- Nginx lấy IP từ kết nối TCP thực tế (remote_addr) hoặc từ module RealIP (nếu dùng Cloudflare).
     -- Tuyệt đối KHÔNG tin tưởng trực tiếp vào Header HTTP do người dùng tự gửi ở bước này.
     local client_ip = ngx.var.remote_addr or ngx.var.realip_remote_addr
-    local raw_tcp_ip = ngx.var.realip_remote_addr or ngx.var.remote_addr
 
     ctx.security.client_ip = client_ip
     ctx.security.remote_addr = client_ip
@@ -76,17 +71,7 @@ function _M.run(ctx)
 
             table.insert(ctx.security.signals, "xff_chain_abuse")
 
-            ngx.log(
-                ngx.WARN,
-                "[XFF] Chain abuse client_ip=",
-                client_ip,
-                " raw_tcp_ip=",
-                raw_tcp_ip,
-                " chain_length=",
-                #ips,
-                " xff=",
-                trim(xff, 120)
-            )
+            ngx.log(ngx.WARN, "[XFF] Chain abuse detected")
 
             return
         end
@@ -125,15 +110,7 @@ function _M.run(ctx)
                 ctx.security.risk = math_min((ctx.security.risk or 0) + 20, 100)
                 table.insert(ctx.security.signals, "xff_spoof")
 
-                ngx.log(
-                    ngx.WARN,
-                    "[XFF] Spoof detected client_ip=",
-                    client_ip,
-                    " first_xff=",
-                    first_ip,
-                    " raw_tcp_ip=",
-                    raw_tcp_ip
-                )
+                ngx.log(ngx.WARN, "[XFF] Spoof detected")
             end
         end
 
@@ -147,15 +124,7 @@ function _M.run(ctx)
             ctx.security.risk = math_min((ctx.security.risk or 0) + 30, 100)
             table.insert(ctx.security.signals, "xff_malformed")
 
-            ngx.log(
-                ngx.WARN,
-                "[XFF] Malformed header client_ip=",
-                client_ip,
-                " raw_tcp_ip=",
-                raw_tcp_ip,
-                " xff=",
-                trim(xff, 120)
-            )
+            ngx.log(ngx.WARN, "[XFF] Malformed header detected")
         end
 
         ------------------------------------------------------------
@@ -169,15 +138,7 @@ function _M.run(ctx)
 
             table.insert(ctx.security.signals, "xff_private_chain")
 
-            ngx.log(
-                ngx.WARN,
-                "[XFF] Private IP injection client_ip=",
-                client_ip,
-                " raw_tcp_ip=",
-                raw_tcp_ip,
-                " xff=",
-                trim(xff, 120)
-            )
+            ngx.log(ngx.WARN, "[XFF] Private IP injection detected")
         end
 
         ------------------------------------------------------------
@@ -191,28 +152,14 @@ function _M.run(ctx)
             ngx.req.set_header("X-Forwarded-For", sanitized_xff)
 
             if sanitized_xff ~= xff then
-                ngx.log(
-                    ngx.INFO,
-                    "[XFF] Sanitized old=",
-                    trim(xff, 120),
-                    " new=",
-                    sanitized_xff
-                )
+                ngx.log(ngx.INFO, "[XFF] Header sanitized")
             end
 
         else
             -- Nếu không có IP nào hợp lệ trong toàn bộ chuỗi XFF, xóa trắng Header này.
             ngx.req.clear_header("X-Forwarded-For")
 
-            ngx.log(
-                ngx.WARN,
-                "[XFF] Header removed client_ip=",
-                client_ip,
-                " raw_tcp_ip=",
-                raw_tcp_ip,
-                " original=",
-                trim(xff, 120)
-            )
+            ngx.log(ngx.WARN, "[XFF] Header removed")
         end
     end
 
@@ -228,13 +175,7 @@ function _M.run(ctx)
 
         table.insert(ctx.security.signals, "xff_private_client")
 
-        ngx.log(
-            ngx.WARN,
-            "[XFF] Private client IP detected client_ip=",
-            client_ip,
-            " raw_tcp_ip=",
-            raw_tcp_ip
-        )
+        ngx.log(ngx.WARN, "[XFF] Private client IP detected")
     end
 end
 

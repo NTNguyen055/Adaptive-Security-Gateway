@@ -12,14 +12,23 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
       TZ: Asia/Ho_Chi_Minh
+
     volumes:
       - mysql_local_data:/var/lib/mysql
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 15
       start_period: 40s
+
     networks:
       - internal
 
@@ -38,13 +47,22 @@ services:
       - "yes"
       - --appendfsync
       - everysec
+
     volumes:
       - redis_local_data:/data
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 3s
       retries: 5
+
     networks:
       - internal
 
@@ -52,31 +70,37 @@ services:
     build:
       context: ./docappsystem
       dockerfile: Dockerfile
+
     image: adaptive-security-app:local
     container_name: docapp_django  # nginx.conf currently uses this hostname
     restart: unless-stopped
+
     env_file:
       - .env.local
+
     environment:
       DJANGO_SETTINGS_MODULE: docappsystem.settings_local
       APP_ENV: local
+
     command: >-
       sh -c 'python manage.py migrate --noinput &&
       python manage.py collectstatic --noinput &&
-      gunicorn docappsystem.wsgi:application
+      exec gunicorn docappsystem.wsgi:application
+      --config /app/docappsystem/gunicorn_config.py
       --bind 0.0.0.0:8000
       --workers 2
       --threads 2
-      --timeout 60
-      --access-logfile -
-      --error-logfile -'
+      --timeout 60'
+
     expose:
       - "8000"
+
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+
     healthcheck:
       test:
         - CMD-SHELL
@@ -89,6 +113,13 @@ services:
       timeout: 8s
       retries: 5
       start_period: 70s
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
     networks:
       - internal
 
@@ -96,23 +127,36 @@ services:
     build:
       context: ./nginx
       dockerfile: Dockerfile
+
     image: adaptive-security-gateway:local
     container_name: openresty_gateway
     restart: unless-stopped
+
     env_file:
       - .env.local
+
     ports:
       - "127.0.0.1:80:80"
       - "127.0.0.1:443:443"
+
     # No production Let's Encrypt mounts: nginx/Dockerfile provides a
     # temporary self-signed certificate for local testing only.
     volumes:
       - gateway_local_logs:/usr/local/openresty/nginx/logs
+      - gateway_local_audit:/var/log/asg-audit
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
     depends_on:
       app:
         condition: service_healthy
       redis:
         condition: service_healthy
+
     healthcheck:
       test:
         - CMD-SHELL
@@ -123,6 +167,7 @@ services:
       timeout: 8s
       retries: 5
       start_period: 30s
+
     networks:
       - internal
 
@@ -130,6 +175,7 @@ services:
     image: prom/prometheus@sha256:3b1d5be5c3eef4f027665ddaa3b1a7de8a58d96a0a6de5dd45629afd267ecaf0
     profiles: [monitoring]
     restart: unless-stopped
+
     # Stage 1.6 local monitoring: bound historical TSDB growth.
     # Size bound concerns blocks; WAL/head may temporarily exceed it.
     command:
@@ -137,11 +183,20 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=7d
       - --storage.tsdb.retention.size=512MB
+
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_local_data:/prometheus
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
     ports:
       - "127.0.0.1:9090:9090"
+
     networks:
       - internal
 
@@ -149,20 +204,31 @@ services:
     image: grafana/grafana@sha256:b5b59bfc7561634c2d7b136c4543d702ebcc94a3da477f21ff26f89ffd4214fa
     profiles: [monitoring]
     restart: unless-stopped
+
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
+
     ports:
       - "127.0.0.1:3000:3000"
+
     volumes:
       - grafana_local_data:/var/lib/grafana
       - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
     depends_on:
       - prometheus
+
     networks:
       - internal
 
@@ -172,6 +238,7 @@ volumes:
   gateway_local_logs:
   prometheus_local_data:
   grafana_local_data:
+  gateway_local_audit:
 
 networks:
   internal:

@@ -11,10 +11,19 @@ command -v docker >/dev/null || { echo 'FAILED: Docker CLI missing' >&2; exit 1;
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# Every suite is an isolated LuaJIT process with mocked dependencies.
+source "$ROOT/tests/gateway-suite-runtime.sh"
+
+# Offline LuaJIT and OpenResty runtime regression suites.
 # Mount only code and tests from the currently checked-out commit.
 lua_tests=(
   'test_ip_blacklist:ip_blacklist'
+  'test_ip_ban_authorizer:ip_ban_authorizer'
+  'test_ip_ban_issuer:ip_ban_issuer'
+  'test_security_correlator:security_correlator'
+  'test_security_policy:security_policy'
+  'test_security_shadow:security_shadow'
+  'test_security_signal_adapter:security_signal_adapter'
+  'test_telegram_alert:telegram_alert'
   'test_brute_force_login:brute_force_login'
   'test_jwt_auth:jwt_auth'
   'test_metrics_labels:metrics_labels'
@@ -25,6 +34,18 @@ lua_tests=(
   'test_risk_engine:risk_engine'
   'test_risk_redis_failure:risk_engine'
   'test_risk_reputation_ttl:risk_engine'
+  'test_gateway_fault_guard:gateway_fault_guard'
+  'test_security_terminal:security_terminal'
+  'test_behavior_observer:behavior_observer'
+  'test_gateway_log_privacy:xff_guard'
+  'test_telegram_admission_runtime:telegram_alert'
+  'test_waf_inspection_safety:waf_sqli_xss'
+  'test_waf_multipart_auth:waf_sqli_xss'
+  'test_waf_multipart_parser:waf_multipart'
+  'test_waf_normalization:waf_sqli_xss'
+  'test_waf_reputation_isolation:risk_engine'
+  'test_waf_resource_budget:waf_sqli_xss'
+  'test_waf_sqli_xss:waf_sqli_xss'
 )
 
 # Docker CLI talks to the host Docker Engine through the socket.
@@ -50,18 +71,12 @@ fi
 DOCKER_TESTS_DIR="${DOCKER_WORKSPACE_ROOT}/nginx/tests"
 DOCKER_LUA_DIR="${DOCKER_WORKSPACE_ROOT}/nginx/lua"
 
-printf '\n=== OpenResty LuaJIT regression (11 suites) ===\n'
-for pair in "${lua_tests[@]}"; do
-  test_name="${pair%%:*}"
-  source_name="${pair#*:}"
-  printf '\n--- %s ---\n' "$test_name"
-  docker run --rm --network none \
-    --mount "type=bind,source=${DOCKER_TESTS_DIR},target=/asg-tests,readonly" \
-    --mount "type=bind,source=${DOCKER_LUA_DIR},target=/asg-lua,readonly" \
-    --entrypoint /usr/local/openresty/luajit/bin/luajit \
-    "${GW_IMAGE}:${IMAGE_TAG}" \
-    "/asg-tests/${test_name}.lua" "/asg-lua/${source_name}.lua"
-done
+run_gateway_suites \
+  "${GW_IMAGE}:${IMAGE_TAG}" \
+  "$DOCKER_TESTS_DIR" \
+  "$DOCKER_LUA_DIR" \
+  "CI" \
+  "${lua_tests[@]}"
 
 # settings_test extends settings_local but replaces MySQL and Redis with
 # isolated, in-memory backends. Dummy values satisfy startup validation only.
@@ -81,5 +96,8 @@ docker run --rm --network none \
   "${APP_IMAGE}:${IMAGE_TAG}" \
   manage.py test docappsystem.tests \
   --settings=docappsystem.settings_test --noinput --verbosity=1
+
+# Offline benchmark and behavioral feature regressions.
+bash "$ROOT/tests/run-research-ci.sh"
 
 printf '\nJENKINS OFFLINE REGRESSION: PASS\n'
