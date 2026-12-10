@@ -181,13 +181,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--expected-image-id", required=True)
+    parser.add_argument(
+        "--gateway-image",
+        default="adaptive-security-gateway:local",
+        help="Gateway image reference to qualify",
+    )
+
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     lab = Lab(output)
     failed = False
     try:
-        gateway = image_id("adaptive-security-gateway:local")
+        gateway = image_id(args.gateway_image)
         require(gateway == args.expected_image_id, "Gateway image ID mismatch")
         sources = {CONF: ROOT / "nginx/nginx.conf"}
         sources.update({LUA + p.name: p for p in (ROOT / "nginx/lua").glob("*.lua")})
