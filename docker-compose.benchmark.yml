@@ -131,8 +131,12 @@ services:
       BRUTE_FORCE_COOLDOWN: "3600"
       RISK_LIMIT_THRESHOLD: "50"
       RISK_BLOCK_THRESHOLD: "80"
+
+      # Legacy settings retained for historical benchmark compatibility.
+      # Not consumed by the request-scoped Risk Engine.
       RISK_DECAY_ENABLED: "true"
       RISK_DECAY_FACTOR: "0.1"
+
       SECURITY_SHADOW_ENABLED: "true"
       SECURITY_SHADOW_LOG_ALL: "false"
       SECURITY_CORRELATOR_SHADOW_ENABLED: "false"
