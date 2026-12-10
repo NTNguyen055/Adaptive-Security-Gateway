@@ -238,4 +238,273 @@ function M.evaluate(input)
     return decision("ALLOW", nil, "request", "no_security_signal")
 end
 
+-- P0.9.1: Classify canonical observations for research, not enforcement.
+-- A family is a conservative grouping, not proof of independence.
+local FAMILY = {
+    waf_sqli_xss = "content",
+    bad_bot = "client_agent",
+    xff_guard = "network_context",
+    geo_block = "geography",
+    jwt_auth = "authentication",
+    rate_limit = "request_rate",
+    rate_limit_redis = "request_rate",
+    brute_force_login = "login_history",
+    login_accounting = "login_history",
+    ml_detector = "model_observation",
+    ip_blacklist = "ban_policy",
+}
+
+local function evidence_group(id)
+    if id == "brute_force_attack" or id == "ml_anomaly"
+        or id == "redis_rate_warn" then
+        return "observation"
+    end
+    if id == "auth_account_backoff" or first_present({ [id] = true }, LIMIT_ORDER) then
+        return "mitigation"
+    end
+    if first_present({ [id] = true }, AUTH_ORDER)
+        or first_present({ [id] = true }, BLOCK_ORDER)
+        or id == "jwt_replay" or id == "jwt_ip_changed" then
+        return "policy"
+    end
+    return "observation"
+end
+
+function M.summarize_evidence(signals)
+    local present, err = validate_signals(signals)
+    if not present then return nil, err end
+
+    local summary = {
+        known = 0,
+        unknown = 0,
+        family_count = 0,
+        groups = { policy = 0, mitigation = 0, observation = 0 },
+    }
+    local families = {}
+    for id in pairs(present) do
+        local producer = SOURCE[id]
+        if producer then
+            local family = FAMILY[producer]
+            if not family then return nil, "unclassified_producer" end
+            local group = evidence_group(id)
+            summary.known = summary.known + 1
+            summary.groups[group] = summary.groups[group] + 1
+            if not families[family] then
+                families[family] = true
+                summary.family_count = summary.family_count + 1
+            end
+        else
+            summary.unknown = summary.unknown + 1
+        end
+    end
+    return summary
+end
+
+-- =============================================================================
+-- P0.9.1.6: Candidate score decision contract (observation only).
+-- Validated in-process input only; does not authorize live enforcement.
+-- Existing M.evaluate policy API remains unchanged.
+-- =============================================================================
+
+local function finite(value)
+    return type(value) == "number"
+        and value == value
+        and value ~= math.huge
+        and value ~= -math.huge
+end
+
+local function valid_thresholds(config)
+    return type(config) == "table"
+        and finite(config.limit)
+        and finite(config.block)
+        and config.limit > 0
+        and config.limit < config.block
+        and config.block <= 100
+end
+
+local function valid_score(value)
+    return finite(value) and value >= 0 and value <= 100
+end
+
+-- Research-only current-request context score. No default weight profile.
+-- Inputs must be from a trusted offline evaluation, not client data.
+-- A complete control state is an assertion by that evaluator, not proof here.
+-- Policy/mitigation outcomes, history and ML are not additive context weights.
+local function score_context_eligible(id)
+    return SOURCE[id] ~= nil and evidence_group(id) == "observation"
+        and id ~= "brute_force_attack" and id ~= "ml_anomaly"
+end
+
+local function context_result(state, reason, score, version)
+    return {
+        state = state,
+        reason = reason,
+        observation_score = score,
+        profile_version = version,
+        history_enabled = false,
+        correlation_enabled = false,
+        score_eligible = false,
+        enforcement_authorized = false,
+    }
+end
+
+function M.score_context_candidate(input, profile)
+    if type(input) ~= "table" then
+        return context_result("unavailable", "invalid_input")
+    end
+    if input.controls_state == "unavailable" then
+        return context_result("unavailable", "control_state")
+    end
+    if input.controls_state == "not_evaluated" then
+        return context_result("not_evaluated", "control_state")
+    end
+    if input.controls_state ~= "complete" then
+        return context_result("unavailable", "invalid_control_state")
+    end
+
+    local present = validate_signals(input.signals)
+    if not present then
+        return context_result("unavailable", "invalid_evidence")
+    end
+
+    if profile == nil then
+        return context_result("not_evaluated", "profile_absent")
+    end
+    if not valid_thresholds(profile) or type(profile.weights) ~= "table"
+        or type(profile.version) ~= "string" or #profile.version == 0
+        or #profile.version > 64 or not profile.version:match("^[%w_.%-]+$") then
+        return context_result("unavailable", "invalid_profile")
+    end
+
+    -- Validate the whole profile, not only weights seen in this request.
+    -- Integer points make aggregation order-independent. The maximum possible
+    -- contextual sum must stay below the profile's comparison limit.
+    local maxima = {}
+    local count = 0
+    for id, weight in pairs(profile.weights) do
+        count = count + 1
+        if count > MAX_SIGNALS or type(id) ~= "string"
+            or not score_context_eligible(id) or not valid_score(weight)
+            or weight % 1 ~= 0 then
+            return context_result("unavailable", "invalid_weight")
+        end
+        local family = FAMILY[SOURCE[id]]
+        if not family then
+            return context_result("unavailable", "invalid_family")
+        end
+        maxima[family] = math.max(maxima[family] or 0, weight)
+    end
+    if count == 0 then
+        return context_result("unavailable", "empty_profile")
+    end
+    local budget = 0
+    for _, value in pairs(maxima) do
+        budget = budget + value
+    end
+    if budget >= profile.limit then
+        return context_result("unavailable", "context_budget_exceeded")
+    end
+
+    -- Resolve mixed evidence with deterministic state precedence.
+    local has_non_context = false
+    for id in pairs(present) do
+        if not SOURCE[id] then
+            return context_result("unavailable", "unknown_evidence")
+        end
+        if not score_context_eligible(id) then
+            has_non_context = true
+        end
+    end
+    if has_non_context then
+        return context_result("not_evaluated", "non_context_evidence")
+    end
+
+    local contributions = {}
+    for id in pairs(present) do
+        local weight = profile.weights[id]
+        if weight == nil then
+            return context_result("unavailable", "missing_weight")
+        end
+        local family = FAMILY[SOURCE[id]]
+        contributions[family] = math.max(contributions[family] or 0, weight)
+    end
+    local score = 0
+    for _, value in pairs(contributions) do
+        score = score + value
+    end
+    return context_result("available", "research_profile", score, profile.version)
+end
+
+local function result(action, basis, score, state)
+    return {
+        action = action,
+        basis = basis,
+        score = score,
+        score_state = state,
+        enforcement_authorized = false,
+    }
+end
+
+function M.evaluate_candidate(input, config)
+    if type(input) ~= "table" then
+        return result("unavailable", "invalid_input", nil, "unavailable")
+    end
+
+    -- Prior decisions are authoritative inputs, not inferred attack labels.
+    -- Keep them intact even if scoring input/configuration is unusable.
+    local prior = input.prior_action
+    if prior == "block" or prior == "limit" or prior == "reject" then
+        return result(prior, "prior_policy", nil, "not_evaluated")
+    end
+
+    if prior == "unavailable" then
+        return result("unavailable", "prior_policy", nil, "unavailable")
+    end
+
+    if prior ~= "none" or not valid_thresholds(config) then
+        return result("unavailable", "invalid_input", nil, "unavailable")
+    end
+
+    -- Complete means all applicable required controls have been verified by
+    -- the caller. It cannot be inferred from an empty signal array.
+    local controls = input.controls_state
+    if controls == "unavailable" then
+        return result("unavailable", "control_state", nil, "unavailable")
+    end
+
+    if controls == "not_evaluated" then
+        return result("not_evaluated", "control_state", nil, "not_evaluated")
+    end
+
+    if controls ~= "complete" or type(input.score_eligible) ~= "boolean" then
+        return result("unavailable", "invalid_input", nil, "unavailable")
+    end
+
+    local state = input.score_state
+    if state == "partial" or state == "unavailable" then
+        return result("unavailable", "score_state", nil, state)
+    end
+
+    if state == "not_evaluated" then
+        return result("not_evaluated", "score_state", nil, state)
+    end
+
+    if state ~= "final" or not valid_score(input.score) then
+        return result("unavailable", "invalid_input", nil, "unavailable")
+    end
+
+    if not input.score_eligible then
+        return result("not_evaluated", "observation_only", nil, "not_evaluated")
+    end
+
+    local action = "pass"
+    if input.score >= config.block then
+        action = "block"
+    elseif input.score >= config.limit then
+        action = "limit"
+    end
+
+    return result(action, "candidate_score", input.score, "final")
+end
+
 return M
