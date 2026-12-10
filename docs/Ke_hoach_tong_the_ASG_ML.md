@@ -2,7 +2,7 @@
 
 **Đề tài:** Nghiên cứu giải pháp Adaptive Security Gateway phòng chống tấn công lớp 7 dựa trên OpenResty và Machine Learning
 **English:** Research on an Adaptive Security Gateway Solution for Defending Against Layer 7 Attacks Based on OpenResty and Machine Learning
-**Phiên bản kế hoạch:** 3.0 — P1 research-scope closure / P2 handoff (08/12/2026, GMT+7)
+**Phiên bản kế hoạch:** 3.1 — P0.9 refined baseline / P2 handoff (10/12/2026, GMT+7)
 **Repository:** https://github.com/NTNguyen055/Adaptive-Security-Gateway
 **Nhánh đối chiếu P1:** `test/test-prod-P0`; P2 sẽ dùng feature branch riêng sau review.
 **Checkpoint source P0.6 (LOCAL):** [`6dccf966b118353081a95253d1b25956aed1d27b`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/6dccf966b118353081a95253d1b25956aed1d27b) — final LOCAL tests ngày 01/12/2026.
@@ -10,7 +10,10 @@
 **Checkpoint P0.7.2 detector (LOCAL):** `a6bee40328e5dc839e855d2e90899fbc086fdd2f` (historical).
 **Checkpoint P0.7 source:** `a9db30f7aa22fe94f527ab7b1c746b6bbced49cb`; cleanup `b556444ef5eb50ae38e55a3c2ce2100d761cb9b0` (GitHub verified).
 **Checkpoint Production:** Main #10 `93342bfb6fecec50257853e948510ce1835b60d7`; Gate E PASS WITH LIMITATIONS; P1 đóng trong research scope, F.4 deferred.
-**Công việc tiếp theo:** P2.1 Dataset Protocol & ground truth độc lập; không mở rộng kiểm thử hạ tầng. Chưa enterprise production ready, chưa có ML model đã huấn luyện.
+**Checkpoint P0.9:** `70875e7d0894b053255bf800cfc94444193fd0a7` (develop, PR #36);
+PR-36 #1 CI/artifacts PASS tại `ae58690`, source tree khớp merge commit.
+**Công việc tiếp theo:** hoàn tất gate P0.9.7, sau đó P2.1 Dataset Protocol;
+chưa Dataset Ready hoặc Production release mới.
 
 > **Quy tắc trạng thái:** `PASS` chỉ áp dụng cho phạm vi có bằng chứng kiểm thử; `TECHNICAL PASS (LOCAL/SHADOW/CI)` nêu rõ môi trường; `FORMAL PENDING` còn xác nhận/hồ sơ; `CODE/REPORTED` có source hoặc kết quả lịch sử chưa nghiệm thu lại; `OPEN` chưa đạt gate; `PLANNED` chưa triển khai. Feature checkpoint không đồng nghĩa đã merge `develop`/`main`, đã release production hoặc đã đạt Baseline Ready. Người thực hiện tự sửa, kiểm thử, commit, push và merge; trợ lý chỉ đọc/review GitHub.
 
@@ -30,9 +33,9 @@ Rule-Based là lớp bảo vệ độc lập; ML không là single point of fail
 
 ### I.1. Bản đồ 4 giai đoạn và 6 workstream
 
-| Giai đoạn gốc | Workstream | Trọng tâm | Trạng thái 08/12/2026 |
+| Giai đoạn gốc | Workstream | Trọng tâm | Trạng thái 10/12/2026 |
 |---|---|---|---|
-| GĐ1 — Rule-Based Security Baseline | P0 | Authorization, NAT-aware security, CSRF, CI, risk, WAF/privacy, benchmark | BASELINE READY (research; accepted with findings and limitations); final #12 and annotated tag verified |
+| GĐ1 — Rule-Based Security Baseline | P0 | Baseline và final refinement P0.9 | P0.8 frozen; P0.9 scoped CI acceptance; refined tag verified; docs closure pending |
 | GĐ2 — AWS Deployment & Operations | P1 | Preflight, vận hành, recovery, rollback, monitoring, chi phí | COMPLETE WITH LIMITATIONS (research scope); F.4 deferred, guardrails partial |
 | GĐ3 — ML Research & Hybrid | P2 + P3 + P4 | Dataset/feature → training → inference + Adaptive Decision | Có observer aggregate và reference contract; collector, dataset, model và adaptive enforcement PLANNED |
 | GĐ4 — Experiments & Thesis | P5 | E1–E5; A/B/C0/C1/D; luận văn, slide, demo | Có Rule-Based reference; comparative ML/Adaptive và deferred E3/E4 cells PLANNED |
@@ -45,7 +48,7 @@ Rule-Based là lớp bảo vệ độc lập; ML không là single point of fail
 4. **Hybrid Ready:** `off/shadow/enforce`, ML signal đi vào Gateway, stateful adaptive policy và fallback có test.
 5. **Research Validated:** Số liệu A/B/C0/C1/D, phân tích đóng góp ML/Adaptive, giới hạn, luận văn và demo.
 
-## II. ĐÁNH GIÁ TIẾN ĐỘ THỰC TẾ (08/12/2026)
+## II. ĐÁNH GIÁ TIẾN ĐỘ THỰC TẾ (10/12/2026)
 
 ### II.1. Các checkpoint đã xác nhận
 
@@ -98,6 +101,7 @@ Các báo cáo nghiệm thu là nguồn chi tiết theo từng mốc, không c�
 | P0.6 | WAF, privacy, telemetry | TECHNICAL PASS SCOPED LOCAL + CI; ARTIFACT PASS | Owner residual review (formal closure); docs v1.1 đã trên remote |
 | **P0.7** | **Rule-Based Security Benchmark** | **SCOPED ACCEPTANCE WITH FINDINGS AND LIMITATIONS** | WP-D reduced scope closed; mixed/repeats/E4-B deferred P5, residuals tracked at P0.8 |
 | **P0.8** | **Baseline Versioning & Acceptance** | **COMPLETE WITH LIMITATIONS** | Final CI #12, owner acceptance, config/image inventory, rollback documentation, media tree hygiene and research tag verified |
+| **P0.9** | **Final Rule-Based Refinement** | **SCOPED TECHNICAL ACCEPTANCE** | PR-36 và develop #16 CI PASS; refined tag verified; docs/owner gate |
 
 ### III.1. P0.2 — Kiến trúc và ranh giới an toàn
 
@@ -186,6 +190,18 @@ và exact revision acceptance thuộc P0.8. Không rerun accepted experiments v�
 
 Research scope only: các ô trên xác nhận evidence và disposition theo phạm vi đã duyệt; không xác nhận production restore, full attack effectiveness hoặc deferred experiments đã PASS.
 
+### III.7. P0.9 — Final Rule-Based Refinement & Research Acceptance
+
+P0.9 giữ nguyên frozen baseline v0.1.0; không thay thế số liệu benchmark lịch sử.
+Nguồn tổng hợp: [P0.9 Research Acceptance](P0_9_RESEARCH_ACCEPTANCE_2026-12-10.md).
+Các checkpoint P0.9.1–P0.9.6 có scoped acceptance; develop #16 CI PASS.
+Tag `v0.2.0-rule-based-refined` đã được xác minh trỏ đúng `70875e7`; P0.9.7 còn hồ sơ/owner gate.
+
+Risk Engine hiện request-scoped, không ghi persistent IP reputation. Temporal
+decay và contextual candidate scoring là research contracts, chưa enforce.
+Giữ WAF residual findings, harness root cause, NAT/ban authorization, runtime
+scope và Jenkins maintenance limitations trong hồ sơ.
+
 ## IV. GIAI ĐOẠN 2 — P1: AWS VẬN HÀNH & KHẢ NĂNG PHỤC HỒI
 
 **Trạng thái 08/12/2026:** COMPLETE WITH FINDINGS AND LIMITATIONS — RESEARCH SCOPE.
@@ -228,7 +244,7 @@ Client / HTTP traffic
     → OpenResty (WAF/JWT/RateLimit/BruteForce/Blacklist)
     → Bounded per-client collector + window features (10s/60s)
     → ML inference (async / cached score; internal only)
-    → Rule score + ML score + reputation + state history
+    → Rule evidence + ML score + bounded behavioral history
     → Adaptive Decision Policy (guardrails/hysteresis/TTL)
     → ALLOW / LIMIT / TEMPORARY BLOCK
     ↖ audit/feedback/decay | ML failure → Rule-Based fallback
@@ -275,7 +291,10 @@ Arrival và completion coverage độc lập; không biến `null` thành 0; zer
 1. **Inference Service nội bộ:** Có thể FastAPI/Flask, `/predict`, `/health`, feature schema validation, model version, timeout và tài nguyên giới hạn; không public trực tiếp.
 2. **Lua integration:** OpenResty lưu/tải ML score theo traffic window qua Redis cache hoặc kênh nội bộ, ưu tiên không gọi blocking synchronous inference ở mọi request.
 3. **Ba chế độ:** `off` = Rule-Based, `shadow` = ML chỉ quan sát, `enforce` = ML signal tham gia quyết định với guardrails.
-4. **Adaptive Decision Policy:** kết hợp rule score + ML confidence + reputation + trạng thái các window trước; ví dụ tăng mitigation theo chuỗi tín hiệu có độ tin cậy cao và hạ mức sau nhiều window bình thường. Dùng hysteresis/cooldown/TTL để tránh dao động liên tục. **Giá trị threshold cần được hiệu chuẩn**, không hardcode tùy tiện.
+4. **Adaptive Decision Policy:** kết hợp rule evidence, ML score và bounded
+   behavioral history đã đủ điều kiện; hysteresis/cooldown/TTL để kiểm soát
+   tăng/giảm mitigation. Không khôi phục persistent IP reputation hoặc cấp
+   quyền ban từ score đơn lẻ. Threshold phải được hiệu chuẩn trên validation.
 5. **Quy tắc an toàn:** WAF/JWT/CSRF bắt buộc vẫn độc lập; score ML đơn lẻ không được tạo blacklist dài hạn; Redis/ML timeout phải fallback có test; log decision kèm `model_version`, `policy_version`, lý do và độ trễ, không log PII.
 6. **Optional nâng cao:** Adaptive Threshold Engine điều chỉnh global limit/block threshold dựa trên thống kê, **chỉ bổ sung nếu có nhãn/ước lượng FP đáng tin cậy, safe bounds, rollback và thời gian**. Không dùng `block_rate` làm FPR.
 
@@ -287,7 +306,12 @@ Arrival và completion coverage độc lập; không biến `null` thành 0; zer
 
 Giữ các nhóm `ADAPTIVE_*`/`BASELINE_*` theo định hướng đồ án và quản lý chúng như cấu hình dự kiến nếu chưa có implementation được xác nhận. Không bật enforcement hoặc tuyên bố chức năng hoạt động chỉ vì biến tồn tại. Tách config hiện hành và experimental, có strict validation/defaults, owner review và rollout/rollback khi P4 triển khai; không xóa biến theo suy đoán.
 
-Giữ `RISK_LIMIT_THRESHOLD=50`, `RISK_BLOCK_THRESHOLD=80` làm baseline tham chiếu trước hiệu chuẩn, xác minh config thực tế và decay từng môi trường khi chốt P0.7/P0.8. Không đổi ngưỡng giữa các cấu hình đối chứng nếu không thuộc treatment được định nghĩa. Các biến như `ML_MODE`, `ADAPTIVE_POLICY_ENABLED`, `MODEL_VERSION` là đề xuất tên tương lai, chỉ được dùng khi implementation/test/docs tương ứng đã có.
+Giữ `RISK_LIMIT_THRESHOLD=50`, `RISK_BLOCK_THRESHOLD=80` làm tham chiếu legacy
+trước hiệu chuẩn. `RISK_DECAY_ENABLED` và `RISK_DECAY_FACTOR` chỉ còn tương thích
+release cũ; không được Risk Engine request-scoped sử dụng. Temporal decay mới
+chỉ áp dụng cho history đã đủ điều kiện ở P2/P4. Không đổi config đối chứng
+ngoài treatment được định nghĩa. `ML_MODE`, `ADAPTIVE_POLICY_ENABLED`,
+`MODEL_VERSION` chỉ là đề xuất tới khi có implementation/test/docs.
 
 ## VI. GIAI ĐOẠN 4 — P5: THỰC NGHIỆM, ĐÁNH GIÁ VÀ BÁO CÁO
 
@@ -333,17 +357,19 @@ Không coi các cấu hình C0/C1 là thay đổi mục tiêu gốc: chúng là 
 
 **Điều kiện đóng P5 — Research Validated:** Có raw measurements, script và cấu hình tái lập; đánh giá ML test độc lập, bảng đối chiếu A–D/C0–C1, phân tích kết quả không cải thiện, privacy review, báo cáo các chương 1–5, slide và demo (không sử dụng số liệu minh họa làm kết quả thật).
 
-## VII. LỊCH ƯU TIÊN RÚT GỌN (5 TUẦN TƯƠNG ĐỐI TỪ 02/12/2026)
+## VII. LỊCH ƯU TIÊN ĐẾN 31/12/2026
 
-Lịch dưới đây là đề xuất để ưu tiên critical path, không phải deadline chính thức của trường. Không kéo dài P0.6 bằng việc chạy lại các suite đã PASS chỉ để cập nhật tài liệu. Chỉ lặp test khi có thay đổi source/config, gap bằng chứng thực sự hoặc gate mới cần kết quả.
+Lịch mục tiêu theo thời hạn chủ dự án; acceptance gate quyết định chuyển bước.
+Không chạy lại kiểm thử chỉ để cập nhật tài liệu.
 
-| Khoảng thời gian dự kiến | Critical path | Việc song song | Mốc đầu ra |
+| Khoảng thời gian | Critical path | Việc song song | Mốc đầu ra |
 |---|---|---|---|
-| W1 — 02–08/12 | P0 frozen baseline; P1 scoped closure; P2.1 dataset protocol NEXT | Reconcile template, dashboard import, evidence docs | Baseline Ready; deferred P1/P5 limitations retained |
-| W2 — 09–15/12 | P2 bounded collector, traffic generation, feature extraction, data quality/split | Privacy/coverage, experimental provenance | Dataset Ready |
-| W3 — 16–22/12 | P3 Random Forest, calibration, independent test; bắt đầu inference service | Chuẩn bị matched P5 workloads | Model Ready + inference candidate |
-| W4 — 23–29/12 | P4 OpenResty integration, off/shadow/enforce, stateful Adaptive Decision, fallback và safety tests | P5 A/B/C0 measurements, tài liệu kỹ thuật | Hybrid Ready trong lab |
-| W5 — 30/12–05/01/2027 | P5 A/B/C0/C1/D, repeated experiments, phân tích RQ1–RQ3 | P1 demo readiness, luận văn, slide, demo | Research Validated nếu có đủ evidence |
+| 10/12 | P0.9.7 docs; refined tag verified | Jenkins maintenance riêng | Refined Baseline Ready sau docs/owner gate |
+| 11–16/12 | P2 protocol, collector, features, dataset split | Privacy/coverage | Dataset Ready |
+| 17–21/12 | P3 một supervised model, validation, independent test | Model documentation | Model Ready |
+| 22–26/12 | P4 inference, off/shadow/enforce, adaptation và fallback | P5 workload preparation | Hybrid Ready trong lab |
+| 27–30/12 | P5 đối chứng A/B/C0/C1/D, đo và phân tích | Luận văn, slide, demo | Research Validated nếu đủ evidence |
+| 31/12 | Dự phòng, hoàn thiện hồ sơ | Không thêm tính năng | Chốt phạm vi thực tế |
 
 Nếu trễ: bỏ XGBoost trước → bỏ Z-score production (giữ offline nếu có) → bỏ global adaptive threshold auto-tuning → giảm phạm vi AWS rebuild không cần thiết. Không bỏ independent test, ML model thật, adaptive state transitions, fallback, Rule-Based benchmark và C0/C1 ablation. Không dùng ngày dự kiến thay cho acceptance gate.
 
@@ -384,7 +410,7 @@ Bản gốc của logs/artifacts được lưu theo quyền truy cập và reten
 
 | Ưu tiên | Hành động | Trạng thái/đầu ra |
 |---|---|---|
-| Ngay | P2.1 Dataset Protocol, ground truth độc lập và privacy | NEXT; chưa thu thập/training dataset khi contract chưa duyệt |
+| Ngay | Hoàn tất P0.9.7; sau đó P2.1 protocol, ground truth và privacy | NEXT sau docs/owner gate; chưa capture/training khi contract chưa duyệt |
 | Tiếp theo | P2 collector, feature schema, missingness và group/time split | PLANNED; không đưa raw native logs hoặc restricted archives vào ML |
 | Sau đó | P2 Dataset Ready gates → P3 model training/evaluation | PLANNED; không dùng locked holdout để tuning |
 | Khi thực sự cần | P1 residual guardrails hoặc incident remediation | DEFERRED/PARTIAL; không mở thêm infrastructure gates trước P2; ưu tiên nếu có critical exposure |
@@ -409,5 +435,13 @@ Bản gốc của logs/artifacts được lưu theo quyền truy cập và reten
 | v2.8 | 07/12/2026 | Jenkins #11 scoped CI/artifact PASS; Development config/image inventory, media index remediation, rollback and residual review; final candidate CI/owner/tag gates OPEN |
 | v2.9 | 07/12/2026 | Final Jenkins #12/artifacts PASS, owner acceptance and research tag verified; P0 scoped closure, P2.1 NEXT; P1/P5 residual gates retained |
 | v3.0 | 08/12/2026 | Main #10/Gate E verified, RDS/Redis/rollback scoped qualification; F.4 deferred theo scope decision; P1 research-scope closure và P2.1 NEXT; giữ P0–P5/RQ1–RQ3/A–D-C0/C1 contract |
+| v3.1 | 10/12/2026 | P0.9 scoped technical acceptance, PR #36, develop #16, refined tag verified; lịch đến 31/12; bỏ persistent IP reputation khỏi kiến trúc đích |
 
-**Quyết định hiện tại:** P0 BASELINE READY theo research scope, accepted with findings and limitations. Frozen `ba57696354ac9f9d9f25cf680b00e4bc886c5615` / `v0.1.0-rule-based-baseline`; [P0.8 Security Baseline Acceptance](P0_8_SECURITY_BASELINE_ACCEPTANCE_2026-12-07.md). P1 COMPLETE WITH FINDINGS AND LIMITATIONS trong research scope; [P1 Production Acceptance](P1_PRODUCTION_ACCEPTANCE_2026-12-08.md). Giữ WAF-EVAL-02/03, FE-01–04/07, LOG-03, OBS-01 và P1 residuals. F.4 deferred; P2.1 NEXT. Chưa enterprise production ready, Dataset Ready, trained model, Hybrid Ready hoặc Research Validated.
+**Quyết định hiện tại:** [P0.8](P0_8_SECURITY_BASELINE_ACCEPTANCE_2026-12-07.md)
+và [P1](P1_PRODUCTION_ACCEPTANCE_2026-12-08.md) giữ scoped acceptance lịch sử.
+P0.9 đã qua PR CI, develop #16 CI và source tree integrated `70875e7`;
+hồ sơ và owner acceptance là gate cuối. Giữ `v0.1.0-rule-based-baseline` làm đối chứng lịch sử;
+`v0.2.0-rule-based-refined` tại `70875e7` đã verified. P2.1 NEXT sau handoff.
+Giữ WAF-EVAL-02/03, FE-01–04/07, LOG-03, OBS-01, P1 residuals và F.4 deferred.
+Không tuyên bố Dataset Ready, Model Ready, Hybrid Ready, Research Validated
+hoặc Production release mới. Residuals theo P0.9 report và P1 report.
