@@ -18,9 +18,11 @@ end
 run("block action preserved", function()
     assert(labels.action("block") == "block")
 end)
+
 run("limit action preserved", function()
     assert(labels.action("limit") == "limit")
 end)
+
 run("unknown action normalized to not_evaluated", function()
     assert(labels.action("block:1.2.3.4") == "not_evaluated")
     assert(labels.action(nil) == "not_evaluated")
@@ -28,25 +30,53 @@ run("unknown action normalized to not_evaluated", function()
     assert(labels.action("reject") == "reject")
     assert(labels.action("unavailable") == "unavailable")
 end)
+
 run("manual ban outranks contextual signals", function()
     assert(labels.reason({ "xff_private_client", "ip_blacklist_manual" }, "block") == "ip_blacklist_manual")
 end)
 run("WAF attack is preferred over rate limit", function()
     assert(labels.reason({ "rate_limit_hard", "waf_sqli:union" }, "block") == "waf_sqli")
 end)
+
 run("dynamic signal suffix is removed", function()
     assert(labels.reason({ "bad_bot_scanner:sqlmap:unique-ip" }, "block") == "bad_bot_scanner")
 end)
+
 run("unknown reason is bounded", function()
     assert(labels.reason({ "custom_signal_203.0.113.1" }, "block") == "risk_block")
 end)
+
 run("unknown limit is bounded", function()
     assert(labels.reason({ "client-specific-opaque" }, "limit") == "risk_limit")
 end)
+
 run("missing or malformed signals cannot add label values", function()
     assert(labels.reason(nil, "block") == "risk_block")
     assert(labels.reason({ 123, {}, "" }, "limit") == "risk_limit")
 end)
+
+run("all JWT rejection reasons remain bounded", function()
+    local reasons = {
+        "jwt_alg_attack", "jwt_replay", "jwt_missing", "jwt_invalid",
+        "jwt_malformed", "jwt_blocked_cache", "jwt_payload_invalid",
+        "jwt_no_exp", "jwt_expired", "jwt_nbf", "jwt_iat_future",
+    }
+
+    for _, reason in ipairs(reasons) do
+        assert(labels.reason({ reason }, "block") == reason)
+        assert(labels.reason({ reason .. ":synthetic" }, "block") == reason)
+    end
+end)
+
+run("JWT mapping preserves established reason priority", function()
+    assert(labels.reason({ "jwt_expired", "waf_sqli" }, "block") == "waf_sqli")
+    assert(labels.reason({ "jwt_malformed", "jwt_invalid" }, "block") == "jwt_invalid")
+end)
+
+run("unknown JWT reasons remain bounded", function()
+    assert(labels.reason({ "jwt_unknown:synthetic" }, "block") == "risk_block")
+end)
+
 print(
     string.format(
         "Metrics labels mock tests: %d passed, %d failed, %d total",
@@ -55,6 +85,7 @@ print(
         passed + failed
     )
 )
+
 if failed > 0 then
     os.exit(1)
 end

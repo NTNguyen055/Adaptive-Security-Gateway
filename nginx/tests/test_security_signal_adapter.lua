@@ -352,6 +352,10 @@ local private_report = scenario("A2 Docker private network signals", nil, {
 }, "OBSERVE", nil)
 
 yes("A2 private network signals recognized without errors", #private_report.errors == 0)
+yes("P0916 canonical evidence summary",
+    private_report.evidence.known == 2
+        and private_report.evidence.family_count == 2
+        and private_report.evidence.groups.observation == 2)
 
 scenario(
     "A2 partial block followed by module crash stays denied",

@@ -135,9 +135,17 @@ function fake_io.open(path, mode)
     return handle
 end
 
-local chunk = loadfile(source)
+local chunk, load_error = loadfile(source)
 
 if not chunk then
+    io.stderr:write(
+        string.format(
+            "SOURCE_LOAD_DIAGNOSTIC path=%q error=%q\n",
+            tostring(source),
+            tostring(load_error)
+        )
+    )
+
     fatal("source_load")
 end
 

@@ -6,6 +6,8 @@ local REASON_PRIORITY = {
     "ip_blacklist_manual", "ip_blacklist_auto", "ip_blacklist_cached", "ip_blacklist",
     "waf_sqli", "waf_xss", "brute_force_attack",
     "jwt_alg_attack", "jwt_replay", "jwt_missing", "jwt_invalid",
+    "jwt_malformed", "jwt_blocked_cache", "jwt_payload_invalid",
+    "jwt_no_exp", "jwt_expired", "jwt_nbf", "jwt_iat_future",
     "rate_limit_hard", "rate_limit_burst", "redis_rate_exceeded",
     "bad_bot_scanner", "bad_bot_headless", "xff_spoof", "xff_chain_abuse",
     "xff_malformed", "xff_private_chain", "geo_block",

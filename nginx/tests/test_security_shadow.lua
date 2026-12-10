@@ -574,6 +574,9 @@ ngx.var.log_security_reason = "none"
 shadow.log()
 check("terminal: asset pass is authoritative", last_log():find("legacy_action=ALLOW", 1, true) ~= nil)
 check("terminal: risk quality is recorded", last_log():find("terminal_risk_state=final", 1, true) ~= nil)
+check("P0916 observation counts are not a score",
+    last_log():find("observed_known_signals=0", 1, true) ~= nil
+        and last_log():find("observed_evidence_families=0", 1, true) ~= nil)
 
 ctx = reset("main", "/profile/")
 ctx.security.waf_inspection_status = 400

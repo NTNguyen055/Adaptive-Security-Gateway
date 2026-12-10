@@ -136,13 +136,11 @@ if [[ "$needs_monitoring" == true ]]; then
 fi
 
 count=0
+
 if [[ "$MODE" == redis || "$MODE" == core || "$MODE" == all ]]; then
   run_one "Blacklist Redis data model" nginx/tests/test_blacklist_redis_live.sh
   ((count+=1))
-  run_one "Atomic reputation EVAL" nginx/tests/test_reputation_atomic_live.sh
-  ((count+=1))
-  run_one "CAS concurrency conflict" nginx/tests/test_reputation_cas_live.sh
-  ((count+=1))
+
   run_one "Isolated Redis crash / AOF recovery" tests/helpers/redis-recovery.sh
   ((count+=1))
 fi

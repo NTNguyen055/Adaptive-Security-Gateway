@@ -401,6 +401,8 @@ function M.log()
             " error_codes=", (#error_codes > 0)
                 and table.concat(error_codes, ",") or "-",
             " terminal_risk_state=", terminal and terminal.risk_state or "not_evaluated",
+            " observed_known_signals=", report.evidence.known,
+            " observed_evidence_families=", report.evidence.family_count,
             " final_http=", final_http
         )
     end)

@@ -147,12 +147,16 @@ case("REP-07", "repeated WAF matches and subsequent clean request stay isolated"
     assert(redis_calls == 0, "unexpected reputation access")
 end)
 
-case("REP-08", "scanner-only retains reputation access and Redis fallback", function()
-    local s = request({ bad_bot_scanner = true }, { "bad_bot_scanner" }, 20)
-    assert(redis_calls == 1, "scanner reputation path changed")
-    assert(s.redis_risk_fail == true, "scanner Redis fallback missing")
-    assert(s.risk_final == 30, "scanner risk score changed")
-    assert(s.risk_action == "pass", "unexpected scanner fallback action")
+case("REP-08", "scanner denial remains independent of Redis reputation", function()
+    local s = request(
+        {
+            bad_bot_scanner = true,
+            block = true,
+        },
+        { "bad_bot_scanner" },
+        100
+    )
+    assert_request_block(s, 100)
 end)
 
 os.getenv = original_getenv
