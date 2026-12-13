@@ -254,7 +254,9 @@ Client / HTTP traffic
 
 **Đầu bài ưu tiên:** HTTP Flood lớp 7, phân biệt `normal`/`attack`, legitimate burst là nhóm kiểm chứng riêng. Bot-like behavior và login abuse bổ sung theo khả năng thu dữ liệu. Không coi SQLi/XSS regression corpus là toàn bộ dataset ML hành vi.
 
-**Nguồn contract chính thức:** mục 8 của [P0.6 Security Acceptance](P0_6_SECURITY_ACCEPTANCE_2026-12-02.md) — Behavioral Telemetry and Feature Contract v1. Live observer chỉ có aggregate metrics; reference `tests/behavioral/feature_reference.py` dùng synthetic observations thuộc một group được caller xác nhận.
+**Nguồn contract chính thức:** mục 8 của [P0.6 Security Acceptance](P0_6_SECURITY_ACCEPTANCE_2026-12-02.md) — Behavioral Telemetry and Feature Contract v1. Tại baseline P0.9, live observer chỉ có aggregate metrics. Reference hiện nằm tại `ml/behavioral/feature_reference.py`, vẫn dùng observations thuộc một group được caller xác nhận.
+
+**Checkpoint sau P2.2:** tách ba Python reference modules sang `ml/behavioral/`; giữ tests tại `tests/behavioral/` và runtime labs tại `tests/gateway_fault_lab/`. Giữ nguyên feature schema, Lua enforcement và lịch sử nghiệm thu P0/P1. P2.2 đã scoped technical acceptance; P2.3–P2.5 và final CI vẫn chưa nghiệm thu.
 
 | Nhóm | Công việc | Điều kiện bàn giao |
 |---|---|---|
