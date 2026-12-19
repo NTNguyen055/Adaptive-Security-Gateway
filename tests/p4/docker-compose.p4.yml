@@ -1,0 +1,100 @@
+name: asg-p4-integration-lab
+
+services:
+  redis:
+    image: redis@sha256:7b1753b4c5ad8458906c272a8132b8c15f5557b000379eb115fb239706a384b7
+    pull_policy: never
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks: [p4lab]
+
+  docapp_django:
+    image: python:3.12-slim
+    command:
+      - python
+      - -c
+      - |
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"ok")
+        ThreadingHTTPServer(("0.0.0.0", 8000), H).serve_forever()
+    expose: ["8000"]
+    networks: [p4lab]
+
+  ml-inference:
+    build:
+      context: ../..
+      dockerfile: ml/p4/Dockerfile
+    image: asg-ml-inference:v3
+    environment:
+      ASG_ML_MODEL_DIR: /models/p3-benign-run-v3
+      ASG_ML_EXPECTED_FREEZE_SHA256: "a6447c7e6ddd45c8153d689962cae760bc148c550cec7c9c0ed43cf9520ad349"
+    volumes:
+      - "D:/ASG-Benchmark/P2.3/p3-benign-run-v3:/models/p3-benign-run-v3:ro"
+    expose: ["8090"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    mem_limit: 512m
+    cpus: 0.5
+    networks: [p4lab]
+
+  gateway:
+    image: adaptive-security-gateway:local
+    pull_policy: never
+    environment:
+      JWT_SECRET_KEY: "p4-integration-test-jwt-secret-key"
+      TELEGRAM_BOT_TOKEN: ""
+      TELEGRAM_CHAT_ID: ""
+      RATE_LIMIT_RPS: "200"
+      RATE_LIMIT_BURST: "400"
+      REDIS_RATE_LIMIT: "1000"
+      REDIS_RL_WINDOW: "60"
+      AUTO_BL_THRESHOLD: "1000"
+      AUTO_BL_WINDOW: "60"
+      AUTO_BL_DURATION: "60"
+      BRUTE_FORCE_MAX_ATTEMPTS: "50"
+      BRUTE_FORCE_WINDOW: "300"
+      BRUTE_FORCE_RISK_PENALTY: "80"
+      BRUTE_FORCE_COOLDOWN: "60"
+      RISK_LIMIT_THRESHOLD: "50"
+      RISK_BLOCK_THRESHOLD: "80"
+      SECURITY_SHADOW_ENABLED: "false"
+      SECURITY_SHADOW_LOG_ALL: "false"
+      SECURITY_CORRELATOR_SHADOW_ENABLED: "false"
+      GEO_ALLOWED_COUNTRIES: VN,US,SG,JP
+      ML_MODE: ${ML_MODE:-off}
+      ASG_ML_URL: http://ml-inference:8090/predict
+      ASG_ML_TIMEOUT_MS: "80"
+      ASG_ML_REFRESH_MS: ${ASG_ML_REFRESH_MS:-200}
+    volumes:
+      - "../../nginx/nginx.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro"
+      - "../../nginx/lua:/usr/local/openresty/nginx/lua:ro"
+    ports:
+      - "18443:443"
+    depends_on:
+      redis:
+        condition: service_healthy
+      ml-inference:
+        condition: service_healthy
+      docapp_django:
+        condition: service_started
+    networks: [p4lab]
+
+networks:
+  p4lab:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.244.200.0/24

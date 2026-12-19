@@ -1,0 +1,163 @@
+name: asg-p5-experiment-lab
+
+services:
+  db:
+    image: mysql@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    pull_policy: never
+    restart: "no"
+    environment:
+      MYSQL_DATABASE: asg_p5
+      MYSQL_USER: asg_p5
+      MYSQL_PASSWORD: p5_lab_db_password
+      MYSQL_ROOT_PASSWORD: p5_lab_root_password
+      TZ: Asia/Ho_Chi_Minh
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -pp5_lab_root_password --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks: [p5lab]
+
+  redis:
+    image: redis@sha256:7b1753b4c5ad8458906c272a8132b8c15f5557b000379eb115fb239706a384b7
+    pull_policy: never
+    restart: "no"
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks: [p5lab]
+
+  app:
+    image: adaptive-security-app:benchmark-static-v3
+    pull_policy: never
+    restart: "no"
+    environment:
+      APP_ENV: local
+      DJANGO_SETTINGS_MODULE: docappsystem.settings_local
+      DEBUG: "False"
+      USE_DOTENV: "False"
+      USE_S3: "False"
+      ALLOWED_HOSTS: localhost,127.0.0.1,docapp_django
+      CSRF_TRUSTED_ORIGINS: https://localhost,http://127.0.0.1:18000,https://127.0.0.1:18443
+      SECRET_KEY: p5-experiment-django-secret-key-local-only
+      JWT_SECRET_KEY: p5-experiment-jwt-secret-key-local-only
+      SESSION_TTL: "3600"
+      DB_NAME: asg_p5
+      DB_USER: asg_p5
+      DB_PASSWORD: p5_lab_db_password
+      DB_HOST: db
+      DB_PORT: "3306"
+      REDIS_URL: redis://redis:6379/1
+      LOGIN_ACCOUNTING_ENABLED: "true"
+      LOGIN_ACCOUNTING_REDIS_URL: redis://redis:6379/0
+      TELEGRAM_BOT_TOKEN: ""
+      TELEGRAM_CHAT_ID: ""
+      GUNICORN_WORKERS: "2"
+      GUNICORN_THREADS: "2"
+    command: >-
+      sh -c 'python manage.py migrate --noinput &&
+      exec gunicorn docappsystem.wsgi:application
+      --config /app/docappsystem/gunicorn_config.py
+      --bind 0.0.0.0:8000
+      --workers 2 --threads 2 --timeout 60'
+    ports:
+      - "18000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import urllib.request;
+          req=urllib.request.Request('http://127.0.0.1:8000/health/',
+          headers={'Host':'localhost','X-Forwarded-Proto':'https'});
+          urllib.request.urlopen(req, timeout=5)"
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+    networks:
+      p5lab:
+        aliases: [docapp_django]
+
+  ml-inference:
+    image: asg-ml-inference:v3
+    pull_policy: never
+    restart: "no"
+    environment:
+      ASG_ML_MODEL_DIR: /models/p3-benign-run-v3
+      ASG_ML_EXPECTED_FREEZE_SHA256: "a6447c7e6ddd45c8153d689962cae760bc148c550cec7c9c0ed43cf9520ad349"
+    volumes:
+      - "D:/ASG-Benchmark/P2.3/p3-benign-run-v3:/models/p3-benign-run-v3:ro"
+    expose: ["8090"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    mem_limit: 512m
+    cpus: 0.5
+    networks:
+      p5lab:
+        aliases: [ml-inference]
+
+  gateway:
+    image: adaptive-security-gateway:local
+    pull_policy: never
+    restart: "no"
+    environment:
+      JWT_SECRET_KEY: p5-experiment-jwt-secret-key-local-only
+      TELEGRAM_BOT_TOKEN: ""
+      TELEGRAM_CHAT_ID: ""
+      RATE_LIMIT_RPS: "25"
+      RATE_LIMIT_BURST: "40"
+      REDIS_RATE_LIMIT: "120"
+      REDIS_RL_WINDOW: "60"
+      AUTO_BL_THRESHOLD: "500"
+      AUTO_BL_WINDOW: "60"
+      AUTO_BL_DURATION: "60"
+      BRUTE_FORCE_MAX_ATTEMPTS: "5"
+      BRUTE_FORCE_WINDOW: "300"
+      BRUTE_FORCE_RISK_PENALTY: "80"
+      BRUTE_FORCE_COOLDOWN: "60"
+      RISK_LIMIT_THRESHOLD: "50"
+      RISK_BLOCK_THRESHOLD: "80"
+      SECURITY_SHADOW_ENABLED: "false"
+      SECURITY_SHADOW_LOG_ALL: "false"
+      SECURITY_CORRELATOR_SHADOW_ENABLED: "false"
+      GEO_ALLOWED_COUNTRIES: VN,US,SG,JP
+      ML_MODE: ${ML_MODE:-off}
+      ASG_ML_URL: http://ml-inference:8090/predict
+      ASG_ML_TIMEOUT_MS: "80"
+      ASG_ML_REFRESH_MS: ${ASG_ML_REFRESH_MS:-250}
+      ASG_ML_HYSTERESIS_THROTTLE: ${ASG_ML_HYSTERESIS_THROTTLE:-2}
+      ASG_ML_HYSTERESIS_BLOCK: ${ASG_ML_HYSTERESIS_BLOCK:-4}
+    volumes:
+      - "../../nginx/nginx.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro"
+      - "../../nginx/lua:/usr/local/openresty/nginx/lua:ro"
+    ports:
+      - "18443:443"
+    depends_on:
+      app:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ml-inference:
+        condition: service_healthy
+    networks:
+      p5lab:
+        aliases: [openresty_gateway]
+
+networks:
+  p5lab:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.244.201.0/24

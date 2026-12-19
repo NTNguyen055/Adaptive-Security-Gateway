@@ -507,4 +507,18 @@ function M.evaluate_candidate(input, config)
     return result(action, "candidate_score", input.score, "final")
 end
 
+-- P4 integration hook: evaluate Rule-Based first, then apply Adaptive Policy
+-- (off / shadow / enforce) without altering P0.9 M.evaluate() contract.
+function M.evaluate_with_adaptive(input, verdict, adaptive_opts)
+    local rule_decision, err = M.evaluate(input)
+    if not rule_decision then
+        return nil, err
+    end
+    local ok, adaptive = pcall(require, "adaptive_policy")
+    if not ok or type(adaptive) ~= "table" or type(adaptive.decide) ~= "function" then
+        return rule_decision, { mode = "off", fallback = true, fallback_reason = "adaptive_module_unavailable" }
+    end
+    return adaptive.decide(rule_decision, verdict, adaptive_opts)
+end
+
 return M

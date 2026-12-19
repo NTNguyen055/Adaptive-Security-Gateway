@@ -1,0 +1,157 @@
+-- =============================================================================
+-- Unit tests for adaptive_policy.lua and security_policy.evaluate_with_adaptive
+-- =============================================================================
+
+package.path = "nginx/lua/?.lua;" .. package.path
+local security_policy = require "security_policy"
+local adaptive_policy = require "adaptive_policy"
+
+local passed, failed = 0, 0
+
+local function make_dict()
+    local store = {}
+    return {
+        get = function(_, k) return store[k] end,
+        set = function(_, k, v) store[k] = v; return true, nil end,
+        delete = function(_, k) store[k] = nil end,
+    }
+end
+
+local function case(name, fn)
+    local ok, err = pcall(fn)
+    if ok then
+        passed = passed + 1
+        print("PASS " .. name)
+    else
+        failed = failed + 1
+        print("FAIL " .. name .. ": " .. tostring(err))
+    end
+end
+
+local function anomaly_verdict()
+    return {
+        status = "ok",
+        anomaly = true,
+        if_score = 0.81,
+        rate_score = 2.4,
+        model_version = "p3-benign-run-v3",
+        latency_ms = 1.5,
+    }
+end
+
+local function benign_verdict()
+    return {
+        status = "ok",
+        anomaly = false,
+        if_score = 0.48,
+        rate_score = 0.2,
+        model_version = "p3-benign-run-v3",
+        latency_ms = 1.1,
+    }
+end
+
+case("off and invalid modes preserve rule-based decision", function()
+    local dict = make_dict()
+    local rule = { action = "ALLOW", http_status = nil, scope = "request", reason = "no_security_signal", create_ip_ban = false }
+    local d1, m1 = adaptive_policy.decide(rule, anomaly_verdict(), { mode = "off", dict = dict, group_key = "g1", now_ms = 1000 })
+    assert(d1.action == "ALLOW" and m1.mode == "off")
+    local d2, m2 = adaptive_policy.decide(rule, anomaly_verdict(), { mode = "invalid_mode", dict = dict, group_key = "g1", now_ms = 1000 })
+    assert(d2.action == "ALLOW" and m2.mode == "off")
+end)
+
+case("shadow mode keeps parity with rule-based while logging ML metadata", function()
+    local dict = make_dict()
+    local rule = { action = "ALLOW", http_status = nil, scope = "request", reason = "no_security_signal", create_ip_ban = false }
+    local d, m = adaptive_policy.decide(rule, anomaly_verdict(), { mode = "shadow", dict = dict, group_key = "g2", now_ms = 1000 })
+    assert(d.action == "ALLOW")
+    assert(m.mode == "shadow" and m.ml_anomaly == true and m.model_version == "p3-benign-run-v3")
+    assert(m.policy_version == "p4-adaptive-v1" and m.if_score == 0.81 and m.fallback == false)
+end)
+
+case("mandatory controls take precedence over ML in enforce mode", function()
+    local dict = make_dict()
+    local waf_block = { action = "BLOCK_REQUEST", http_status = 403, scope = "request", reason = "waf_sqli", create_ip_ban = false }
+    local d, _ = adaptive_policy.decide(waf_block, benign_verdict(), { mode = "enforce", dict = dict, group_key = "g3", now_ms = 1000 })
+    assert(d.action == "BLOCK_REQUEST" and d.reason == "waf_sqli")
+end)
+
+case("enforce hysteresis escalates allow -> throttle -> temp_block and never bans IP", function()
+    local dict = make_dict()
+    local rule = { action = "ALLOW", http_status = nil, scope = "request", reason = "no_security_signal", create_ip_ban = false }
+    local opts = { mode = "enforce", dict = dict, group_key = "g4", now_ms = 1000 }
+
+    -- 1st anomaly (e.g. brief burst): still ALLOW
+    local d1, m1 = adaptive_policy.decide(rule, anomaly_verdict(), opts)
+    assert(d1.action == "ALLOW" and m1.adaptive_level == 0)
+
+    -- 2nd anomaly: escalate to THROTTLE (429)
+    opts.now_ms = 2000
+    local d2, m2 = adaptive_policy.decide(rule, anomaly_verdict(), opts)
+    assert(d2.action == "THROTTLE" and d2.http_status == 429 and d2.create_ip_ban == false and m2.adaptive_level == 1)
+
+    -- 3rd anomaly: stays THROTTLE
+    opts.now_ms = 3000
+    local d3, _ = adaptive_policy.decide(rule, anomaly_verdict(), opts)
+    assert(d3.action == "THROTTLE")
+
+    -- 4th anomaly: escalate to temp BLOCK_REQUEST (403), create_ip_ban remains false
+    opts.now_ms = 4000
+    local d4, m4 = adaptive_policy.decide(rule, anomaly_verdict(), opts)
+    assert(d4.action == "BLOCK_REQUEST" and d4.http_status == 403 and d4.create_ip_ban == false and m4.adaptive_level == 2)
+end)
+
+case("enforce cooldown decays mitigation after clean windows or idle TTL", function()
+    local dict = make_dict()
+    local rule = { action = "ALLOW", http_status = nil, scope = "request", reason = "no_security_signal", create_ip_ban = false }
+    local opts = { mode = "enforce", dict = dict, group_key = "g5", now_ms = 1000 }
+
+    for i = 1, 4 do
+        opts.now_ms = i * 1000
+        adaptive_policy.decide(rule, anomaly_verdict(), opts)
+    end
+
+    -- 2 clean windows decay level 2 -> 1 (THROTTLE)
+    opts.now_ms = 5000
+    local d5, _ = adaptive_policy.decide(rule, benign_verdict(), opts)
+    assert(d5.action == "BLOCK_REQUEST")
+    opts.now_ms = 6000
+    local d6, m6 = adaptive_policy.decide(rule, benign_verdict(), opts)
+    assert(d6.action == "THROTTLE" and m6.adaptive_level == 1)
+
+    -- Time-based decay after idle cooldown_ms (60000 ms) decays level 1 -> 0 (ALLOW)
+    opts.now_ms = 70000
+    local d7, m7 = adaptive_policy.decide(rule, benign_verdict(), opts)
+    assert(d7.action == "ALLOW" and m7.adaptive_level == 0)
+end)
+
+case("outage fallback returns rule-based decision safely", function()
+    local dict = make_dict()
+    local rule = { action = "ALLOW", http_status = nil, scope = "request", reason = "no_security_signal", create_ip_ban = false }
+    dict:set("mlerr:g6", "timeout")
+
+    local d1, m1 = adaptive_policy.decide(rule, nil, { mode = "enforce", dict = dict, group_key = "g6", now_ms = 1000 })
+    assert(d1.action == "ALLOW" and m1.fallback == true and m1.fallback_reason == "timeout")
+
+    local abst = { status = "abstention", reason = "invalid_feature_value", anomaly = false }
+    local d2, m2 = adaptive_policy.decide(rule, abst, { mode = "enforce", dict = dict, group_key = "g7", now_ms = 1000 })
+    assert(d2.action == "ALLOW" and m2.fallback == true)
+end)
+
+case("security_policy.evaluate_with_adaptive integrates cleanly", function()
+    local dict = make_dict()
+    local input = {
+        required_control_failed = false,
+        jwt_required = false,
+        signals = {},
+    }
+    local d1, m1 = security_policy.evaluate_with_adaptive(input, anomaly_verdict(), { mode = "shadow", dict = dict, group_key = "g8", now_ms = 1000 })
+    assert(d1.action == "ALLOW" and m1.mode == "shadow")
+
+    -- Escalate twice in enforce
+    security_policy.evaluate_with_adaptive(input, anomaly_verdict(), { mode = "enforce", dict = dict, group_key = "g8", now_ms = 1000 })
+    local d2, m2 = security_policy.evaluate_with_adaptive(input, anomaly_verdict(), { mode = "enforce", dict = dict, group_key = "g8", now_ms = 2000 })
+    assert(d2.action == "THROTTLE" and d2.http_status == 429 and m2.adaptive_level == 1)
+end)
+
+print(string.format("Adaptive policy tests: %d passed, %d failed, %d total", passed, failed, passed + failed))
+if failed > 0 then os.exit(1) end
