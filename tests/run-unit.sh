@@ -49,6 +49,10 @@ gateway_suite() {
     'test_waf_reputation_isolation:risk_engine'
     'test_waf_resource_budget:waf_sqli_xss'
     'test_waf_sqli_xss:waf_sqli_xss'
+    'test_behavior_capture:behavior_capture'
+    'test_behavior_token:behavior_token'
+    'test_ml_window_and_cache:ml_window_tracker'
+    'test_adaptive_policy:adaptive_policy'
   )
 
   local source_root

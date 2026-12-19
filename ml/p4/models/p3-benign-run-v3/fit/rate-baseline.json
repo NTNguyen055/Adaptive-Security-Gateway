@@ -1,0 +1,11 @@
+{
+  "features": [
+    "requests_per_10s",
+    "requests_per_60s"
+  ],
+  "formula": "max(count_10s / train_scale_10s, count_60s / train_scale_60s)",
+  "scales": [
+    9,
+    63
+  ]
+}

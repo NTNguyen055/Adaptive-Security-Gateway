@@ -10,6 +10,12 @@ services:
 
     environment:
       - TZ=Asia/Ho_Chi_Minh
+      - ML_MODE=${ML_MODE:-shadow}
+      - ASG_ML_URL=${ASG_ML_URL:-http://ml-inference:8090/predict}
+      - ASG_ML_TIMEOUT_MS=${ASG_ML_TIMEOUT_MS:-80}
+      - ASG_ML_REFRESH_MS=${ASG_ML_REFRESH_MS:-1000}
+      - ASG_ML_HYSTERESIS_THROTTLE=${ASG_ML_HYSTERESIS_THROTTLE:-2}
+      - ASG_ML_HYSTERESIS_BLOCK=${ASG_ML_HYSTERESIS_BLOCK:-4}
 
     expose:
       - "8000"
@@ -70,6 +76,12 @@ services:
 
     environment:
       - TZ=Asia/Ho_Chi_Minh
+      - ML_MODE=${ML_MODE:-shadow}
+      - ASG_ML_URL=${ASG_ML_URL:-http://ml-inference:8090/predict}
+      - ASG_ML_TIMEOUT_MS=${ASG_ML_TIMEOUT_MS:-80}
+      - ASG_ML_REFRESH_MS=${ASG_ML_REFRESH_MS:-1000}
+      - ASG_ML_HYSTERESIS_THROTTLE=${ASG_ML_HYSTERESIS_THROTTLE:-2}
+      - ASG_ML_HYSTERESIS_BLOCK=${ASG_ML_HYSTERESIS_BLOCK:-4}
 
     command: >
       redis-server
@@ -119,6 +131,12 @@ services:
 
     environment:
       - TZ=Asia/Ho_Chi_Minh
+      - ML_MODE=${ML_MODE:-shadow}
+      - ASG_ML_URL=${ASG_ML_URL:-http://ml-inference:8090/predict}
+      - ASG_ML_TIMEOUT_MS=${ASG_ML_TIMEOUT_MS:-80}
+      - ASG_ML_REFRESH_MS=${ASG_ML_REFRESH_MS:-1000}
+      - ASG_ML_HYSTERESIS_THROTTLE=${ASG_ML_HYSTERESIS_THROTTLE:-2}
+      - ASG_ML_HYSTERESIS_BLOCK=${ASG_ML_HYSTERESIS_BLOCK:-4}
 
     ports:
       - "80:80"
@@ -166,6 +184,46 @@ services:
       - internal
 
   # ===========================================================================
+  # ML INFERENCE SERVICE (Model v3 — Internal Only)
+  # ===========================================================================
+  ml-inference:
+    image: ntnguyen055/adaptive-security-ml:${ML_IMAGE_TAG:-v3}
+    container_name: asg_ml_inference
+    restart: unless-stopped
+
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+      - ASG_ML_MODEL_DIR=/models/p3-benign-run-v3
+      - ASG_ML_EXPECTED_FREEZE_SHA256=a6447c7e6ddd45c8153d689962cae760bc148c550cec7c9c0ed43cf9520ad349
+
+    expose:
+      - "8090"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+        reservations:
+          memory: 128m
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - internal
+
+  # ===========================================================================
   # PROMETHEUS (Thu thập Metrics)
   # ===========================================================================
   prometheus:
@@ -208,6 +266,9 @@ services:
       - GF_AUTH_ANONYMOUS_ENABLED=false
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
 
     logging:
       driver: "json-file"

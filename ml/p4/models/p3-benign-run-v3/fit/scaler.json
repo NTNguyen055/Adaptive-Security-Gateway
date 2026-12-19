@@ -1,0 +1,22 @@
+{
+  "features": [
+    "requests_per_10s",
+    "requests_per_60s",
+    "avg_interarrival_ms",
+    "interarrival_std_ms"
+  ],
+  "iqr_scales": [
+    0.6931471805599453,
+    0.5596157879354227,
+    1.301282511820684,
+    1.4156613657387513
+  ],
+  "medians": [
+    0.0,
+    1.6094379124341003,
+    8.923224272411527,
+    8.940366287406317
+  ],
+  "schema_version": "asg-p3-log1p-robust-scaler-v1",
+  "transform": "log1p(max(0, x))"
+}

@@ -1,0 +1,28 @@
+{
+  "alert_rule": "if_score > thresholds.isolation_forest OR rate_score > thresholds.rate",
+  "calibration_receipt_sha256": "2f9fd6de29362d66e191200d40a6b0dfd523542f584144e617e210090fd33739",
+  "dev_dataset_sha256": "6e492d919465dfe42d22b61a8a8c3cd14d681dd26e20533d0b5c7d05e7c484db",
+  "feature_order": [
+    "requests_per_10s",
+    "requests_per_60s",
+    "avg_interarrival_ms",
+    "interarrival_std_ms"
+  ],
+  "feature_schema": "behavioral-v1",
+  "fit_receipt_sha256": "1156bbd13ed76961478800b8e8310b10e4161811d9175ff2e0cf1cb4c498264e",
+  "frozen_at_utc": "2026-12-18T18:25:12.530689+00:00",
+  "model_artifacts_sha256": {
+    "isolation-forest.joblib": "9dd8c9ed687e4bc3fe0b786f2e9b12e6958acf2801191e62f216f6f5d7b86f69",
+    "rate-baseline.json": "f90d4e9396d9a131c1138a648a8eee23461a126a84bc25ea8e9f4ec8f8d1be82",
+    "scaler.json": "3d178d9f17739b4aa38dd4c8dff30929adc0dd334ffa7c32e3ac7847e0b8eb46"
+  },
+  "preprocessing": "log1p(max(0, x)) followed by RobustScaler (median/IQR fitted on Train v3)",
+  "primary": "hybrid_scaled_isolation_forest_with_monotonic_rate_guard",
+  "schema_version": "asg-p3-hybrid-arrival-freeze-v3",
+  "status": "FROZEN_V3_READY_FOR_ONE_SHOT_EVALUATION",
+  "test_scoring_performed": false,
+  "thresholds": {
+    "isolation_forest": 0.7302623067933338,
+    "rate": 1.0
+  }
+}
