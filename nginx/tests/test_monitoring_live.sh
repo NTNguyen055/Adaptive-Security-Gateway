@@ -69,13 +69,13 @@ echo 'PASS: Gateway 200/403 probes'
 # Prometheus are expected; unbounded client IP or Host labels are not.
 check_series() {
     local metric="$1"
-    local expected_label="$2"
+    shift
     curl -fsSG --max-time 5 \
       --data-urlencode "query=$metric" \
       "$PROM_URL/api/v1/query" > "$TMP_FILE" 2>/dev/null || return 1
-    python - "$TMP_FILE" "$metric" "$expected_label" <<'PY_CHECK' > /dev/null
+    python - "$TMP_FILE" "$metric" "$@" <<'PY_CHECK' > /dev/null
 import json,sys
-file_path, metric, required = sys.argv[1:]
+file_path, metric, *required = sys.argv[1:]
 with open(file_path,encoding='utf-8') as f: doc=json.load(f)
 assert doc.get('status')=='success',doc
 results=doc['data'].get('result',[])
@@ -83,13 +83,21 @@ assert results, f'{metric}: no data yet'
 for item in results:
     labels=item.get('metric',{})
     assert labels.get('__name__')==metric, labels
-    assert required in labels, labels
+    assert set(required) <= labels.keys(), labels
+    if metric.startswith('asg_http_'):
+        assert labels['traffic_class'] in {'application', 'metrics', 'health', 'other'}, labels
+        assert set(labels) <= {'__name__', 'job', 'instance', *required}, labels
     assert 'ip' not in labels and 'host' not in labels, labels
+if metric.startswith('asg_http_'):
+    assert {'application', 'metrics'} <= {r['metric']['traffic_class'] for r in results}
 PY_CHECK
 }
 SERIES_OK=0
 for attempt in {1..20}; do
     if check_series nginx_http_requests_total status &&
+       check_series nginx_http_request_duration_seconds_count &&
+       check_series asg_http_requests_total traffic_class status &&
+       check_series asg_http_request_duration_seconds_bucket traffic_class le &&
        check_series nginx_security_decisions_total reason; then
         SERIES_OK=1; break
     fi

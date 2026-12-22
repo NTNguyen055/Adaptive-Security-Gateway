@@ -5,6 +5,7 @@
 ## 1. Lộ trình tổng thể & Hướng dẫn phát triển
 - [Ke_hoach_tong_the_ASG_ML.md](Ke_hoach_tong_the_ASG_ML.md) — Kế hoạch tổng thể P0–P5 và nhật ký cập nhật.
 - [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) — Hướng dẫn thiết lập và chạy môi trường local.
+- [OBSERVABILITY_ROADMAP.md](OBSERVABILITY_ROADMAP.md) — Kiểm chứng EC2, xử lý P0 và triển khai 5 dashboard Prometheus/Grafana.
 
 ## 2. Hồ sơ nghiệm thu theo giai đoạn (P0–P5)
 
