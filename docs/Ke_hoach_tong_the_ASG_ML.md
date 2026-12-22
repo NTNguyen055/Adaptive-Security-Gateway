@@ -2,7 +2,7 @@
 
 **Đề tài:** Nghiên cứu giải pháp Adaptive Security Gateway phòng chống tấn công lớp 7 dựa trên OpenResty và Machine Learning
 **English:** Research on an Adaptive Security Gateway Solution for Defending Against Layer 7 Attacks Based on OpenResty and Machine Learning
-**Phiên bản kế hoạch:** 3.2 — P0–P5 Research Validated in Docker Lab (19/12/2026, GMT+7)
+**Phiên bản kế hoạch:** 3.3 — P0–P5 Research Validated & Lộ trình tích hợp Website Dev / Production (19/12/2026, GMT+7)
 **Repository:** https://github.com/NTNguyen055/Adaptive-Security-Gateway
 **Nhánh đối chiếu P1:** `test/test-prod-P0`; P2 sẽ dùng feature branch riêng sau review.
 **Checkpoint source P0.6 (LOCAL):** [`6dccf966b118353081a95253d1b25956aed1d27b`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/6dccf966b118353081a95253d1b25956aed1d27b) — final LOCAL tests ngày 01/12/2026.
@@ -488,5 +488,11 @@ Isolation Forest ở đầu tài liệu.
 | v3.0 | 08/12/2026 | Main #10/Gate E verified, RDS/Redis/rollback scoped qualification; F.4 deferred theo scope decision; P1 research-scope closure và P2.1 NEXT; giữ P0–P5/RQ1–RQ3/A–D-C0/C1 contract |
 | v3.1 | 10/12/2026 | P0.9 scoped technical acceptance, PR #36, develop #16, refined tag verified; lịch đến 31/12; bỏ persistent IP reputation khỏi kiến trúc đích |
 | v3.2 | 19/12/2026 | Đồng bộ trạng thái nghiệm thu P2 (`P2_DATASET_ACCEPTANCE.md`), P3 Model v3 & FDC-03 `PASS_SCOPED` (`P3_ML_MODEL_ACCEPTANCE.md`), P4 `HYBRID_READY` (`P4_HYBRID_ADAPTIVE_ACCEPTANCE.md`), và P5 `RESEARCH_VALIDATED` (`P5_RESEARCH_ACCEPTANCE.md`) |
+| v3.3 | 19/12/2026 | Hợp nhất P0 (`P0_RULE_BASED_ACCEPTANCE.md`), đồng bộ đầy đủ các protocol/addendum vào `P2_DATASET_ACCEPTANCE.md`; bổ sung giai đoạn tiếp theo trên nhánh `feature/ml-dev-prod-integration` (tích hợp & kiểm thử ML v3 trên website local `docker-compose.dev.yml` và chuẩn bị triển khai `SHADOW` trên AWS Production `docker-compose.yml`) |
 
-**Quyết định hiện tại (19/12/2026):** Toàn bộ **P0–P5** đã hoàn thành và nghiệm thu theo phạm vi nghiên cứu (`Docker Research Lab` cho P4/P5; `AWS` cho P1 Rule-Based). Các báo cáo [P0.8](P0_8_SECURITY_BASELINE_ACCEPTANCE_2026-12-07.md), [P0.9](P0_9_RESEARCH_ACCEPTANCE_2026-12-10.md) và [P1](P1_PRODUCTION_ACCEPTANCE_2026-12-08.md) được giữ nguyên giá trị lịch sử; các hồ sơ mới gồm [P2](P2_DATASET_ACCEPTANCE.md), [P3](P3_ML_MODEL_ACCEPTANCE.md), [P4](P4_HYBRID_ADAPTIVE_ACCEPTANCE.md) và [P5](P5_RESEARCH_ACCEPTANCE.md). Bước tiếp theo là commit/push nhánh hiện tại và mở nhánh mới để tích hợp kiểm thử trên môi trường website Dev (`docker-compose.dev.yml`) và chuẩn bị cấu hình triển khai Production (`docker-compose.yml`).
+**Quyết định hiện tại (19/12/2026):** Toàn bộ **P0–P5** đã hoàn thành và nghiệm thu theo phạm vi nghiên cứu (`Docker Research Lab` cho P4/P5; `AWS` cho P1 Rule-Based). Các báo cáo hợp nhất chính thức gồm [P0](P0_RULE_BASED_ACCEPTANCE.md), [P1](P1_PRODUCTION_ACCEPTANCE_2026-12-08.md), [P2](P2_DATASET_ACCEPTANCE.md), [P3](P3_ML_MODEL_ACCEPTANCE.md), [P4](P4_HYBRID_ADAPTIVE_ACCEPTANCE.md) và [P5](P5_RESEARCH_ACCEPTANCE.md) (các báo cáo chi tiết `P0.2–P0.9` và `P2_*_PROTOCOL*` được giữ nguyên làm hồ sơ lịch sử).
+
+### Giai đoạn tiếp theo (`feature/ml-dev-prod-integration`)
+1. **Website Local (`docker-compose.dev.yml`):** Tích hợp service `ml-inference` (Model v3) vào `docker-compose.dev.yml`, kiểm thử trực tiếp các luồng nghiệp vụ thật của website (đăng nhập, đặt lịch khám, `/admin/`, static/media) ở cả chế độ `ML_MODE=shadow` và `ML_MODE=enforce`.
+2. **Môi trường Production AWS (`docker-compose.yml`):** Bổ sung service `ml-inference` (mặc định `ML_MODE=${ML_MODE:-shadow}` để đảm bảo an toàn, không chặn nhầm người dùng thật), đóng gói và đẩy image `asg-ml-inference:v3` lên Docker Hub, triển khai và chạy smoke test kiểm chứng vận hành thực tế trên EC2.
+3. **Hướng phát triển nâng cao (nếu kịp thời gian trước 31/12):** Thử nghiệm thu thập & kiểm định dữ liệu tấn công trên live ASG (đủ 10 đặc trưng `behavioral-v1`, ≤ 256 req/block) trong lab cô lập để phát triển Model v4.

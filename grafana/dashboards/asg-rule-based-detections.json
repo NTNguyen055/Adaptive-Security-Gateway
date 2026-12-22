@@ -1,0 +1,144 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Rule-Based Blocks (403)",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum(nginx_security_decisions_total{action=~\"block|reject\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}] } }, "overrides": [] }
+    },
+    {
+      "id": 2,
+      "title": "Rate-Limit Throttles (429)",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum(nginx_security_decisions_total{action=\"limit\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}] } }, "overrides": [] }
+    },
+    {
+      "id": 3,
+      "title": "WAF SQLi / XSS Detections",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum(nginx_security_decisions_total{reason=~\"waf_.*\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}] } }, "overrides": [] }
+    },
+    {
+      "id": 4,
+      "title": "BadBot / Brute-Force / Blacklist",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum(nginx_security_decisions_total{reason=~\"bad_bot_.*|brute_force_.*|ip_blacklist.*|geo_block|xff_.*\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}] } }, "overrides": [] }
+    },
+    {
+      "id": 5,
+      "title": "Rule-Based Attack Detections by Reason (Rate/s)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum by (reason) (rate(nginx_security_decisions_total{action!=\"pass\"}[1m]))",
+          "legendFormat": "{{reason}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Cumulative Rule-Based Detections by Module",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum by (reason) (nginx_security_decisions_total{action!=\"pass\"})",
+          "legendFormat": "{{reason}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Risk Engine Score Distribution (p50 / p95)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "histogram_quantile(0.50, sum(rate(nginx_security_risk_score_bucket[5m])) by (le))",
+          "legendFormat": "p50 risk_score",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(nginx_security_risk_score_bucket[5m])) by (le))",
+          "legendFormat": "p95 risk_score",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "HTTP 403 / 429 / 503 Responses",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum by (status) (rate(nginx_http_requests_total{status=~\"403|429|503\"}[1m]))",
+          "legendFormat": "HTTP {{status}}",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "tags": ["asg", "rule-based", "waf"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "title": "ASG — Rule-Based Attack Detections",
+  "uid": "asg-rule-based-detections",
+  "version": 1
+}

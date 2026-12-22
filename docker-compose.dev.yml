@@ -135,6 +135,14 @@ services:
     env_file:
       - .env.local
 
+    environment:
+      ML_MODE: ${ML_MODE:-shadow}
+      ASG_ML_URL: ${ASG_ML_URL:-http://ml-inference:8090/predict}
+      ASG_ML_TIMEOUT_MS: ${ASG_ML_TIMEOUT_MS:-80}
+      ASG_ML_REFRESH_MS: ${ASG_ML_REFRESH_MS:-1000}
+      ASG_ML_HYSTERESIS_THROTTLE: ${ASG_ML_HYSTERESIS_THROTTLE:-2}
+      ASG_ML_HYSTERESIS_BLOCK: ${ASG_ML_HYSTERESIS_BLOCK:-4}
+
     ports:
       - "127.0.0.1:80:80"
       - "127.0.0.1:443:443"
@@ -156,6 +164,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      ml-inference:
+        condition: service_healthy
 
     healthcheck:
       test:
@@ -168,6 +178,38 @@ services:
       retries: 5
       start_period: 30s
 
+    networks:
+      - internal
+
+  ml-inference:
+    build:
+      context: .
+      dockerfile: ml/p4/Dockerfile
+    image: asg-ml-inference:v3
+    restart: unless-stopped
+    environment:
+      ASG_ML_MODEL_DIR: /models/p3-benign-run-v3
+      ASG_ML_EXPECTED_FREEZE_SHA256: "a6447c7e6ddd45c8153d689962cae760bc148c550cec7c9c0ed43cf9520ad349"
+    volumes:
+      - "D:/ASG-Benchmark/P2.3/p3-benign-run-v3:/models/p3-benign-run-v3:ro"
+    expose:
+      - "8090"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - internal
 

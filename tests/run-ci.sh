@@ -46,6 +46,10 @@ lua_tests=(
   'test_waf_reputation_isolation:risk_engine'
   'test_waf_resource_budget:waf_sqli_xss'
   'test_waf_sqli_xss:waf_sqli_xss'
+  'test_behavior_capture:behavior_capture'
+  'test_behavior_token:behavior_token'
+  'test_ml_window_and_cache:ml_window_tracker'
+  'test_adaptive_policy:adaptive_policy'
 )
 
 # Docker CLI talks to the host Docker Engine through the socket.
@@ -96,6 +100,30 @@ docker run --rm --network none \
   "${APP_IMAGE}:${IMAGE_TAG}" \
   manage.py test docappsystem.tests \
   --settings=docappsystem.settings_test --noinput --verbosity=1
+
+# Offline ML v3 Inference Service regression (if ML_IMAGE is provided).
+if [ -n "${ML_IMAGE:-}" ]; then
+  printf '\n=== ML v3 Inference Service offline regression ===\n'
+  docker run --rm --network none \
+    "${ML_IMAGE}:${IMAGE_TAG}" \
+    python -c "
+import json, urllib.request, threading
+from ml.p4.predictor import FrozenModelV3Predictor
+from ml.p4.app import serve_stdlib
+p = FrozenModelV3Predictor('/models/p3-benign-run-v3', expected_freeze_sha256='a6447c7e6ddd45c8153d689962cae760bc148c550cec7c9c0ed43cf9520ad349')
+assert p.predict({'arrival': [0, 8, 5710.14, 208.86]})['anomaly'] is False
+assert p.predict({'arrival': [50, 300, 190.0, 10.0]})['anomaly'] is True
+assert p.predict({'arrival': [1, 2, -1.0, 0.0]})['status'] == 'abstention'
+srv = serve_stdlib('127.0.0.1', 0)
+port = srv.server_address[1]
+t = threading.Thread(target=srv.serve_forever, daemon=True)
+t.start()
+h = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{port}/health', timeout=5).read())
+assert h['status'] == 'ok' and h['model_version'] == 'p3-benign-run-v3'
+srv.shutdown(); srv.server_close()
+print('ML v3 offline regression PASS')
+"
+fi
 
 # Offline benchmark and behavioral feature regressions.
 bash "$ROOT/tests/run-research-ci.sh"

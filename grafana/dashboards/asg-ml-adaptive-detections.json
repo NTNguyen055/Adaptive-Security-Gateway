@@ -1,0 +1,150 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "ML Evaluations — Benign",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum(nginx_ml_decisions_total{outcome=\"benign\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}] } }, "overrides": [] }
+    },
+    {
+      "id": 2,
+      "title": "ML Anomalies Observed (Shadow)",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum(nginx_ml_decisions_total{outcome=\"anomaly\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}] } }, "overrides": [] }
+    },
+    {
+      "id": 3,
+      "title": "Adaptive Mitigations (429 / 403)",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum(nginx_ml_decisions_total{outcome=~\"throttle|block\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}] } }, "overrides": [] }
+    },
+    {
+      "id": 4,
+      "title": "ML Outage Fallbacks",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum(nginx_ml_decisions_total{fallback=\"true\"}) or vector(0)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}] } }, "overrides": [] }
+    },
+    {
+      "id": 5,
+      "title": "ML Decisions by Mode & Outcome (Rate/s)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum by (mode, outcome) (rate(nginx_ml_decisions_total[1m]))",
+          "legendFormat": "{{mode}} - {{outcome}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Cumulative ML Decisions by Outcome",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "sum by (mode, outcome) (nginx_ml_decisions_total)",
+          "legendFormat": "{{mode}} - {{outcome}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Model v3 Isolation Forest Score (p50 / p95)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "histogram_quantile(0.50, sum(rate(nginx_ml_if_score_bucket[5m])) by (le))",
+          "legendFormat": "p50 if_score",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(nginx_ml_if_score_bucket[5m])) by (le))",
+          "legendFormat": "p95 if_score",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "ML Inference Latency (p50 / p95 seconds)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "histogram_quantile(0.50, sum(rate(nginx_ml_inference_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p50 latency",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(nginx_ml_inference_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95 latency",
+          "refId": "B"
+        }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "tags": ["asg", "ml", "adaptive", "v3"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "title": "ASG — ML v3 & Adaptive Detections",
+  "uid": "asg-ml-adaptive-detections",
+  "version": 1
+}

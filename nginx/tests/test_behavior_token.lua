@@ -37,4 +37,4 @@ for _, instance in ipairs({ first, second }) do
     assert(instance:completion(1100, group, sequence, 200, 256, "not_applicable"))
     assert(instance:close())
 end
-print("Behavior token: known-answer, invalid-input and producer integration assertions PASS")
+print("Behavior token tests: 3 passed, 0 failed")
