@@ -9,6 +9,7 @@ local adaptive = require "adaptive_policy"
 
 local M = {}
 local metrics
+local telemetry
 
 function M.init(prometheus)
     if not prometheus then
@@ -40,6 +41,16 @@ function M.init(prometheus)
         return false
     end
     metrics = result
+    -- Optional instrumentation must not disable the existing metrics or policy.
+    local ready, observer = pcall(function()
+        return require("ml_telemetry").init(prometheus, metrics.decisions,
+            adaptive.normalize_mode(os.getenv("ML_MODE")))
+    end)
+    if ready then
+        telemetry = observer
+    else
+        ngx.log(ngx.ERR, "[ML_ADAPTIVE] telemetry_init_failed")
+    end
     return true
 end
 
@@ -114,13 +125,16 @@ function M.evaluate_main(ctx)
     local now_ms = math.floor(ngx.now() * 1000)
 
     local features = tracker.record_and_features(win_dict, group_key, now_ms)
-    local verdict = client.get_cached_verdict(verdict_dict, group_key)
+    local verdict, lookup = client.lookup_cached_verdict(verdict_dict, group_key)
 
     local refresh_ms = tonumber(os.getenv("ASG_ML_REFRESH_MS")) or 1000
+    local refresh = "skipped"
     if features and tracker.should_refresh(win_dict, group_key, now_ms, refresh_ms) then
-        client.schedule_async_predict(verdict_dict, group_key, features, {
+        local scheduled = client.schedule_async_predict(verdict_dict, group_key, features, {
             now_ms = now_ms,
+            telemetry = telemetry,
         })
+        refresh = scheduled and "scheduled" or "schedule_error"
     end
 
     local decision, meta = adaptive.decide(ALLOW_RULE, verdict, {
@@ -142,6 +156,13 @@ function M.evaluate_main(ctx)
 
     log_adaptive(meta)
     record_metrics(decision, meta)
+    if telemetry then
+        telemetry.count("lookup", lookup)
+        telemetry.count("refresh", refresh)
+        if meta.fallback then
+            pcall(telemetry.fallback, meta, lookup, verdict)
+        end
+    end
 
     if mode == "enforce" and decision and (decision.http_status == 403 or decision.http_status == 429) then
         if decision.http_status == 403 then

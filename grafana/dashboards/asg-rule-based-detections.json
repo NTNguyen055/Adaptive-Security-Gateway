@@ -1,144 +1,1530 @@
 {
-  "annotations": { "list": [] },
-  "editable": false,
-  "fiscalYearStartMonth": 0,
-  "graphTooltip": 1,
+  "uid": "asg-rule-based-detections",
   "id": null,
-  "links": [],
-  "panels": [
+  "title": "ASG · 03 · Quyết định bảo mật",
+  "version": 2,
+  "schemaVersion": 41,
+  "editable": false,
+  "tags": [
+    "adaptive-security-gateway",
+    "monitoring"
+  ],
+  "timezone": "browser",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "graphTooltip": 1,
+  "links": [
     {
-      "id": 1,
-      "title": "Rule-Based Blocks (403)",
-      "type": "stat",
-      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-          "expr": "sum(nginx_security_decisions_total{action=~\"block|reject\"}) or vector(0)",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}] } }, "overrides": [] }
+      "type": "link",
+      "title": "01 · Tổng quan Gateway",
+      "url": "/d/asg-security-overview",
+      "keepTime": true,
+      "targetBlank": false
     },
     {
-      "id": 2,
-      "title": "Rate-Limit Throttles (429)",
-      "type": "stat",
-      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-          "expr": "sum(nginx_security_decisions_total{action=\"limit\"}) or vector(0)",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}] } }, "overrides": [] }
-    },
-    {
-      "id": 3,
-      "title": "WAF SQLi / XSS Detections",
-      "type": "stat",
-      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-          "expr": "sum(nginx_security_decisions_total{reason=~\"waf_.*\"}) or vector(0)",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}] } }, "overrides": [] }
-    },
-    {
-      "id": 4,
-      "title": "BadBot / Brute-Force / Blacklist",
-      "type": "stat",
-      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-          "expr": "sum(nginx_security_decisions_total{reason=~\"bad_bot_.*|brute_force_.*|ip_blacklist.*|geo_block|xff_.*\"}) or vector(0)",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}] } }, "overrides": [] }
-    },
-    {
-      "id": 5,
-      "title": "Rule-Based Attack Detections by Reason (Rate/s)",
-      "type": "timeseries",
-      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-          "expr": "sum by (reason) (rate(nginx_security_decisions_total{action!=\"pass\"}[1m]))",
-          "legendFormat": "{{reason}}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "id": 6,
-      "title": "Cumulative Rule-Based Detections by Module",
-      "type": "bargauge",
-      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-          "expr": "sum by (reason) (nginx_security_decisions_total{action!=\"pass\"})",
-          "legendFormat": "{{reason}}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "id": 7,
-      "title": "Risk Engine Score Distribution (p50 / p95)",
-      "type": "timeseries",
-      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-          "expr": "histogram_quantile(0.50, sum(rate(nginx_security_risk_score_bucket[5m])) by (le))",
-          "legendFormat": "p50 risk_score",
-          "refId": "A"
-        },
-        {
-          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-          "expr": "histogram_quantile(0.95, sum(rate(nginx_security_risk_score_bucket[5m])) by (le))",
-          "legendFormat": "p95 risk_score",
-          "refId": "B"
-        }
-      ]
-    },
-    {
-      "id": 8,
-      "title": "HTTP 403 / 429 / 503 Responses",
-      "type": "timeseries",
-      "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
-      "targets": [
-        {
-          "datasource": { "type": "prometheus", "uid": "asg-prometheus" },
-          "expr": "sum by (status) (rate(nginx_http_requests_total{status=~\"403|429|503\"}[1m]))",
-          "legendFormat": "HTTP {{status}}",
-          "refId": "A"
-        }
-      ]
+      "type": "link",
+      "title": "04 · ML và Adaptive",
+      "url": "/d/asg-ml-adaptive-detections",
+      "keepTime": true,
+      "targetBlank": false
     }
   ],
-  "refresh": "10s",
-  "schemaVersion": 38,
-  "tags": ["asg", "rule-based", "waf"],
-  "templating": { "list": [] },
-  "time": { "from": "now-1h", "to": "now" },
-  "title": "ASG — Rule-Based Attack Detections",
-  "uid": "asg-rule-based-detections",
-  "version": 1
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "options": {
+        "mode": "markdown",
+        "content": "**Hành động và lý do mô tả cùng quyết định cuối. Không cộng hai nhóm hoặc suy ra số cuộc tấn công.**  \nTổng ước tính theo khoảng đã chọn. Đường biểu diễn dùng cửa sổ 5 phút. No data = thiếu dữ liệu. Sự kiện trước mẫu đầu có thể bị bỏ sót."
+      },
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "w": 24,
+        "y": 0,
+        "h": 3
+      }
+    },
+    {
+      "title": "Thu thập Gateway",
+      "description": "Trạng thái scrape tại cuối khoảng. Mẫu cũ hơn 45 giây bị ẩn.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "min(up{job=\"adaptive_security_gateway\"}) and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Mất kết nối",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Đang thu thập",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "w": 6,
+        "y": 3,
+        "h": 4
+      }
+    },
+    {
+      "title": "Độ phủ scrape",
+      "description": "Số scrape thành công chia số dự kiến, chu kỳ 15 giây. Không đo uptime website. Kiểm tra độ phủ trước khi so sánh tổng.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "clamp_max(min(sum_over_time(up{job=\"adaptive_security_gateway\"}[$__range])) / ($__range_s / 15), 1)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 6,
+        "w": 6,
+        "y": 3,
+        "h": 4
+      }
+    },
+    {
+      "title": "Tổng lượt can thiệp",
+      "description": "Gồm block, limit và reject từ mọi nguồn, kể cả Adaptive nếu có. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 12,
+        "w": 6,
+        "y": 3,
+        "h": 4
+      }
+    },
+    {
+      "title": "Chuỗi có reset",
+      "description": "Số chuỗi quyết định bị giảm ít nhất một lần. Một lần thay container có thể ảnh hưởng nhiều chuỗi.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(resets(nginx_security_decisions_total{job=\"adaptive_security_gateway\"}[$__range]) > bool 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 18,
+        "w": 6,
+        "y": 3,
+        "h": 4
+      }
+    },
+    {
+      "title": "Block · 403",
+      "description": "Gateway chặn request. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=\"block\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "w": 6,
+        "y": 7,
+        "h": 4
+      }
+    },
+    {
+      "title": "Limit · 429",
+      "description": "Gateway giới hạn tần suất. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=\"limit\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 6,
+        "w": 6,
+        "y": 7,
+        "h": 4
+      }
+    },
+    {
+      "title": "Reject · kiểm tra đầu vào",
+      "description": "HTTP 400, 413, 415 hoặc 431 do kiểm tra nội dung. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=\"reject\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 12,
+        "w": 6,
+        "y": 7,
+        "h": 4
+      }
+    },
+    {
+      "title": "Unavailable · 503",
+      "description": "Không thể xử lý. Tách khỏi tổng can thiệp. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=\"unavailable\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 18,
+        "w": 6,
+        "y": 7,
+        "h": 4
+      }
+    },
+    {
+      "title": "Bad Bot",
+      "description": "Scanner hoặc trình duyệt headless. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"bad_bot_scanner|bad_bot_headless\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 0,
+        "w": 8,
+        "y": 11,
+        "h": 4
+      }
+    },
+    {
+      "title": "Brute Force",
+      "description": "Quyết định với lý do brute_force_attack. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"brute_force_attack\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 8,
+        "w": 8,
+        "y": 11,
+        "h": 4
+      }
+    },
+    {
+      "title": "IP Blacklist",
+      "description": "Danh sách chặn thủ công, tự động hoặc cache. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"ip_blacklist(_manual|_auto|_cached)?\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 12,
+      "gridPos": {
+        "x": 16,
+        "w": 8,
+        "y": 11,
+        "h": 4
+      }
+    },
+    {
+      "title": "Geo Block",
+      "description": "Chính sách địa lý. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"geo_block\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 13,
+      "gridPos": {
+        "x": 0,
+        "w": 8,
+        "y": 15,
+        "h": 4
+      }
+    },
+    {
+      "title": "XFF",
+      "description": "Kiểm tra chuỗi X-Forwarded-For. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"xff_.*\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 8,
+        "w": 8,
+        "y": 15,
+        "h": 4
+      }
+    },
+    {
+      "title": "JWT",
+      "description": "Lý do liên quan xác thực JWT. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"jwt_.*\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 15,
+      "gridPos": {
+        "x": 16,
+        "w": 8,
+        "y": 15,
+        "h": 4
+      }
+    },
+    {
+      "title": "SQL Injection",
+      "description": "Lý do WAF SQLi. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"waf_sqli\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 16,
+      "gridPos": {
+        "x": 0,
+        "w": 8,
+        "y": 19,
+        "h": 4
+      }
+    },
+    {
+      "title": "Cross-site scripting",
+      "description": "Lý do WAF XSS. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"waf_xss\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 17,
+      "gridPos": {
+        "x": 8,
+        "w": 8,
+        "y": 19,
+        "h": 4
+      }
+    },
+    {
+      "title": "Rate Limit",
+      "description": "Lý do giới hạn tần suất tại Gateway hoặc Redis. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"rate_limit_.*|redis_rate_exceeded\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 18,
+      "gridPos": {
+        "x": 16,
+        "w": 8,
+        "y": 19,
+        "h": 4
+      }
+    },
+    {
+      "title": "Risk Engine",
+      "description": "Điểm rủi ro dẫn tới block hoặc limit. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"risk_block|risk_limit\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 19,
+      "gridPos": {
+        "x": 0,
+        "w": 8,
+        "y": 23,
+        "h": 4
+      }
+    },
+    {
+      "title": "Kiểm tra đầu vào",
+      "description": "Từ chối khi kiểm tra nội dung. Chỉ tính lý do cuối, không tính tín hiệu trung gian. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason=~\"inspection_invalid|inspection_limit|inspection_unsupported\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 20,
+      "gridPos": {
+        "x": 8,
+        "w": 8,
+        "y": 23,
+        "h": 4
+      }
+    },
+    {
+      "title": "Lý do khác",
+      "description": "Lý do ngoài các nhóm trên. Trống nếu chưa có chuỗi phù hợp. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\",reason!~\"bad_bot_scanner|bad_bot_headless|brute_force_attack|ip_blacklist(_manual|_auto|_cached)?|geo_block|xff_.*|jwt_.*|waf_sqli|waf_xss|rate_limit_.*|redis_rate_exceeded|risk_block|risk_limit|inspection_invalid|inspection_limit|inspection_unsupported\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 21,
+      "gridPos": {
+        "x": 16,
+        "w": 8,
+        "y": 23,
+        "h": 4
+      }
+    },
+    {
+      "title": "Quyết định theo hành động",
+      "description": "Unavailable được vẽ riêng.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum by (action) (rate(nginx_security_decisions_total{job=\"adaptive_security_gateway\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "{{action}}",
+          "refId": "A",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:lượt/phút",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 7,
+            "spanNulls": false,
+            "showPoints": "auto",
+            "pointSize": 4
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "x": 0,
+        "w": 12,
+        "y": 27,
+        "h": 8
+      }
+    },
+    {
+      "title": "Lý do có phát sinh",
+      "description": "Chỉ hiển thị lý do có tốc độ dương trong cửa sổ 5 phút.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "((sum by (reason) (rate(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\"}[5m])) * 60) > 0) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "{{reason}}",
+          "refId": "A",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:lượt/phút",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 7,
+            "spanNulls": false,
+            "showPoints": "auto",
+            "pointSize": 4
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 23,
+      "gridPos": {
+        "x": 12,
+        "w": 12,
+        "y": 27,
+        "h": 8
+      }
+    },
+    {
+      "title": "Điểm rủi ro · thang 0–100",
+      "description": "Chỉ dùng điểm cuối hợp lệ của pass, block và limit. Phân vị ước tính trong 5 phút, ẩn khi không có quan sát mới.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(histogram_quantile(0.5, sum by (le) (rate(nginx_security_risk_score_bucket{job=\"adaptive_security_gateway\"}[5m]))) and on() ((sum(rate(nginx_security_risk_score_count{job=\"adaptive_security_gateway\"}[5m])) * 60) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "p50",
+          "refId": "A",
+          "instant": false,
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(histogram_quantile(0.95, sum by (le) (rate(nginx_security_risk_score_bucket{job=\"adaptive_security_gateway\"}[5m]))) and on() ((sum(rate(nginx_security_risk_score_count{job=\"adaptive_security_gateway\"}[5m])) * 60) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "p95",
+          "refId": "B",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 7,
+            "spanNulls": false,
+            "showPoints": "auto",
+            "pointSize": 4
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 24,
+      "gridPos": {
+        "x": 0,
+        "w": 12,
+        "y": 35,
+        "h": 8
+      }
+    },
+    {
+      "title": "Điểm rủi ro · số mẫu trong 5 phút",
+      "description": "Số quan sát ước tính trong 5 phút tương ứng với phân vị. Ít mẫu làm p95 kém ổn định. Không dùng để đếm sự kiện chính xác.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(nginx_security_risk_score_count{job=\"adaptive_security_gateway\"}[5m]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "Số quan sát",
+          "refId": "A",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 7,
+            "spanNulls": false,
+            "showPoints": "auto",
+            "pointSize": 4
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 25,
+      "gridPos": {
+        "x": 12,
+        "w": 12,
+        "y": 35,
+        "h": 8
+      }
+    },
+    {
+      "title": "Đối soát · block tích lũy",
+      "description": "Giá trị cuối từ lúc bộ đếm khởi tạo hoặc reset. Dùng để phát hiện chênh lệch khi mất mẫu đầu. Không cộng vào tổng theo khoảng.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=\"block\"})) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 26,
+      "gridPos": {
+        "x": 0,
+        "w": 12,
+        "y": 43,
+        "h": 4
+      }
+    },
+    {
+      "title": "Đối soát · chuỗi mới thiếu mốc 0",
+      "description": "Số chuỗi quyết định có giá trị tại cuối khoảng, không hiện diện ở đầu khoảng và chưa từng ghi nhận 0 trong khoảng. Kiểm tra log trước khi dùng tổng để báo cáo.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(((min_over_time(nginx_security_decisions_total{job=\"adaptive_security_gateway\"}[$__range]) > bool 0) and nginx_security_decisions_total{job=\"adaptive_security_gateway\"}) unless nginx_security_decisions_total{job=\"adaptive_security_gateway\"} offset $__range) or (0 * count(nginx_security_decisions_total{job=\"adaptive_security_gateway\"}))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Chưa đủ mẫu",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 27,
+      "gridPos": {
+        "x": 12,
+        "w": 12,
+        "y": 43,
+        "h": 4
+      }
+    }
+  ]
 }

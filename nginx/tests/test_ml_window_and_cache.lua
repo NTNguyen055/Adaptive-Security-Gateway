@@ -154,5 +154,159 @@ case("schedule_async_predict dispatches via ngx.timer.at", function()
     assert(cached ~= nil and cached.anomaly == false)
 end)
 
+-- Run the real hook, cache and policy with deterministic timers and HTTP.
+package.path = client_path:gsub("ml_inference_client%.lua$", "?.lua;") .. package.path
+local hook = require "ml_adaptive_hook"
+local values, mode, clock, pending, response, request_error, alerts, broken
+local function metric(_, name)
+    local function record(_, amount, labels)
+        if broken then error("exporter unavailable") end
+        local key = name .. ":" .. table.concat(labels or {}, "/")
+        values[key] = (values[key] or 0) + amount
+    end
+    return {inc = record, observe = record, set = record}
+end
+local function expect(key, n)
+    local actual = values["asg_ml_" .. key] or 0
+    assert(approx(actual, n), key .. " expected " .. n .. " got " .. actual)
+end
+local function setup()
+    values, mode, clock, pending, alerts, broken = {}, "shadow", 300, {}, {}, false
+    response, request_error = {status=200, body='{"status":"ok","anomaly":true,"latency_ms":2}'}, nil
+    os.getenv = function(key) if key == "ML_MODE" then return mode end return nil end
+    _G.security_alert = function(_, action) alerts[#alerts+1] = action end
+    _G.ngx = {
+        now = function() return clock end,
+        md5 = function() return "group" end,
+        shared = {ml_window_cache=make_dict(), ml_verdict_cache=make_dict()},
+        log = function() end,
+        timer = {at = function(_, fn) pending[#pending+1] = fn; return true end},
+    }
+    package.loaded["resty.http"] = {new = function()
+        return {request_uri = function()
+            clock = clock + 0.012
+            return response, request_error
+        end}
+    end}
+    assert(hook.init({counter=metric, histogram=metric, gauge=metric}))
+    assert(values["asg_ml_mode:"] == 1 and values["asg_ml_predict_total:timeout"] == 0)
+    values = {}
+    return ngx.shared.ml_verdict_cache
+end
+local function evaluate()
+    local ctx = {security={}}
+    local status = hook.evaluate_main(ctx)
+    return status, ctx.security.ml_fallback
+end
+
+case("mode gauge distinguishes off, shadow and enforce baselines", function()
+    setup()
+    for i, configured in ipairs({"off", "shadow", "enforce"}) do
+        mode, values = configured, {}
+        assert(hook.init({counter=metric, histogram=metric, gauge=metric}))
+        assert(values["asg_ml_mode:"] == i-1)
+        assert((values["asg_ml_predict_total:success"] == 0) == (mode ~= "off"))
+        assert((values["nginx_ml_decisions_total:enforce/block/false"] == 0) == (mode == "enforce"))
+    end
+end)
+
+case("cold miss then two shadow hits use one HTTP attempt", function()
+    setup()
+    local status, fallback = evaluate()
+    assert(status == nil and fallback and #pending == 1)
+    expect("predict_total:success", 0)
+    pending[1](false)
+    assert(evaluate() == nil and evaluate() == nil and #alerts == 0)
+    expect("cache_lookups_total:miss", 1)
+    expect("cache_lookups_total:hit", 2)
+    expect("refresh_total:scheduled", 1)
+    expect("refresh_total:skipped", 2)
+    expect("predict_total:success", 1)
+    expect("predict_duration_seconds:", 0.012)
+    expect("fallback_total:shadow/no_verdict", 1)
+    assert(values["nginx_ml_decisions_total:shadow/anomaly/false"] == 2)
+    assert(values["nginx_ml_inference_latency_seconds:"] == 0.004)
+end)
+
+case("timeout without cache is distinct from subsequent fallback", function()
+    setup()
+    response, request_error = nil, "read timeout"
+    evaluate()
+    pending[1](false)
+    evaluate()
+    expect("predict_total:timeout", 1)
+    expect("fallback_total:shadow/no_verdict", 1)
+    expect("fallback_total:shadow/previous_timeout", 1)
+    expect("predict_duration_seconds:", 0.012)
+end)
+
+case("timeout preserves usable verdict and does not create fallback", function()
+    local dict = setup()
+    dict:set("mlv:group", response.body)
+    response, request_error = nil, "timeout"
+    evaluate()
+    pending[1](false)
+    local status, fallback = evaluate()
+    assert(status == nil and not fallback)
+    expect("predict_total:timeout", 1)
+    expect("cache_lookups_total:hit", 2)
+    expect("fallback_total:shadow/previous_timeout", 0)
+end)
+
+case("bounded predict failures, abstention and no raw errors in labels", function()
+    for _, spec in ipairs({
+        {503, "unavailable", "http_error", "previous_http_error"},
+        {200, "bad json", "invalid_response", "previous_invalid_response"},
+        {200, '{"status":"abstention"}', "abstention", "abstention"},
+        {200, '{"status":"unknown"}', "invalid_response", "invalid_verdict"},
+        {false, "private-detail", "transport_error", "previous_transport_error"},
+    }) do
+        setup()
+        response = spec[1] and {status=spec[1], body=spec[2]} or nil
+        request_error = spec[2]
+        evaluate()
+        pending[1](false)
+        evaluate()
+        expect("predict_total:" .. spec[3], 1)
+        expect("fallback_total:shadow/" .. spec[4], 1)
+        for key in pairs(values) do assert(not key:find("private-detail", 1, true)) end
+    end
+end)
+
+case("invalid cache and unavailable timer do not count as inference", function()
+    local dict = setup()
+    dict:set("mlv:group", "{")
+    ngx.timer = nil
+    evaluate()
+    expect("cache_lookups_total:invalid", 1)
+    expect("fallback_total:shadow/invalid_cache", 1)
+    expect("refresh_total:schedule_error", 1)
+    expect("predict_duration_seconds:", 0)
+    assert(#pending == 0)
+end)
+
+case("cache write error is separate from HTTP success", function()
+    local dict = setup()
+    dict.set = function() return nil, "no memory" end
+    evaluate()
+    pending[1](false)
+    expect("predict_total:success", 1)
+    expect("refresh_errors_total:verdict_write", 1)
+end)
+
+case("off emits nothing and exporter failure preserves enforce hysteresis", function()
+    setup()
+    mode = "off"
+    assert(evaluate() == nil and next(values) == nil and #pending == 0)
+    mode, broken = "enforce", true
+    evaluate()
+    pending[1](false)
+    assert(evaluate() == nil)
+    assert(evaluate() == 429)
+    assert(evaluate() == 429)
+    assert(evaluate() == 403)
+    assert(table.concat(alerts, ",") == "limit,limit,block")
+end)
+
 print(string.format("ML window & cache tests: %d passed, %d failed, %d total", passed, failed, passed + failed))
 if failed > 0 then os.exit(1) end
