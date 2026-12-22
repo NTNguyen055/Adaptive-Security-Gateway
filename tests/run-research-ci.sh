@@ -58,7 +58,7 @@ from pathlib import Path
 
 SUITES = (
     ("Benchmark Python", "tests/benchmark/unit", "test_*.py", 32, 563),
-    ("Behavioral Feature Reference", "tests/behavioral", "test_feature_reference.py", 1, 13),
+    ("Behavioral Python", "tests/behavioral", "test_*.py", 8, 104),
 )
 
 
