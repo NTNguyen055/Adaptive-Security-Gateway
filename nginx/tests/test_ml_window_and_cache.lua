@@ -164,7 +164,7 @@ local function metric(_, name)
         local key = name .. ":" .. table.concat(labels or {}, "/")
         values[key] = (values[key] or 0) + amount
     end
-    return {inc = record, observe = record}
+    return {inc = record, observe = record, set = record}
 end
 local function expect(key, n)
     local actual = values["asg_ml_" .. key] or 0
@@ -188,7 +188,9 @@ local function setup()
             return response, request_error
         end}
     end}
-    assert(hook.init({counter=metric, histogram=metric}))
+    assert(hook.init({counter=metric, histogram=metric, gauge=metric}))
+    assert(values["asg_ml_mode:"] == 1 and values["asg_ml_predict_total:timeout"] == 0)
+    values = {}
     return ngx.shared.ml_verdict_cache
 end
 local function evaluate()
@@ -196,6 +198,17 @@ local function evaluate()
     local status = hook.evaluate_main(ctx)
     return status, ctx.security.ml_fallback
 end
+
+case("mode gauge distinguishes off, shadow and enforce baselines", function()
+    setup()
+    for i, configured in ipairs({"off", "shadow", "enforce"}) do
+        mode, values = configured, {}
+        assert(hook.init({counter=metric, histogram=metric, gauge=metric}))
+        assert(values["asg_ml_mode:"] == i-1)
+        assert((values["asg_ml_predict_total:success"] == 0) == (mode ~= "off"))
+        assert((values["nginx_ml_decisions_total:enforce/block/false"] == 0) == (mode == "enforce"))
+    end
+end)
 
 case("cold miss then two shadow hits use one HTTP attempt", function()
     setup()

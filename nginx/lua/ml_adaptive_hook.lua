@@ -43,7 +43,8 @@ function M.init(prometheus)
     metrics = result
     -- Optional instrumentation must not disable the existing metrics or policy.
     local ready, observer = pcall(function()
-        return require("ml_telemetry").init(prometheus)
+        return require("ml_telemetry").init(prometheus, metrics.decisions,
+            adaptive.normalize_mode(os.getenv("ML_MODE")))
     end)
     if ready then
         telemetry = observer

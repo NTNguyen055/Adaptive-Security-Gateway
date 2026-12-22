@@ -63,7 +63,8 @@ snapshot
 def samples(lines):
     values = {}
     for line in lines:
-        if not line.startswith(("nginx_http_", "asg_http_", "nginx_metric_errors_total")):
+        if not line.startswith(("nginx_http_", "asg_http_", "nginx_security_decisions_total",
+                                "nginx_metric_errors_total")):
             continue
         key, value = line.rsplit(None, 1)
         name, _, raw = key.partition("{")
@@ -87,13 +88,19 @@ class HttpTraffic(unittest.TestCase):
             return data[key]
 
         self.assertEqual(get("nginx_metric_errors_total"), 0)
+        self.assertEqual(get("asg_http_requests_total", traffic_class="application", status="429"), 0)
+        self.assertEqual(get("nginx_security_decisions_total", action="block", reason="geo_block"), 0)
+        self.assertEqual(get("nginx_security_decisions_total", action="limit", reason="risk_limit"), 0)
+        if ("application", "301") not in expected:
+            self.assertEqual(get("asg_http_requests_total", traffic_class="application", status="301"), 0)
         classes = {group for group, _ in expected}
         actual = Counter()
         for (name, labels), value in data.items():
             if name == "asg_http_requests_total":
                 fields = dict(labels)
                 self.assertEqual(set(fields), {"traffic_class", "status"})
-                actual[fields["traffic_class"], fields["status"]] = value
+                if value:
+                    actual[fields["traffic_class"], fields["status"]] = value
             if name.startswith("asg_http_request_duration_seconds"):
                 self.assertIn(dict(labels)["traffic_class"], classes)
         self.assertEqual(actual, expected)

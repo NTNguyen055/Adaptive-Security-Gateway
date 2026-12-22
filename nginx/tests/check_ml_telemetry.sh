@@ -65,6 +65,8 @@ while read -r sample; do
         exit 1
     }
 done <<'EOF'
+asg_ml_mode{} 1
+asg_ml_predict_total{result="http_error"} 0
 asg_ml_cache_lookups_total{result="miss"} 3
 asg_ml_cache_lookups_total{result="hit"} 1
 asg_ml_refresh_total{result="scheduled"} 2

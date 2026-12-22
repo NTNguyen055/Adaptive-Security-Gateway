@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Prometheus và Grafana cho ASG
 
-**Trạng thái** · Đã kiểm tra [P0.0 trên EC2 sau main #14](observability/EC2_BASELINE_2026-12-23_main-14.md) tại `main@8bdb858`. P0.1 và P0.2 đã triển khai và kiểm thử OpenResty local, chưa deploy EC2. P0.3 chưa thực hiện. P0–P2 bên dưới là độ ưu tiên của công việc monitoring, độc lập với các giai đoạn nghiên cứu đã nghiệm thu.
+**Trạng thái** · Đã kiểm tra [P0.0 trên EC2 sau main #14](observability/EC2_BASELINE_2026-12-23_main-14.md) tại `main@8bdb858`. P0.1–P0.3 đã triển khai và kiểm thử local. Chưa deploy hoặc nghiệm thu P0.4 trên EC2. P0–P2 bên dưới là độ ưu tiên của công việc monitoring, độc lập với các giai đoạn nghiên cứu đã nghiệm thu.
 
 Mục tiêu đầu tiên là biết website có phục vụ được người dùng, số liệu có đáng tin và ML có gặp lỗi thật hay không. Giữ nguyên chính sách xử lý request, ML_MODE và model trong các đợt thay đổi telemetry.
 
@@ -110,6 +110,20 @@ docker run --rm --pull never --network none -v "$PWD/nginx/lua:/test-lua:ro" -v 
 - Tỷ lệ fallback = lượt fallback / tổng outcome cùng mode. Tỷ lệ lỗi dịch vụ dùng số lần gọi thực tế làm mẫu số. Mẫu số bằng 0 hiển thị “Chưa có lượt đánh giá” hoặc “Chưa gọi ML”.
 
 ### P0.3 — Chuẩn hóa PromQL và sửa ngay các panel dễ hiểu sai
+
+**Bản local** · Giữ UID và tên file của ba trang provision. Dùng số 01, 03, 04 theo kế hoạch năm trang P1. Chưa thay đổi bản import thủ công, datasource cũ hoặc lưu trữ production.
+
+| Trang | Đọc số liệu |
+|---|---|
+| 01 · Tổng quan Gateway | Tách application, metrics, health, other. Tỷ lệ 403 và 429 dùng riêng mẫu số application. Đối soát HTTP cũ với tổng bốn nhóm. |
+| 03 · Quyết định bảo mật | Tổng can thiệp gồm block, limit, reject. Unavailable tách riêng. Các nhóm lý do chỉ phân loại lại cùng quyết định. Ô block tích lũy ở cuối trang phục vụ đối chiếu từ khi khởi tạo counter. |
+| 04 · ML và Adaptive | Phân biệt mode cuối khoảng qua `asg_ml_mode` (0 off, 1 shadow, 2 enforce), cache, fallback, refresh, kết quả gọi predict và thời gian tại client. Timeout nằm trong tổng lỗi predict. |
+
+**Cách xử lý counter** · Khi khởi tạo worker, tăng thêm 0 cho các cặp action/reason hữu hạn, mã HTTP phổ biến trên metric phân nhóm và chuỗi ML của mode hiện hành. Cách này giữ số liệu qua reload nếu shared dict còn tồn tại. Không tạo mẫu giả cho histogram. Số series tăng, cần kiểm tra chi phí sau CD. Các mã HTTP ít gặp, histogram, chuỗi chưa scrape trước sự kiện và dữ liệu cũ vẫn có thể mất phần tăng đầu. Độ phủ scrape đo khả năng lấy dữ liệu của Gateway, không bảo đảm từng metric đã tồn tại suốt khoảng chọn. Trạng thái scrape cũ hơn 45 giây bị ẩn. Khi scrape thất bại, các chỉ số nghiệp vụ tại mốc đó để trống.
+
+Ô “chuỗi mới thiếu mốc 0” đếm chuỗi quyết định còn hiện diện cuối khoảng, vắng ở đầu và có giá trị nhỏ nhất dương. Đây là dấu hiệu cần kiểm tra log. Không tự cộng giá trị đầu vì có thể gồm cả sự kiện trước khoảng đo. Không thể sửa ngược bốn sự kiện lịch sử chỉ với PromQL.
+
+**Bảo trì** · Sửa [generate.py](../grafana/generate.py) rồi chạy `python -B grafana/generate.py` và commit cả JSON. Jenkins kiểm tra bằng `python3 -B grafana/generate.py --check`. Chạy riêng `python -B grafana/test_promql.py` với image local `prom/prometheus:v3.4.2` để kiểm tra cú pháp và fixture bằng promtool. Đã chạy 77 truy vấn và 12 kịch bản, gồm cửa sổ 30 phút, 6 giờ, 24 giờ, reset, series muộn và mất scrape. Grafana 12.0.2 local đã nhận đủ 18, 27 và 30 panel, gồm cả ba ô hướng dẫn. Đã kiểm tra qua API. Cần xác minh hiển thị trình duyệt và số liệu production trong P0.4.
 
 1. Mặc định 6 giờ, tự làm mới 30 giây, cùng timezone và khoảng thời gian khi chuyển trang. Cấu hình datasource theo scrape thực tế. Stat tổng trong khoảng dùng Instant tại cuối khoảng. Đồ thị tốc độ dùng cùng cửa sổ 5 phút, ưu tiên lượt/phút khi traffic thấp.
 2. Áp dụng `increase` hoặc `rate` cho từng series trước khi cộng. Counter thô chỉ dành cho chẩn đoán từ lần reset. `increase` có ngoại suy và có thể bỏ sót sự kiện đầu tiên của series mới. Dùng log tổng hợp cho kiểm đếm chính xác nếu nguồn đầy đủ.

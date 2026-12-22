@@ -13,6 +13,23 @@ local REASON_PRIORITY = {
     "xff_malformed", "xff_private_chain", "geo_block",
 }
 
+-- Add zero, never reset: the shared dict can survive a worker reload.
+-- Only initialize combinations that can be emitted by security_terminal.
+function _M.seed_decisions(counter)
+    for _, reason in ipairs(REASON_PRIORITY) do
+        counter:inc(0, {"block", reason})
+        counter:inc(0, {"limit", reason})
+    end
+    counter:inc(0, {"block", "risk_block"})
+    counter:inc(0, {"limit", "risk_limit"})
+    for _, reason in ipairs({"inspection_invalid", "inspection_limit", "inspection_unsupported"}) do
+        counter:inc(0, {"reject", reason})
+    end
+    for _, reason in ipairs({"inspection_unavailable", "gateway_unavailable", "login_accounting_unavailable"}) do
+        counter:inc(0, {"unavailable", reason})
+    end
+end
+
 function _M.action(value)
     if value == "pass" or value == "block" or value == "limit"
         or value == "reject" or value == "unavailable"

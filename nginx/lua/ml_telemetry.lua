@@ -2,7 +2,7 @@
 local M = {}
 local metrics
 
-function M.init(prometheus)
+function M.init(prometheus, decisions, mode)
     metrics = {
         lookup = prometheus:counter("asg_ml_cache_lookups_total",
             "Verdict cache reads by result", {"result"}),
@@ -18,6 +18,30 @@ function M.init(prometheus)
         errors = prometheus:counter("asg_ml_refresh_errors_total",
             "Background refresh errors outside the predict HTTP result", {"stage"}),
     }
+    local current = prometheus:gauge("asg_ml_mode", "Configured ML mode: off=0, shadow=1, enforce=2", {})
+    current:set(({off=0, shadow=1, enforce=2})[mode])
+    if mode == "off" then return M end
+
+    -- Only seed the configured mode. inc(0) preserves existing counters on reload.
+    local results = {
+        lookup = {"hit", "miss", "invalid"},
+        refresh = {"scheduled", "schedule_error", "skipped"},
+        predict = {"success", "timeout", "transport_error", "http_error", "invalid_response", "abstention"},
+        errors = {"client", "encode", "error_write", "verdict_write", "verdict_encode", "callback"},
+    }
+    for name, labels in pairs(results) do
+        for _, label in ipairs(labels) do metrics[name]:inc(0, {label}) end
+    end
+    for _, reason in ipairs({"no_verdict", "invalid_cache", "invalid_verdict", "abstention",
+            "previous_timeout", "previous_transport_error", "previous_http_error",
+            "previous_invalid_response", "previous_client_error", "other"}) do
+        metrics.fallback:inc(0, {mode, reason})
+    end
+    for _, outcome in ipairs({"benign", "anomaly", "fallback", "throttle", "block"}) do
+        if mode == "enforce" or (outcome ~= "throttle" and outcome ~= "block") then
+            decisions:inc(0, {mode, outcome, outcome == "fallback" and "true" or "false"})
+        end
+    end
     return M
 end
 

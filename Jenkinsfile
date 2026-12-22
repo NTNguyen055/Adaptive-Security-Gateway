@@ -163,6 +163,8 @@ pipeline {
                         exit 1
                     }
 
+                    python3 -B grafana/generate.py --check
+
                     # 5. Risk Configuration Preflight
                     python3 -m unittest discover \
                         -s tests \
