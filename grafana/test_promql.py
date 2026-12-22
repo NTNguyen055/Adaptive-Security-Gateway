@@ -1,0 +1,95 @@
+"""Evaluate provisioned queries with promtool in an offline container."""
+import json
+import subprocess
+from generate import dashboards, series, HTTP, SEC, ML, APP, UP
+
+panels = {}
+checks = []
+
+
+def render(expr, duration="1m", seconds=60):
+    return expr.replace("$__range_s", str(seconds)).replace("$__range", duration)
+
+
+for path, spec in dashboards():
+    assert json.loads(path.read_text(encoding="utf-8")) == spec
+    for panel in spec["panels"]:
+        for target in panel.get("targets", []):
+            expr = render(target["expr"])
+            assert "or vector(0)" not in expr and "job=" in expr
+            assert target["instant"] == (panel["type"] == "stat")
+            panels[panel["title"]] = target["expr"]
+            # Parse and execute every target against an empty TSDB.
+            checks.append({"expr": expr, "eval_time": "1m", "exp_samples": []})
+
+
+def fixture(name, inputs, expected, up="1 1 1 1 1"):
+    results = []
+    for title, value in expected.items():
+        samples = [] if value is None else [{"labels": "{}", "value": value}]
+        results.append(dict(expr=render(panels[title]), eval_time="1m", exp_samples=samples))
+    return dict(name=name, interval="15s", promql_expr_test=results, input_series=[
+        dict(series=k, values=v) for k, v in {UP: up, **inputs}.items()])
+
+
+def block(reason):
+    return series(SEC, f'action="block",reason="{reason}"')
+
+
+zero = "0 0 0 0 0"
+one = "0 0 0 1 1"
+app = series(HTTP, APP + ',status="200"')
+tests = [
+    dict(name="all targets without scrape", interval="15s", promql_expr_test=checks),
+    fixture("EC2 reasons after zero baseline", {
+        block("bad_bot_scanner"): "0 0 2 2 3", block("geo_block"): one,
+        block("ip_blacklist"): zero, block("brute_force_attack"): zero,
+    }, {"Bad Bot": 3, "Geo Block": 1, "Brute Force": 0, "IP Blacklist": 0,
+        "Block · 403": 4, "Tổng lượt can thiệp": 4, "Độ phủ scrape": 1}),
+    fixture("mutually exclusive reasons", {
+        block(k): one for k in ("ip_blacklist", "ip_blacklist_manual", "ip_blacklist_auto",
+                                "ip_blacklist_cached", "brute_force_attack", "xff_spoof", "bad_bot_headless")
+    }, {"IP Blacklist": 4, "Brute Force": 1, "XFF": 1, "Bad Bot": 1, "Geo Block": None}),
+    fixture("reset within window", {block("geo_block"): "0 0 2 0 1"},
+            {"Geo Block": 3, "Chuỗi có reset": 1}),
+    fixture("one late sample cannot establish increase", {block("geo_block"): "_ _ _ _ 1"},
+            {"Geo Block": None, "Đối soát · chuỗi mới thiếu mốc 0": 1}),
+    fixture("first positive sample alongside existing series", {
+        block("bad_bot_scanner"): "_ _ 2 2 3", block("geo_block"): "_ _ _ 1 1",
+        block("brute_force_attack"): zero,
+    }, {"Đối soát · chuỗi mới thiếu mốc 0": 2, "Đối soát · block tích lũy": 4}),
+    fixture("only probes and no evaluations", {
+        app: zero, series(HTTP, APP + ',status="403"'): zero,
+        series(HTTP, 'traffic_class="metrics",status="200"'): "0 0 1 2 3",
+        series(ML, 'mode="shadow",outcome="fallback",fallback="true"'): zero,
+    }, {"Request ứng dụng": 0, "Scrape /metrics": 3, "Tỷ lệ HTTP 403 và 429": None, "Tỷ lệ fallback": None}),
+    fixture("scrape failed", {app: one}, {"Thu thập Gateway": 0, "Request ứng dụng": None,
+            "Độ phủ scrape": 0.75}, "1 1 1 1 0"),
+    fixture("stale target", {app: one}, {"Thu thập Gateway": None, "Request ứng dụng": None}, "1 _ _ _ _"),
+    fixture("shadow only and timeout is a subset", {
+        series(ML, 'mode="shadow",outcome="anomaly",fallback="false"'): one,
+        series(ML, 'mode="enforce",outcome="anomaly",fallback="false"'): one,
+        series("asg_ml_predict_total", 'result="timeout"'): one,
+        series("asg_ml_predict_total", 'result="http_error"'): one,
+        series("asg_ml_predict_total", 'result="abstention"'): one,
+    }, {"Shadow · bất thường": 1, "Predict lỗi": 2, "Trong đó · timeout": 1, "Model từ chối kết luận": 1}),
+]
+for duration, seconds in (("30m", 1800), ("6h", 21600), ("24h", 86400)):
+    intervals = seconds // 15
+    checks_at_end = []
+    for title, expected in (("Độ phủ scrape", 1), ("Bad Bot", 3), ("Geo Block", 1),
+                            ("Tổng lượt can thiệp", 4), ("Đối soát · chuỗi mới thiếu mốc 0", 0)):
+        query = render(panels[title], duration, seconds)
+        checks_at_end.append(dict(expr=query, eval_time=duration,
+                                  exp_samples=[{"labels": "{}", "value": expected}]))
+    tests.append(dict(name="full coverage " + duration, interval="15s",
+                      input_series=[dict(series=UP, values=f"1x{intervals}"),
+                                    dict(series=block("bad_bot_scanner"), values=f"0x{intervals-2} 2 3"),
+                                    dict(series=block("geo_block"), values=f"0x{intervals-1} 1")],
+                      promql_expr_test=checks_at_end))
+
+print(f"Testing {len(checks)} targets and {len(tests)-1} scenarios", flush=True)
+subprocess.run(["docker", "run", "--rm", "-i", "--network", "none", "--pull", "never",
+                "--entrypoint", "/bin/sh", "prom/prometheus:v3.4.2", "-ec",
+                "cat >/tmp/test.yml && promtool test rules /tmp/test.yml"],
+               input=json.dumps({"tests": tests}).encode(), check=True, timeout=90)

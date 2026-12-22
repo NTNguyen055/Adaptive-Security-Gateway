@@ -15,6 +15,23 @@ local function run(name, fn)
     end
 end
 
+run("seed only bounded action pairs and preserve counts on reload", function()
+    local totals = {["block/geo_block"] = 4}
+    local counter = {inc = function(_, value, pair)
+        assert(value == 0 and #pair == 2)
+        local key = table.concat(pair, "/")
+        totals[key] = (totals[key] or 0) + value
+    end}
+    labels.seed_decisions(counter)
+    labels.seed_decisions(counter)
+    assert(totals["block/geo_block"] == 4)
+    assert(totals["block/bad_bot_scanner"] == 0)
+    assert(totals["limit/brute_force_attack"] == 0)
+    assert(totals["reject/inspection_limit"] == 0)
+    assert(totals["unavailable/gateway_unavailable"] == 0)
+    assert(totals["block/inspection_limit"] == nil)
+end)
+
 run("block action preserved", function()
     assert(labels.action("block") == "block")
 end)
