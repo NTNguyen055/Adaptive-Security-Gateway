@@ -266,10 +266,11 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     for path, dashboard in dashboards():
-        rendered = json.dumps(dashboard, ensure_ascii=False, indent=2) + "\n"
+        # Use bytes so Windows cannot translate LF on write or mask CRLF on check.
+        rendered = (json.dumps(dashboard, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         if args.check:
-            if path.read_text(encoding="utf-8") != rendered:
-                raise SystemExit(f"Regenerate {path.name} with python grafana/generate.py")
+            if path.read_bytes() != rendered:
+                raise SystemExit(f"Regenerate {path.name} (UTF-8, LF) with python grafana/generate.py")
         else:
-            path.write_text(rendered, encoding="utf-8")
+            path.write_bytes(rendered)
         print(path.name, len(dashboard["panels"]), "panels")
