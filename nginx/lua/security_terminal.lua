@@ -29,26 +29,34 @@ local function risk(s)
     if type(faults) == "table" and faults.risk_engine == true then
         return nil, "unavailable"
     end
+
     if s.waf_inspection_status ~= nil then
         return nil, "not_evaluated"
     end
+
     if s.risk_evaluation_started ~= true or s.risk_evaluation_completed ~= true then
         if s.risk_evaluation_started == true or s.risk_evaluation_completed == true then
             return nil, "unavailable"
         end
         return nil, "not_evaluated"
     end
+
     if not valid_score(s.risk_final) then
         return nil, "unavailable"
     end
+
     if type(faults) == "table" and next(faults) ~= nil then
         return s.risk_final, "partial"
     end
+
     for _, flag in ipairs(DEGRADED) do
         if s[flag] == true then
             return s.risk_final, "partial"
         end
     end
+
+    -- Final describes evaluation completeness, not score calibration.
+    -- The heuristic score is independent of the enforced decision.
     return s.risk_final, "final"
 end
 
@@ -74,6 +82,7 @@ function M.resolve(security, status)
         else
             result.reason = "decision_mismatch"
         end
+
     elseif s.gateway_terminal_status ~= nil then
         local action = STATUS_ACTION[s.gateway_terminal_status]
         if action and s.gateway_terminal_status == status and s.gateway_terminal_action == action then
@@ -89,6 +98,7 @@ function M.resolve(security, status)
         else
             result.reason = "decision_mismatch"
         end
+
     elseif s.gateway_event_action ~= nil then
         local action = s.gateway_event_action
         if (action == "block" and status == 403) or (action == "limit" and status == 429) then
@@ -98,6 +108,7 @@ function M.resolve(security, status)
         else
             result.reason = "decision_mismatch"
         end
+
     elseif s.gateway_access_passed == true then
         result.action = "pass"
         result.reason = "none"

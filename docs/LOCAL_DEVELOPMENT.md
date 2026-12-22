@@ -226,3 +226,41 @@ Check that `.env.local` contains the required local environment configuration:
 The local Django settings intentionally reject non-local database hosts and `USE_S3=True`. Do not bypass these checks to connect the development stack to production services.
 
 For production deployment, AWS operations and release procedures, follow the repository's deployment configuration and approved operational documentation. This file is only a local development guide.
+
+---
+
+## 11. Hybrid ML v3 Integration & Testing (P4/P5 Workflow)
+
+Starting from branch `feature/ml-dev-prod-integration`, the OpenResty gateway supports optional ML behavioral scoring (`ML_MODE=off|shadow|enforce`, default `off`) backed by `ml/p4/` (`asg-ml-inference:v3`).
+
+### Environment variables for ML mode
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `ML_MODE` | `off` | `off` = Rule-Based only; `shadow` = log ML scores without blocking; `enforce` = adaptive hysteresis (`2→429`, `4→403`) |
+| `ASG_ML_URL` | `http://ml-inference:8090/predict` | Internal ML inference endpoint (never expose publicly) |
+| `ASG_ML_TIMEOUT_MS` | `80` | Non-blocking async timer timeout before safe Rule-Based fallback |
+| `ASG_ML_REFRESH_MS` | `1000` | Minimum interval between ML refresh calls per group |
+| `ASG_ML_HYSTERESIS_THROTTLE` | `2` | Consecutive anomaly verdicts before `429 THROTTLE` |
+| `ASG_ML_HYSTERESIS_BLOCK` | `4` | Consecutive anomaly verdicts before `403 BLOCK_REQUEST` (no persistent IP ban) |
+
+### Run P4/P5 verification suites
+
+```powershell
+# 1. ML Inference Service unit tests (Model v3 SHA-256 & 58-window parity)
+python tests/p4/test_ml_inference_service.py
+
+# 2. LuaJIT sliding-window, cache & adaptive policy unit tests
+docker run --rm -w /repo -v "${PWD}:/repo" adaptive-security-gateway:local luajit nginx/tests/test_ml_window_and_cache.lua
+docker run --rm -w /repo -v "${PWD}:/repo" adaptive-security-gateway:local luajit nginx/tests/test_adaptive_policy.lua
+docker run --rm -w /repo -v "${PWD}:/repo" adaptive-security-gateway:local luajit nginx/tests/test_security_policy.lua
+
+# 3. P4 Docker Compose E2E (OFF / SHADOW / ENFORCE / OUTAGE FALLBACK)
+python tests/p4/test_p4_e2e_docker.py
+
+# 4. P5 Full-stack comparative experiments (A/B/C0/C1/D on E1-E5)
+python tests/p5/run_p5_experiments.py
+python tests/p5/run_p5_ml_capability_test.py
+```
+
+> **Production Safety Note:** When deploying to AWS Production (`docker-compose.yml`), start with `ML_MODE=shadow` and verify logs/latency before considering `enforce`, and always calibrate `rate_scales` against production baseline traffic.

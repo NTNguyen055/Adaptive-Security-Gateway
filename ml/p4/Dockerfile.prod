@@ -1,0 +1,21 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    ASG_ML_MODEL_DIR=/models/p3-benign-run-v3 \
+    ASG_ML_EXPECTED_FREEZE_SHA256=a6447c7e6ddd45c8153d689962cae760bc148c550cec7c9c0ed43cf9520ad349 \
+    ASG_ML_HOST=0.0.0.0 \
+    ASG_ML_PORT=8090
+
+WORKDIR /app
+
+COPY ml/p4/requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+
+COPY ml/__init__.py /app/ml/__init__.py
+COPY ml/p4 /app/ml/p4
+COPY ml/p4/models/p3-benign-run-v3 /models/p3-benign-run-v3
+
+EXPOSE 8090
+
+CMD ["python", "-m", "ml.p4.app"]

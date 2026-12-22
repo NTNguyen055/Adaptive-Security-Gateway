@@ -17,6 +17,7 @@ pipeline {
     environment {
         APP_IMAGE = 'ntnguyen055/adaptive-security-app'
         GW_IMAGE  = 'ntnguyen055/adaptive-security-gateway'
+        ML_IMAGE  = 'ntnguyen055/adaptive-security-ml'
         DOCKER_BUILDKIT = '1'
         COMPOSE_DOCKER_CLI_BUILD = '1'
 
@@ -120,7 +121,11 @@ pipeline {
                         tests/gateway_fault_lab/fault_worker.lua \
                         tests/gateway_fault_lab/mock_backend.py \
                         tests/gateway_fault_lab/test_lab_helpers.py \
-                        tests/test_gateway_fault_wiring.py; do
+                        tests/test_gateway_fault_wiring.py \
+                        ml/p4/Dockerfile.prod \
+                        ml/p4/app.py \
+                        ml/p4/predictor.py \
+                        ml/p4/models/p3-benign-run-v3/frozen-model-thresholds.json; do
                         test -f "$file" || {
                             echo "MISSING: $file" >&2
                             exit 1
@@ -131,7 +136,8 @@ pipeline {
                     for lua in xff_guard ip_blacklist geo_block bad_bot \
                         rate_limit rate_limit_redis waf_sqli_xss \
                         jwt_auth risk_engine utils redis_helper metrics_labels \
-                        gateway_fault_guard; do
+                        gateway_fault_guard \
+                        ml_window_tracker ml_inference_client adaptive_policy ml_adaptive_hook; do
                         test -f "nginx/lua/${lua}.lua" || {
                             echo "MISSING Lua: $lua" >&2
                             exit 1
@@ -232,6 +238,9 @@ pipeline {
                         --build-arg VERSION="${IMAGE_TAG}" \
                         -t "${GW_IMAGE}:${IMAGE_TAG}" \
                         -f nginx/Dockerfile ./nginx
+                    docker build --pull \
+                        -t "${ML_IMAGE}:${IMAGE_TAG}" \
+                        -f ml/p4/Dockerfile.prod .
                 '''
             }
             post {
@@ -299,6 +308,10 @@ pipeline {
                         end
                         print('[SMOKE] Gateway Lua dependencies OK')
                     "
+                    echo 'Checking ML v3 container health...'
+                    docker run --rm --network none \
+                        "${ML_IMAGE}:${IMAGE_TAG}" \
+                        python -c "from ml.p4.app import health_payload; h=health_payload(); assert h['status']=='ok' and h['model_version']=='p3-benign-run-v3'; print('[SMOKE] ML v3 health OK:', h['freeze_sha256'])"
                 '''
             }
             post {
@@ -459,9 +472,11 @@ pipeline {
 
                         docker tag "${APP_IMAGE}:${IMAGE_TAG}" "${APP_IMAGE}:${DEV_IMAGE_TAG}"
                         docker tag "${GW_IMAGE}:${IMAGE_TAG}" "${GW_IMAGE}:${DEV_IMAGE_TAG}"
+                        docker tag "${ML_IMAGE}:${IMAGE_TAG}" "${ML_IMAGE}:${DEV_IMAGE_TAG}"
 
                         docker push "${APP_IMAGE}:${DEV_IMAGE_TAG}"
                         docker push "${GW_IMAGE}:${DEV_IMAGE_TAG}"
+                        docker push "${ML_IMAGE}:${DEV_IMAGE_TAG}"
 
                         echo "Develop Docker Hub images published: ${DEV_IMAGE_TAG}"
                     '''
@@ -528,6 +543,7 @@ pipeline {
                         printf '%s' "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
                         docker push "${GW_IMAGE}:${IMAGE_TAG}"
                         docker push "${APP_IMAGE}:${IMAGE_TAG}"
+                        docker push "${ML_IMAGE}:${IMAGE_TAG}"
                     '''
                 }
             }
@@ -842,6 +858,7 @@ done
 
 export APP_IMAGE_TAG="$IMAGE_TAG"
 export GW_IMAGE_TAG="$IMAGE_TAG"
+export ML_IMAGE_TAG="$IMAGE_TAG"
 
 do_rollback() {
     log 'Starting rollback...'
@@ -1031,9 +1048,11 @@ log "DEPLOYMENT SUCCESSFUL: $SOURCE_COMMIT"
 
                         docker tag "${APP_IMAGE}:${IMAGE_TAG}" "${APP_IMAGE}:latest"
                         docker tag "${GW_IMAGE}:${IMAGE_TAG}" "${GW_IMAGE}:latest"
+                        docker tag "${ML_IMAGE}:${IMAGE_TAG}" "${ML_IMAGE}:v3"
 
                         docker push "${APP_IMAGE}:latest"
                         docker push "${GW_IMAGE}:latest"
+                        docker push "${ML_IMAGE}:v3"
 
                         echo "Docker Hub latest tags published successfully."
                     '''

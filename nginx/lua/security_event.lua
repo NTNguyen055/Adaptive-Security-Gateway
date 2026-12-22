@@ -87,7 +87,11 @@ function M.record(terminal)
     end
 
     local action = final_action(terminal, event)
-    local score = terminal.score
+
+    -- Audit and notification do not export score quality metadata.
+    -- Only publish a completed heuristic score in these channels.
+    local score = terminal.risk_state == "final" and terminal.score or nil
+
     local route = telegram.route_class(ngx.var.log_route_class)
     local method = telegram.method(ngx.var.log_method)
 

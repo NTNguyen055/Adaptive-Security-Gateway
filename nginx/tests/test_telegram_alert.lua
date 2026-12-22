@@ -489,6 +489,39 @@ case("Central preserved denial after risk fault does not invent a score", functi
     check(ngx.var.log_event_risk == "null")
 end)
 
+case("Central partial score is omitted without losing security event", function()
+    record({
+        waf_sqli = true,
+        gateway_event_action = "block",
+        gateway_degraded = true,
+        risk_final = 80,
+    })
+
+    check(ngx.var.log_event_enabled == "1")
+    check(ngx.var.log_event_action == "request_blocked")
+    check(ngx.var.log_event_risk == "null")
+
+    run_timer()
+
+    check(contains(state.payload.text, "Risk score: n/a"))
+    check(contains(state.payload.text, "Action: REQUEST BLOCKED"))
+end)
+
+case("Central completed zero score is preserved", function()
+    record({
+        waf_sqli = true,
+        gateway_event_action = "block",
+        risk_final = 0,
+    })
+
+    check(ngx.var.log_event_enabled == "1")
+    check(ngx.var.log_event_risk == "0.0")
+
+    run_timer()
+
+    check(contains(state.payload.text, "Risk score: 0.0/100"))
+end)
+
 case("Central upstream 403 is not attributed to Gateway enforcement", function()
     record({ bad_bot_scanner = true, risk_action = "block" })
     check(ngx.var.log_event_action == "observed")

@@ -2,7 +2,9 @@
 
 import unittest
 
-from feature_reference import Arrival, Completion, Coverage, FEATURE_NAMES, features_at, previous_window
+from ml.behavioral.feature_reference import (
+    Arrival, Completion, Coverage, FEATURE_NAMES, features_at, previous_window,
+)
 
 A, B = "a" * 32, "b" * 32
 FULL = Coverage(True, True, True)

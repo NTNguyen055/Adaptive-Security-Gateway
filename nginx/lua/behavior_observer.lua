@@ -5,6 +5,7 @@
 
 local M = {}
 local metrics
+local capture
 
 local ROUTES = {
     main = true,
@@ -28,6 +29,35 @@ local function report_failure(stage)
     end
     -- Never emit exception text or request metadata.
     pcall(ngx.log, ngx.ERR, "[BEHAVIOR] observation_failed stage=", stage)
+end
+
+-- Trusted lab code may attach one worker-local capture before observation starts.
+-- No configuration or request can enable it here.
+function M.attach_capture(sink)
+    if capture or type(sink) ~= "table" or type(sink.arrival) ~= "function"
+        or type(sink.completion) ~= "function" or type(sink.report_loss) ~= "function" then
+        return false
+    end
+    capture = sink
+    return true
+end
+
+local function capture_loss()
+    if capture then
+        pcall(function()
+            capture:report_loss()
+        end)
+    end
+end
+
+local function capture_safe(callback)
+    if capture and not pcall(callback) then
+        capture_loss()
+    end
+end
+
+local function now_ms()
+    return math.floor(ngx.now() * 1000)
 end
 
 local function increment(metric, amount, labels, stage)
@@ -79,11 +109,13 @@ local function start(route)
     end
     if not ROUTES[route] then
         report_failure("arrival")
+        capture_loss()
         return
     end
     local started_at = ngx.req.start_time()
     if not finite(started_at) or started_at <= 0 then
         report_failure("arrival")
+        capture_loss()
         return
     end
     local observation = {
@@ -92,6 +124,13 @@ local function start(route)
         login_post = route == "dologin" and ngx.req.get_method() == "POST",
     }
     ngx.ctx.asg_behavior = observation
+    if capture then
+        capture_safe(function()
+            observation.capture_group, observation.capture_sequence = capture:arrival(
+                now_ms(), ngx.var.remote_addr, ngx.var.uri, ngx.var.http_user_agent
+            )
+        end)
+    end
     increment(metrics.arrivals, 1, { route }, "arrival")
 end
 
@@ -151,8 +190,9 @@ local function finish()
         report_failure("size_invalid")
     end
 
+    local outcome = "not_applicable"
     if observation.login_post then
-        local outcome = observation.login_outcome
+        outcome = observation.login_outcome
         if not outcome then
             local security = ngx.ctx.security
             outcome = "unknown"
@@ -162,16 +202,28 @@ local function finish()
         end
         increment(metrics.login, 1, { outcome }, "login")
     end
+    if capture then
+        capture_safe(function()
+            if observation.capture_group then
+                capture:completion(now_ms(), observation.capture_group, observation.capture_sequence,
+                    tonumber(ngx.var.status), size, outcome)
+            else
+                capture_loss()
+            end
+        end)
+    end
 end
 
 -- All public observation hooks are best effort and cannot change enforcement.
 local function safe(stage, callback, ...)
     if not metrics then
+        capture_loss()
         return
     end
     local ok = pcall(callback, ...)
     if not ok then
         report_failure(stage)
+        capture_loss()
     end
 end
 

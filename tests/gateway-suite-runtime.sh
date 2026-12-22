@@ -59,6 +59,17 @@ run_gateway_suites() {
                     runtime="$resty"
                     args=(-I "$lua" "$tests/$suite.lua")
                     ;;
+                test_adaptive_policy)
+                    runtime="$resty"
+                    args=(-I "$lua" "$tests/$suite.lua")
+                    ;;
+                test_ml_window_and_cache)
+                    args=("$tests/$suite.lua" "$lua/ml_window_tracker.lua" "$lua/ml_inference_client.lua")
+                    ;;
+                test_behavior_token)
+                    runtime="$resty"
+                    args=(-I "$lua" "$tests/$suite.lua" "$lua/$source.lua")
+                    ;;
             esac
 
             printf '\n--- %s (%s) ---\n' "$suite" "$fixture"

@@ -19,6 +19,7 @@ _G.ngx = {
 
 local kv, sets, writes, alerts
 local conflicts_left, eval_calls
+local redis_calls = 0
 local red = {}
 
 function red:get(key)
@@ -76,6 +77,7 @@ end
 
 package.loaded["redis_helper"] = {
     get_redis = function(db)
+        redis_calls = redis_calls + 1
         assert(db == 0, "Risk Engine should use Redis DB 0")
         return red
     end,
@@ -94,13 +96,14 @@ local chunk, load_err = loadfile(module_path)
 assert(chunk, load_err)
 local risk_engine = chunk()
 assert(type(risk_engine.run) == "function", "Risk Engine run() is missing")
+assert(redis_calls == 0, "Risk Engine accessed Redis during module load")
 
 local ip = "172.20.0.1"
 local passed, failed = 0, 0
 
 local function reset()
     kv, sets, writes, alerts = {}, {}, {}, {}
-    conflicts_left, eval_calls = 0, 0
+    conflicts_left, eval_calls, redis_calls = 0, 0, 0
     ngx.var = {
         remote_addr = ip,
         realip_remote_addr = ip,
@@ -124,7 +127,12 @@ end
 
 local function run_case(name, fn)
     reset()
-    local ok, err = pcall(fn)
+    local ok, err = pcall(function()
+        fn()
+        check(redis_calls == 0, "Risk Engine unexpectedly accessed Redis")
+        check(#writes == 0, "Risk Engine unexpectedly wrote Redis state")
+        check(#alerts == 0, "Risk Engine unexpectedly sent an alert")
+    end)
     if ok then
         passed = passed + 1
         print("PASS  " .. name)
@@ -217,23 +225,6 @@ run_case("WAF SQLi blocks without updating IP reputation", function()
         "auto-block must not enter permanent manual set"
     )
 
-end)
-
-run_case("CAS conflict reloads reputation before a second write", function()
-    conflicts_left = 1
-    local ctx = {
-        security = {
-            client_ip = ip,
-            risk = 20,
-            bad_bot_scanner = true,
-            signals = { "bad_bot_scanner" },
-        },
-    }
-    risk_engine.run(ctx)
-    check(eval_calls == 2, "expected CAS retry")
-    check(ctx.security.risk_final == 60, "lost concurrent reputation increment")
-    check(kv["risk:v1:" .. ip] == "60.00", "stored reputation lost update")
-    check(not ctx.security.redis_risk_error, "successful retry marked as failure")
 end)
 
 run_case("shared NAT login history cannot amplify IP risk", function()
@@ -435,7 +426,7 @@ end)
 
 -- ============================================================
 -- Risk configuration negative contract tests
--- RED phase: no production configuration fix yet.
+-- Request-scoped compatibility phase (P0.9.1.4).
 -- ============================================================
 
 local function with_risk_env(overrides, fixed_now, fn)
@@ -486,10 +477,7 @@ run_case("Invalid high thresholds cannot disable scanner risk block", function()
             "Invalid thresholds disabled scanner risk block"
         )
 
-        check(
-            kv["risk:v1:" .. ip] ~= nil,
-            "Scanner reputation was not recorded"
-        )
+        no_reputation_or_blacklist()
 
         check(
             kv["blacklist:" .. ip] == nil,
@@ -519,10 +507,7 @@ run_case("Invalid negative thresholds cannot disable scanner risk block", functi
             "Invalid thresholds disabled scanner risk block"
         )
 
-        check(
-            kv["risk:v1:" .. ip] ~= nil,
-            "Scanner reputation was not recorded"
-        )
+        no_reputation_or_blacklist()
 
         check(
             kv["blacklist:" .. ip] == nil,
@@ -561,38 +546,8 @@ run_case("P05 inverted thresholds cannot force low-score risk block", function()
     )
 end)
 
-run_case("P05 invalid decay toggle must not silently disable decay", function()
-    with_risk_env(
-        {
-            RISK_DECAY_ENABLED = "ture",
-            RISK_DECAY_FACTOR = "0.1",
-        },
-        1300,
-        function()
-            kv["risk:v1:" .. ip] = "50.00"
-            kv["risk:v1:last_seen:" .. ip] = "1000"
-
-            local ctx = {
-                security = {
-                    client_ip = ip,
-                    risk = 20,
-                    bad_bot_scanner = true,
-                    signals = { "bad_bot_scanner" },
-                },
-            }
-
-            risk_engine.run(ctx)
-
-            check(
-                math.abs(ctx.security.risk_final - 75) < 0.01,
-                "Invalid decay toggle silently changed decay behavior"
-            )
-        end
-    )
-end)
-
 -- ============================================================
--- Boundary and CAS exhaustion tests
+-- Custom threshold contract tests
 -- ============================================================
 
 run_case("P05 valid custom thresholds are preserved", function()
@@ -620,7 +575,7 @@ run_case("P05 valid custom thresholds are preserved", function()
 
             check(limited.security.risk_action == "limit", "Valid custom limit threshold was ignored")
 
-            -- Different synthetic client to isolate reputation.
+            -- Separate synthetic client context.
             -- 65 base + 10 scanner bonus = 75.
             local second_ip = "198.51.100.230"
 
@@ -640,71 +595,6 @@ run_case("P05 valid custom thresholds are preserved", function()
             check(kv["blacklist:" .. second_ip] == nil, "Risk Engine created an unauthorized IP ban")
         end
     )
-end)
-
-run_case("P05 explicit false disables time decay", function()
-    with_risk_env(
-        {
-            RISK_LIMIT_THRESHOLD = "50",
-            RISK_BLOCK_THRESHOLD = "80",
-            RISK_DECAY_ENABLED = "false",
-            RISK_DECAY_FACTOR = "0.1",
-        },
-        1300,
-        function()
-            kv["risk:v1:" .. ip] = "50.00"
-            kv["risk:v1:last_seen:" .. ip] = "1000"
-
-            local ctx = {
-                security = {
-                    client_ip = ip,
-                    risk = 20,
-                    bad_bot_scanner = true,
-                    signals = { "bad_bot_scanner" },
-                },
-            }
-
-            risk_engine.run(ctx)
-
-            -- No decay: 50 existing + 20 base + 10 bonus = 80.
-            check(ctx.security.risk_final == 80, "Explicit false unexpectedly applied decay")
-
-            check(ctx.security.risk_action == "block", "Explicit false did not preserve full reputation")
-        end
-    )
-end)
-
-run_case("P05 CAS exhaustion preserves hard block without IP ban", function()
-    -- Existing mock EVAL returns conflict while conflicts_left > 0.
-    conflicts_left = 24
-
-    local ctx = {
-        security = {
-            client_ip = ip,
-            risk = 80,
-            block = true,
-            bad_bot_scanner = true,
-            signals = { "bad_bot_scanner" },
-        },
-    }
-
-    risk_engine.run(ctx)
-
-    check(eval_calls == 24, "CAS retry bound was not respected")
-
-    check(ctx.security.redis_risk_contention == true, "CAS exhaustion was not reported")
-
-    check(ctx.security.block == true, "CAS exhaustion cleared an existing hard block")
-
-    check(ctx.security.risk_action == "block", "CAS exhaustion downgraded the request decision")
-
-    -- Mock conflict simulates another writer changing reputation.
-    -- Check writes made by the tested engine separately.
-    check(#writes == 0, "Exhausted CAS unexpectedly committed a write")
-
-    check(kv["blacklist:" .. ip] == nil, "CAS exhaustion created an unauthorized IP ban")
-
-    check(#alerts == 0, "CAS exhaustion generated an unconfirmed block alert")
 end)
 
 print(

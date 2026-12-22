@@ -339,9 +339,14 @@ function M.finish(trace, ctx, terminal)
 
     if not result then return nil, err end
 
+    -- Research-only summary: no score or enforcement authority is derived.
+    local evidence, evidence_err = policy.summarize_evidence(trace.signals)
+    if not evidence then return nil, evidence_err end
+
     local old_action, old_status = legacy_action(security, trace.route_mode)
     return {
         policy=result,
+        evidence=evidence,
         legacy_action=old_action,
         legacy_status=old_status,
         status_diff=(result.http_status ~= old_status),

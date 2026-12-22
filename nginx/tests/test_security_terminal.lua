@@ -57,6 +57,11 @@ case("evaluated zero is a valid score", function()
         "pass", "none", "security_policy", "final", 0, true)
 end)
 
+case("completed heuristic score remains independent of terminal action", function()
+    check(evaluated({ gateway_access_passed = true, risk_final = 100, }), 200,
+        "pass", "none", "security_policy", "final", 100, true)
+end)
+
 case("upstream rejection and failure do not become Gateway blocks", function()
     for _, status in ipairs({ 403, 429, 502, 503, 504 }) do
         check(evaluated({ gateway_access_passed = true, risk_final = 5 }), status,
@@ -82,6 +87,37 @@ end)
 case("ordinary JWT rejection remains a block without attack labeling", function()
     check(evaluated({ gateway_event_action = "block", signals = { "jwt_missing" }, risk_final = 50 }),
         403, "block", "jwt_missing", "security_policy", "final", 50, true)
+end)
+
+case("JWT rejection reasons propagate to terminal telemetry", function()
+    local reasons = {
+        "jwt_malformed",
+        "jwt_blocked_cache",
+        "jwt_payload_invalid",
+        "jwt_no_exp",
+        "jwt_expired",
+        "jwt_nbf",
+        "jwt_iat_future",
+    }
+
+    for _, reason in ipairs(reasons) do
+        local security = evaluated({
+            gateway_event_action = "block",
+            signals = { reason },
+            risk_final = 50,
+        })
+
+        check(
+            security,
+            403,
+            "block",
+            reason,
+            "security_policy",
+            "final",
+            50,
+            true
+        )
+    end
 end)
 
 case("rate-only terminal decision", function()

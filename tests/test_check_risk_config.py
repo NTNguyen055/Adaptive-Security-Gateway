@@ -44,8 +44,34 @@ class RiskConfigPreflightTests(unittest.TestCase):
                             .replace("=80", '="80" # comment'))
 
     def test_missing_variable_rejected(self) -> None:
-        with self.assertRaisesRegex(mod.RiskConfigError, "missing required"):
-            self.run_validation(VALID.replace("RISK_DECAY_FACTOR=0.1\n", ""))
+        for key in ("RISK_LIMIT_THRESHOLD", "RISK_BLOCK_THRESHOLD"):
+            with self.subTest(key=key):
+                raw = "\n".join(
+                    line for line in VALID.splitlines()
+                    if not line.startswith(key + "=")
+                )
+
+                with self.assertRaisesRegex(
+                    mod.RiskConfigError, "missing required"
+                ):
+                    self.run_validation(raw)
+
+    def test_legacy_decay_variables_are_optional(self) -> None:
+        raw = "\n".join(
+            line for line in VALID.splitlines()
+            if not line.startswith("RISK_DECAY_")
+        )
+
+        self.run_validation(raw)
+
+    def test_individual_legacy_variable_is_optional(self) -> None:
+        for line in ("RISK_DECAY_ENABLED=false\n", "RISK_DECAY_FACTOR=0.1\n"):
+            with self.subTest(line=line):
+                self.run_validation(VALID.replace(line, ""))
+
+    def test_duplicate_legacy_variable_rejected(self) -> None:
+        with self.assertRaisesRegex(mod.RiskConfigError, "duplicate"):
+            self.run_validation(VALID + "RISK_DECAY_ENABLED=false\n")
 
     def test_inverted_thresholds_rejected(self) -> None:
         with self.assertRaisesRegex(mod.RiskConfigError, "threshold invariant"):
@@ -90,7 +116,6 @@ class RiskConfigPreflightTests(unittest.TestCase):
             path = Path(temp) / "synthetic.env"
             path.write_text(VALID, encoding="utf-8")
             self.assertEqual(mod.main(["--env-file", str(path)]), 0)
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
