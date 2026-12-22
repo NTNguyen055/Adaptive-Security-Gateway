@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Prometheus và Grafana cho ASG
 
-**Trạng thái** · Đã kiểm tra [P0.0 trên EC2 sau main #14](observability/EC2_BASELINE_2026-12-23_main-14.md) tại `main@8bdb858`. P0.1 đã triển khai và kiểm thử OpenResty local, chưa deploy EC2. P0.2–P0.3 chưa thực hiện. P0–P2 bên dưới là độ ưu tiên của công việc monitoring, độc lập với các giai đoạn nghiên cứu đã nghiệm thu.
+**Trạng thái** · Đã kiểm tra [P0.0 trên EC2 sau main #14](observability/EC2_BASELINE_2026-12-23_main-14.md) tại `main@8bdb858`. P0.1 và P0.2 đã triển khai và kiểm thử OpenResty local, chưa deploy EC2. P0.3 chưa thực hiện. P0–P2 bên dưới là độ ưu tiên của công việc monitoring, độc lập với các giai đoạn nghiên cứu đã nghiệm thu.
 
 Mục tiêu đầu tiên là biết website có phục vụ được người dùng, số liệu có đáng tin và ML có gặp lỗi thật hay không. Giữ nguyên chính sách xử lý request, ML_MODE và model trong các đợt thay đổi telemetry.
 
@@ -84,14 +84,25 @@ So sánh hai họ metric tại các mốc ổn định sau khi worker đồng b�
 
 [Hook](../nginx/lua/ml_adaptive_hook.lua) đọc verdict đã cache trước khi lập lịch dự đoán qua [client](../nginx/lua/ml_inference_client.lua). Một lần dự đoán có thể phục vụ nhiều request. Request bị luật chặn sớm có thể chưa đi qua hook.
 
-| Điểm đo đề xuất | Đơn vị | Ý nghĩa |
+| Điểm đo | Đơn vị | Ý nghĩa |
 |---|---|---|
 | `asg_ml_cache_lookups_total{result}` | Lượt đọc | hit, miss, invalid |
 | `asg_ml_refresh_total{result}` | Lượt lập lịch | scheduled, schedule_error, skipped theo quy ước cố định |
-| `asg_ml_predict_total{result}` | Lần gọi hoàn tất | success, timeout, transport_error, http_error, invalid_response, other |
+| `asg_ml_predict_total{result}` | Lần gọi HTTP hoàn tất | success, timeout, transport_error, http_error, invalid_response, abstention |
 | `asg_ml_predict_duration_seconds` | Giây mỗi lần gọi | Đo tại client, tránh tính lặp latency từ verdict được dùng lại |
-| `asg_ml_fallback_total{mode,reason}` | Lượt đánh giá dự phòng | no_verdict, stale, invalid, other theo bằng chứng thực có |
+| `asg_ml_fallback_total{mode,reason}` | Lượt đánh giá dự phòng | no_verdict, invalid_cache, invalid_verdict, abstention, previous_timeout, previous_transport_error, previous_http_error, previous_invalid_response, previous_client_error, other |
+| `asg_ml_refresh_errors_total{stage}` | Lỗi xử lý ngoài kết quả HTTP | client, encode, error_write, verdict_write, verdict_encode, callback |
 | `nginx_ml_decisions_total` | Lượt hook ghi outcome | Giữ để đối soát, phân theo mode và outcome |
+
+**Cách đọc** · Cache hit gồm cả verdict abstention, khi model chủ động không kết luận. Một cache miss không cho biết khóa chưa từng tồn tại hay đã hết TTL. Nhãn `previous_*` cho biết lần đánh giá thiếu verdict có dấu vết lỗi còn lưu từ lần refresh trước. Một timeout có thể đi kèm nhiều lượt fallback, hoặc không có fallback nếu còn verdict hợp lệ. Không cộng hai chỉ số. Ở mode off, hook thoát trước khi đọc cache. Các lỗi client trước lúc gửi HTTP không thuộc số lần gọi HTTP hoàn tất.
+
+Đếm lỗi gọi HTTP bằng nhóm `timeout|transport_error|http_error|invalid_response`. Theo dõi abstention riêng. Histogram mới đo thời gian từ lúc client gọi đến khi xử lý kết quả, gồm cả lỗi. Histogram cũ tiếp tục ghi latency có trong verdict được dùng, có thể lặp. Các series chỉ xuất hiện khi có quan sát. Không suy ra số 0 từ series vắng mặt.
+
+**Kiểm thử local** · [Bộ test Lua](../nginx/tests/test_ml_window_and_cache.lua) chạy cùng CI. [Test OpenResty](../nginx/tests/check_ml_telemetry.sh) chạy bằng lệnh PowerShell dưới đây. Fixture tạo một timeout có chủ đích. Kỳ vọng 4 lượt đọc (3 miss, 1 hit), 2 lần gọi (1 success, 1 timeout), 3 fallback (2 no_verdict, 1 previous_timeout) và 0 lỗi exporter.
+
+~~~powershell
+docker run --rm --pull never --network none -v "$PWD/nginx/lua:/test-lua:ro" -v "$PWD/nginx/tests/check_ml_telemetry.sh:/check.sh:ro" --entrypoint sh adaptive-security-gateway:local /check.sh
+~~~
 
 - Đối chiếu [adaptive_policy.lua](../nginx/lua/adaptive_policy.lua) với logic thực thi. Tách lỗi lập lịch, ghi cache thất bại và lỗi inference. Không gán lỗi refresh trước đó cho mọi request sau đó. Không đổi timeout, TTL hoặc enforcement chỉ vì nhìn thấy fallback.
 - Nếu có lỗi thật, xác định thành phần lỗi và sửa riêng theo nguyên nhân đã tái hiện. Nếu chỉ là cache lạnh, sửa nhãn và chỉ số, theo dõi tỷ lệ sau khi cache ấm. Nếu chưa đủ mẫu, ghi số mẫu và tiếp tục quan sát.

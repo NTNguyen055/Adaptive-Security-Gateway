@@ -137,7 +137,7 @@ pipeline {
                         rate_limit rate_limit_redis waf_sqli_xss \
                         jwt_auth risk_engine utils redis_helper metrics_labels \
                         gateway_fault_guard \
-                        ml_window_tracker ml_inference_client adaptive_policy ml_adaptive_hook; do
+                        ml_window_tracker ml_inference_client adaptive_policy ml_adaptive_hook ml_telemetry; do
                         test -f "nginx/lua/${lua}.lua" || {
                             echo "MISSING Lua: $lua" >&2
                             exit 1

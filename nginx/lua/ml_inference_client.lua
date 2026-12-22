@@ -19,19 +19,25 @@ local function default_http_factory()
     return http.new()
 end
 
-function M.get_cached_verdict(dict, group_key)
+function M.lookup_cached_verdict(dict, group_key)
     if not dict or type(group_key) ~= "string" or group_key == "" then
-        return nil
+        return nil, "invalid"
     end
     local raw = dict:get("mlv:" .. group_key)
     if type(raw) ~= "string" or raw == "" then
-        return nil
+        return nil, raw == nil and "miss" or "invalid"
     end
     local decoded = cjson.decode(raw)
     if type(decoded) ~= "table" then
-        return nil
+        return nil, "invalid"
     end
-    return decoded
+    local recognized = decoded.status == "ok" or decoded.status == "abstention"
+    return decoded, recognized and "hit" or "invalid"
+end
+
+-- Retain the single-result API for existing callers.
+function M.get_cached_verdict(dict, group_key)
+    return (M.lookup_cached_verdict(dict, group_key))
 end
 
 function M.call_predict_sync(features, opts)
@@ -42,6 +48,7 @@ function M.call_predict_sync(features, opts)
 
     local httpc = factory()
     if not httpc then
+        if opts.telemetry then opts.telemetry.count("errors", "client") end
         return nil, "http_client_unavailable"
     end
 
@@ -56,9 +63,12 @@ function M.call_predict_sync(features, opts)
         interarrival_std_ms = features.interarrival_std_ms,
     })
     if not body then
+        if opts.telemetry then opts.telemetry.count("errors", "encode") end
         return nil, "encode_failed"
     end
 
+    local observer = opts.telemetry
+    local started = observer and ngx.now()
     local res, err = httpc:request_uri(url, {
         method = "POST",
         body = body,
@@ -69,19 +79,23 @@ function M.call_predict_sync(features, opts)
         keepalive_pool = 16,
     })
 
+    local parsed
     if not res then
-        return nil, err or "request_failed"
+        err = err or "request_failed"
+    elseif res.status ~= 200 then
+        err = "http_status_" .. tostring(res.status)
+    else
+        parsed = cjson.decode(res.body)
+        if type(parsed) ~= "table" or type(parsed.status) ~= "string" then
+            parsed, err = nil, "invalid_response_json"
+        else
+            err = nil
+        end
     end
-    if res.status ~= 200 then
-        return nil, "http_status_" .. tostring(res.status)
+    if observer then
+        pcall(observer.predict, started, parsed, err)
     end
-
-    local parsed = cjson.decode(res.body)
-    if type(parsed) ~= "table" or type(parsed.status) ~= "string" then
-        return nil, "invalid_response_json"
-    end
-
-    return parsed, nil
+    return parsed, err
 end
 
 function M.refresh_and_cache(dict, group_key, features, opts)
@@ -95,15 +109,19 @@ function M.refresh_and_cache(dict, group_key, features, opts)
     local verdict, err = M.call_predict_sync(features, opts)
     if not verdict then
         -- Preserve last valid verdict if present, only mark health/fallback state separately
-        dict:set("mlerr:" .. group_key, tostring(err), ttl_sec)
+        local saved = dict:set("mlerr:" .. group_key, tostring(err), ttl_sec)
+        if not saved and opts.telemetry then opts.telemetry.count("errors", "error_write") end
         return nil, err
     end
 
     verdict.cached_at_ms = now_ms
     local encoded = cjson.encode(verdict)
     if encoded then
-        dict:set("mlv:" .. group_key, encoded, ttl_sec)
+        local saved = dict:set("mlv:" .. group_key, encoded, ttl_sec)
         dict:delete("mlerr:" .. group_key)
+        if not saved and opts.telemetry then opts.telemetry.count("errors", "verdict_write") end
+    elseif opts.telemetry then
+        opts.telemetry.count("errors", "verdict_encode")
     end
     return verdict, nil
 end
@@ -116,7 +134,10 @@ function M.schedule_async_predict(dict, group_key, features, opts)
         if premature then
             return
         end
-        pcall(M.refresh_and_cache, dict, group_key, features, opts)
+        local completed = pcall(M.refresh_and_cache, dict, group_key, features, opts)
+        if not completed and opts and opts.telemetry then
+            opts.telemetry.count("errors", "callback")
+        end
     end)
     if not ok then
         return false, err or "timer_schedule_failed"
