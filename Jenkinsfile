@@ -168,6 +168,8 @@ pipeline {
                     python3 -B -m unittest discover -s monitoring/health -p 'test_*.py'
                     python3 -B -m unittest discover -s monitoring/rds -p 'test_*.py'
                     python3 -B -m unittest discover -s monitoring/events -p 'test_*.py'
+                    python3 -B -m unittest discover -s scripts/log_rotation -p 'test_*.py'
+                    python3 -B -m unittest discover -s monitoring/release -p 'test_*.py'
 
                     # 5. Risk Configuration Preflight
                     python3 -m unittest discover \
@@ -590,6 +592,8 @@ test -f "$ENV_PATH" || fail "Production .env missing"
 
 log '[2] Preparing application source...'
 mkdir -p "$BASE_DIR"
+exec 9<"$BASE_DIR"
+flock -n 9 || fail 'Deployment or Gateway log rotation is already running'
 
 SOURCE_WAS_PRESENT=0
 
@@ -766,8 +770,12 @@ test -f "$ENV_PATH" || fail ".env missing at $ENV_PATH"
 
 log '[2] Preparing and verifying source...'
 mkdir -p "$BASE_DIR"
+exec 9<"$BASE_DIR"
+flock -n 9 || fail 'Deployment or Gateway log rotation is already running'
+[ ! -L "$APP_DIR/logs" ] && [ ! -L "$APP_DIR/logs/nginx" ] || fail 'Unexpected log path'
 
 BOOTSTRAP=0
+PREV_COMMIT=""
 
 if [ ! -d "$APP_DIR/.git" ]; then
     if [ -e "$APP_DIR" ]; then
@@ -827,6 +835,7 @@ log '[3] Detecting previous production images...'
 
 PREV_APP_IMAGE_ID=""
 PREV_GW_IMAGE_ID=""
+PREV_ML_IMAGE_ID=""
 
 if docker image inspect "${APP_IMAGE}:latest" >/dev/null 2>&1 &&
    docker image inspect "${GW_IMAGE}:latest" >/dev/null 2>&1; then
@@ -834,6 +843,10 @@ if docker image inspect "${APP_IMAGE}:latest" >/dev/null 2>&1 &&
     BOOTSTRAP=0
     PREV_APP_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "${APP_IMAGE}:latest")
     PREV_GW_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "${GW_IMAGE}:latest")
+    # ML is deployed by release tag. Preserve the actual running image, not a mutable registry alias.
+    PREV_ML_IMAGE_ID=$(docker inspect --type=container --format '{{.Image}}' asg_ml_inference) ||
+        fail 'Cannot identify previous ML image for rollback'
+    docker tag "$PREV_ML_IMAGE_ID" "${ML_IMAGE}:rollback"
 
     docker tag "${APP_IMAGE}:latest" "${APP_IMAGE}:rollback"
     docker tag "${GW_IMAGE}:latest" "${GW_IMAGE}:rollback"
@@ -852,6 +865,7 @@ log '[4] Pulling and validating release images...'
 
 docker pull "${APP_IMAGE}:${IMAGE_TAG}"
 docker pull "${GW_IMAGE}:${IMAGE_TAG}"
+docker pull "${ML_IMAGE}:${IMAGE_TAG}"
 
 for spec in "${APP_IMAGE}:${IMAGE_TAG}" "${GW_IMAGE}:${IMAGE_TAG}"; do
     LABEL_SHA=$(docker image inspect \
@@ -866,24 +880,50 @@ export APP_IMAGE_TAG="$IMAGE_TAG"
 export GW_IMAGE_TAG="$IMAGE_TAG"
 export ML_IMAGE_TAG="$IMAGE_TAG"
 
+select_monitoring() {
+    COMPOSE_FILES=()
+    EVENTS_ENABLED=0
+    export ASG_PROFILE_DIR="$BASE_DIR/observability/$1"
+    if [ -L "$ASG_PROFILE_DIR.json" ]; then
+        return 1
+    elif [ -f "$ASG_PROFILE_DIR.json" ]; then
+        local profile
+        profile=$(python3 -B monitoring/release/render_profile.py "$ASG_PROFILE_DIR.json") || return 1
+        COMPOSE_FILES=(-f docker-compose.yml)
+        case "$profile" in
+            events) COMPOSE_FILES+=(-f monitoring/events/compose.yml); EVENTS_ENABLED=1 ;;
+            metrics) ;;
+            *) return 1 ;;
+        esac
+        COMPOSE_FILES+=(-f monitoring/release/compose.yml)
+    fi
+}
+
+release_compose() {
+    docker compose --env-file "$ENV_PATH" "${COMPOSE_FILES[@]}" "$@"
+}
+
+COMPOSE_FILES=()
 do_rollback() {
     log 'Starting rollback...'
 
     if [ "$BOOTSTRAP" -eq 1 ]; then
         log 'Bootstrap has no previous release; stopping new services.'
-        docker compose --env-file "$ENV_PATH" down --remove-orphans || true
+        release_compose down --remove-orphans || true
         return 1
     fi
 
     local rollback_ok=1
 
-    docker compose --env-file "$ENV_PATH" down --remove-orphans || rollback_ok=0
+    release_compose down --remove-orphans || rollback_ok=0
 
     git reset --hard "$PREV_COMMIT" || rollback_ok=0
     git clean -fd -e logs/ || rollback_ok=0
+    select_monitoring "$PREV_COMMIT" || rollback_ok=0
 
     export APP_IMAGE_TAG=rollback
     export GW_IMAGE_TAG=rollback
+    export ML_IMAGE_TAG=rollback
 
     docker tag "${APP_IMAGE}:rollback" "${APP_IMAGE}:latest" || rollback_ok=0
     docker tag "${GW_IMAGE}:rollback" "${GW_IMAGE}:latest" || rollback_ok=0
@@ -893,13 +933,14 @@ do_rollback() {
 
     [ "$CURRENT_APP_IMAGE_ID" = "$PREV_APP_IMAGE_ID" ] || rollback_ok=0
     [ "$CURRENT_GW_IMAGE_ID" = "$PREV_GW_IMAGE_ID" ] || rollback_ok=0
+    [ "$(docker image inspect --format '{{.Id}}' "${ML_IMAGE}:rollback")" = "$PREV_ML_IMAGE_ID" ] || rollback_ok=0
 
     if [ "$rollback_ok" -ne 1 ]; then
         log 'CRITICAL: Previous release restoration failed.'
         return 1
     fi
 
-    if ! docker compose --env-file "$ENV_PATH" up -d --wait \
+    if ! release_compose up -d --wait \
         --wait-timeout "$COMPOSE_TIMEOUT" --remove-orphans; then
         log 'CRITICAL: Previous release could not restart.'
         return 1
@@ -917,13 +958,25 @@ fi
 
 git clean -fd -e logs/
 mkdir -p "$APP_DIR/logs/nginx"
+if { [ -n "$PREV_COMMIT" ] && [ -f "$BASE_DIR/observability/$PREV_COMMIT.json" ] &&
+     [ ! -f "$BASE_DIR/observability/$SOURCE_COMMIT.json" ]; } ||
+   ! select_monitoring "$SOURCE_COMMIT" || ! release_compose config --quiet ||
+   { [ "$EVENTS_ENABLED" = 1 ] && ! python3 -B scripts/log_rotation/ec2_logs.py check-deploy; }; then
+    if [ "$BOOTSTRAP" -ne 1 ]; then git reset --hard "$PREV_COMMIT"; fi
+    fail 'Invalid monitoring or Compose configuration before activation'
+fi
 
 log '[6] Starting production Compose...'
 
-if ! docker compose --env-file "$ENV_PATH" up -d --wait \
+if ! release_compose up -d --wait \
     --wait-timeout "$COMPOSE_TIMEOUT" --remove-orphans; then
     do_rollback || log 'CRITICAL: Rollback incomplete; manual recovery required.'
     fail 'Compose deployment failed'
+fi
+
+if ! python3 -B scripts/log_rotation/ec2_logs.py prepare; then
+    do_rollback || log 'CRITICAL: Rollback incomplete; manual recovery required.'
+    fail 'Gateway log permission and descriptor checks failed'
 fi
 
 log '[7] Checking HTTP and HTTPS health...'
@@ -1011,7 +1064,7 @@ log "DEPLOYMENT SUCCESSFUL: $SOURCE_COMMIT"
                                 -o GlobalKnownHostsFile=/dev/null \
                                 -o ConnectTimeout=15 \
                                 "$EC2_USER@$EC2_APP_IP" \
-                                "APP_IMAGE='$APP_IMAGE' GW_IMAGE='$GW_IMAGE' IMAGE_TAG='$IMAGE_TAG' SOURCE_COMMIT='$SOURCE_COMMIT' APP_DIR='$APP_DIR' BASE_DIR='$BASE_DIR' ENV_PATH='$ENV_PATH' HEALTH_DOMAIN='$HEALTH_DOMAIN' HEALTH_RETRIES='$HEALTH_RETRIES' COMPOSE_TIMEOUT='$COMPOSE_TIMEOUT' bash -s" < deploy.sh
+                                "APP_IMAGE='$APP_IMAGE' GW_IMAGE='$GW_IMAGE' ML_IMAGE='$ML_IMAGE' IMAGE_TAG='$IMAGE_TAG' SOURCE_COMMIT='$SOURCE_COMMIT' APP_DIR='$APP_DIR' BASE_DIR='$BASE_DIR' ENV_PATH='$ENV_PATH' HEALTH_DOMAIN='$HEALTH_DOMAIN' HEALTH_RETRIES='$HEALTH_RETRIES' COMPOSE_TIMEOUT='$COMPOSE_TIMEOUT' bash -s" < deploy.sh
                         '''
                     }
                 }

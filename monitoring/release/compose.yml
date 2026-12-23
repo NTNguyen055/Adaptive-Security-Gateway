@@ -1,0 +1,18 @@
+# Last overlay, applied only for a verified release profile.
+services:
+  grafana:
+    environment:
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+    volumes:
+      - type: bind
+        source: ${ASG_PROFILE_DIR:?missing release profile}/datasources
+        target: /etc/grafana/provisioning/datasources
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ASG_PROFILE_DIR:?missing release profile}/dashboards
+        target: /var/lib/grafana/dashboards
+        read_only: true
+        bind:
+          create_host_path: false

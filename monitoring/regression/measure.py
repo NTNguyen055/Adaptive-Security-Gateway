@@ -129,12 +129,16 @@ def monitor(ids, tmp, periods):
     run(ids, "ml", "--memory=512m", "--cpus=0.5", ML)
     run(ids, "loki", "--memory=384m", "--cpus=0.5", "-v", "/loki",
         "-v", f"{EVENTS}/loki.yaml:/etc/asg/loki.yaml:ro", LOKI, "-config.file=/etc/asg/loki.yaml")
-    docker("exec", ids["driver"], "touch", "/data/security.v2.json.log")
+    docker("exec", ids["driver"], "sh", "-ec",
+           "touch /data/security.v2.json.log; chown 0:101 /data; chmod 0750 /data; "
+           "chown 101:101 /data/security.v2.json.log; chmod 0640 /data/security.v2.json.log")
     run(ids, "reader", "--volumes-from", ids["driver"] + ":ro", "--memory=64m", "--cpus=0.25",
+        "--user=65532:101", "--cap-drop=ALL", "--security-opt=no-new-privileges",
         PY, "python", "-B", "/app/loopback.py", "reader")
     unit = (HEALTH / "asg-node-exporter.service").read_text(encoding="ascii")
     flags = shlex.split(unit.split("ExecStart=")[1].split("\nRestart=")[0].replace("\\\n", " "))[1:]
     run(ids, "node", "-v", f"{directory}:/var/lib/asg-health:ro", NODE_IMAGE, *flags)
+    step(ids, "wait_ml")
     run(ids, "prom", "-v", f"{HEALTH}:/etc/asg:ro", "-v", "/prometheus", PROM,
         "--config.file=/etc/asg/prometheus.yml", "--storage.tsdb.path=/prometheus")
     collect_once(ids, directory, True)

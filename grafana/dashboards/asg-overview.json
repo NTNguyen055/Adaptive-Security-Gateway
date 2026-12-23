@@ -70,7 +70,7 @@
   "panels": [
     {
       "title": "Website Availability",
-      "description": "External HTTPS check including status and page title.",
+      "description": "Public HTTPS /health/ checks Django, database and cache. Homepage rendering and booking flows are not tested.",
       "type": "text",
       "options": {
         "mode": "markdown",

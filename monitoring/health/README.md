@@ -4,11 +4,11 @@ Ba lịch chạy dùng chung [collect.py](collect.py) trên hai máy Linux độ
 
 | Vị trí | Timer | File | Dữ liệu |
 |---|---|---|---|
-| Máy giám sát bên ngoài EC2 | asg-health@website.timer, 60 giây | asg_website.prom | GET HTTPS trang chủ, xác minh TLS, 200, HTML tối đa 512 KiB và title Doctor Appointment System. Không theo redirect |
+| Máy giám sát bên ngoài EC2 | asg-health@website.timer, 60 giây | asg_website.prom | GET HTTPS /health/, xác minh TLS, HTTP 200, JSON tối đa 4 KiB, status healthy và db/cache ok. Không theo redirect |
 | Host Docker ASG | asg-health@services.timer, 15 giây | asg_services.prom | Một lần Docker inspect cho 6 container, đọc cgroup v2 và một GET /health tới ML khi Docker báo healthy |
 | Host Docker ASG | asg-health@redis.timer, 30 giây | asg_redis.prom | Một lệnh Redis INFO chọn 6 section, không lấy key |
 
-**Ảnh hưởng** · Không thay đổi Gateway, Compose, ML hoặc [Prometheus của benchmark](../../prometheus/prometheus.yml). [Benchmark](../../tests/benchmark/harness/monitoring_contract.py) yêu cầu đúng một target. Máy probe phát sinh tối đa khoảng 1.440 GET / mỗi ngày ở nhịp mặc định. Gateway vẫn xử lý như request bình thường, có thể tính vào traffic, rate limit và ML. Không miễn kiểm tra theo User-Agent. Chưa bật khi đo baseline hoặc chạy ASG-Benchmark. Chọn tần suất theo lưu lượng thực và ghi lại giờ bật. Probe không đăng nhập, không thực hiện đặt lịch.
+**Ảnh hưởng** · P1.4 dùng đúng tuyến health sẵn có. Khoảng 1.440 lượt/ngày đi vào nhóm health và HTTP tổng cũ. Mỗi lần Django kiểm tra DB và ghi/đọc cache tạm. Không thêm ngoại lệ theo User-Agent và không đưa probe vào [ASG-Benchmark](../../tests/benchmark/harness/monitoring_contract.py). Probe không xác minh trang chủ hiển thị hay đặt lịch thành công. Chỉ dùng `website(homepage=True)` riêng khi muốn thử HTML trang chủ. Lượt này tính vào application, không đưa vào timer hoặc thực hiện khi đo benchmark. Xem [cấu hình nguồn P1.4](../release/README.md).
 
 ## Ý nghĩa của từng trạng thái
 
@@ -20,7 +20,7 @@ Ba lịch chạy dùng chung [collect.py](collect.py) trên hai máy Linux độ
 | mysql | checks.db từ GET /health/ sẵn có của Gateway, qua Django SELECT 1 | curl -f có thể bỏ body lỗi. Thiếu bằng chứng thì Unknown |
 | ml | Docker health và GET /health trên bridge 172.20.0.0/24, status ok và model_version đúng p3-benign-run-v3 | Cập nhật hằng MODEL khi đổi model. Không gọi /predict |
 
-Collector không gọi lại Django /health/ và không tạo thêm thao tác ghi Redis. Cache là chẩn đoán riêng, không tính thành dịch vụ thứ sáu. Không xuất IP, nội dung health log, URL động hoặc thông tin môi trường. Collector chỉ đọc Docker inspect với danh sách cố định. Quyền nhóm docker trên host rất rộng. Chỉ cấu hình trên host ASG với code và unit thuộc root, tách tài khoản chạy và đánh giá quyền trước khi triển khai. Không chuyển Docker socket cho Node Exporter, Grafana hoặc Prometheus.
+Collector services chỉ đọc kết quả healthcheck Django sẵn có. Cache là chẩn đoán riêng, không tính thành dịch vụ thứ sáu. Không xuất IP, nội dung health log, URL động hoặc thông tin môi trường. Collector chỉ đọc Docker inspect với danh sách cố định. Quyền nhóm docker trên host rất rộng. Chỉ cấu hình trên host ASG với code và unit thuộc root, tách tài khoản chạy và đánh giá quyền trước khi triển khai. Không chuyển Docker socket cho Node Exporter, Grafana hoặc Prometheus.
 
 ## Tích hợp thử nghiệm trên Linux
 

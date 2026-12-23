@@ -1,5 +1,7 @@
 # P1.0 · Kế hoạch giám sát vận hành ASG
 
+**P1.4 · Production Readiness & Integration** · [Quy trình vận hành và kết quả kiểm thử](../../monitoring/release/README.md). Probe tự động tại 01.1 chuyển sang HTTPS /health/ để tránh làm sai lệch traffic ứng dụng. Kiểm tra HTML trang chủ là phép thử riêng. Reader dùng UID/GID 65532:101. Đã bổ sung chuẩn hóa quyền log khi CD, lịch xoay log tùy chọn và cấu hình Grafana theo commit. Chưa kích hoạt trên production. Các mục trước P1.4 bên dưới giữ nguyên làm lịch sử.
+
 **P1.3 · Grafana Dashboard Redesign** · Đã triển khai trên nhánh P1. [Hướng dẫn, cấu hình nguồn và ánh xạ panel](../../grafana/README.md). Năm UID, 46 panel chính và bốn hàng Diagnostics thu gọn. Cấu hình mặc định dùng 33 panel truy vấn và 13 trạng thái Not configured cho các nguồn chưa bật. Đã kiểm tra Grafana cục bộ ở 1366×768 và 1920×1080 với phản hồi giả lập. Chưa triển khai production. Các bảng P1.0 bên dưới là mốc khảo sát ban đầu.
 
 **Điều kiện vận hành** · Commit a15acd0 đã khôi phục fingerprint WP4 mà không đổi cấu hình YAML. Chưa chạy workload WP4. Giữ probe ngoài benchmark, chưa bật probe hay Loki trên production. Cần xử lý quyền rotation, kiểm chứng reboot, retention và độ trễ khởi động trên staging trước khi bật các nguồn tương ứng.

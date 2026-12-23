@@ -32,7 +32,7 @@ python -B grafana/generate.py --enable health --enable website --enable events -
 ```
 
 - **health** needs a separate Prometheus datasource UID `asg-health` with the [host recording rules](../monitoring/health/README.md). Use one monitored host per datasource. Validate freshness, then test failed checks and loss of the exporter.
-- **website** needs another independent Prometheus UID `asg-website` with the website recording rule. The real home page probe counts toward application traffic. Keep it disabled during benchmarks. Select the cadence only after assessing traffic impact. Never trust User-Agent as a bypass.
+- **website** needs an independent Prometheus UID `asg-website`. Since P1.4 the scheduled probe uses HTTPS /health/ and checks database and cache readiness. It does not verify homepage rendering. Keep all external probes outside benchmark runs. See the [release profile](../monitoring/release/README.md).
 - **events** needs [Loki](../monitoring/events/README.md) UID `asg-events`. Check ownership, rotation, restart offsets and retention first. Action and reason filters affect only the 50 latest logged events. Use Clear event filters to reset. The event table is a filtered sample of logged decisions.
 - **alerts** uses verified Grafana rule inventory. Supply a fresh, complete rules API response on stdin with `--alert-inventory`. This selects a live alert list when ready. Recheck inventory on configuration changes. No notification route or rule is created.
 

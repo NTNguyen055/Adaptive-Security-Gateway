@@ -108,6 +108,18 @@ def ml():
     return round((time.perf_counter() - start) * 1000, 3)
 
 
+def wait_ml():
+    # Cold starts can outlast other container launches. Never retry measured samples.
+    deadline = time.monotonic() + 35
+    while True:
+        try:
+            return ml()
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(1)
+
+
 def reader():
     watcher = Reader(Path("/data"), Path("/tmp/offset"), lambda rows: push(rows, "127.0.0.1"))
     while True:
@@ -135,5 +147,5 @@ def verify():
 
 if __name__ == "__main__":
     print(json.dumps(dict(latency=latency, baseline=lambda: latency(False),
-                          snapshot=snapshot, reader=reader, ml=ml,
+                          snapshot=snapshot, reader=reader, ml=ml, wait_ml=wait_ml,
                           events=events, verify=verify)[sys.argv[1]]()))

@@ -25,7 +25,7 @@ UNKNOWN, FAILED, HEALTHY = -1, 0, 1
 # Allow two missed intervals plus the healthcheck timeout and scheduler jitter.
 MAX_AGE = {"gateway": 60, "django": 90, "redis": 35, "ml": 50}
 HELP = {
-    "asg_website_success": "Whether HTTPS, status and page title checks passed.",
+    "asg_website_success": "Whether public HTTPS readiness, database and cache checks passed.",
     "asg_website_http_status_code": "HTTP response status, or zero before response headers.",
     "asg_website_duration_seconds": "Elapsed time of the most recent website check.",
     "asg_website_checked_timestamp_seconds": "Unix time of the last completed website check.",
@@ -75,19 +75,39 @@ class PageTitle(HTMLParser):
             self.active, self.done = False, True
 
 
-def website():
+def ready_response(body):
+    def unique(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("Duplicate readiness field")
+        return dict(pairs)
+
+    if len(body) > 4096:
+        return False
+    try:
+        data = json.loads(body.decode("utf-8"), object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        return False
+    return data == {"status": "healthy", "checks": {"db": "ok", "cache": "ok"}}
+
+
+def website(*, homepage=False):
+    # Only the existing readiness route may feed scheduled website metrics.
+    path, mime = ("/", "text/html") if homepage else ("/health/", "application/json")
     started = time.monotonic()
     code, reason = 0, "connection"
     conn = HTTPSConnection(DOMAIN, timeout=6, context=ssl.create_default_context())
     try:
-        conn.request("GET", "/", headers={"User-Agent": "ASG-Availability/1.0",
-                                           "Accept": "text/html", "Accept-Encoding": "identity"})
+        conn.request("GET", path, headers={"User-Agent": "ASG-Availability/1.0",
+                                          "Accept": mime, "Accept-Encoding": "identity",
+                                          "Cache-Control": "no-cache"})
         response = conn.getresponse()
         code = response.status
         if code != 200:
             reason = "http"
-        elif response.headers.get_content_type() != "text/html":
+        elif response.headers.get_content_type() != mime:
             reason = "content"
+        elif not homepage:
+            reason = "ok" if ready_response(response.read(4097)) else "content"
         else:
             parser = PageTitle()
             body = response.read(524289)

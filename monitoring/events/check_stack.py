@@ -30,8 +30,12 @@ def fixture():
     else:
         raise RuntimeError("Stack did not start")
     sources = json.load(urlopen(base + "/api/datasources", timeout=5))
-    assert {s["uid"] for s in sources} == {"asg-prometheus", "asg-cloudwatch", "asg-events"}
+    assert {s["uid"] for s in sources} == {"asg-prometheus", "asg-cloudwatch", "asg-events",
+                                           "asg-health", "asg-website"}
     assert [s["uid"] for s in sources if s["isDefault"]] == ["asg-prometheus"]
+    dashboards = json.load(urlopen(base + "/api/search?type=dash-db", timeout=5))
+    assert len(dashboards) == 5
+    print("Verified five provisioned dashboards and five datasource UIDs")
     rules = json.load(urlopen(base + "/api/prometheus/grafana/api/v1/rules", timeout=5))
     assert readiness(rules)["status"] == "Not configured", rules
     reader = Reader(Path("/tmp"), Path("/tmp/cursor.json"), lambda batch: push(batch, "127.0.0.1"))
@@ -68,6 +72,9 @@ def docker(*args, timeout=25):
 
 
 def smoke():
+    sys.path.insert(0, str(HERE.parent / "release"))
+    from render_profile import publish, render
+
     temporary = tempfile.TemporaryDirectory(dir=HERE)
     started = []
     try:
@@ -77,13 +84,14 @@ def smoke():
                               f"{HERE}/loki.yaml:/etc/asg/loki.yaml:ro", LOKI, "-config.file=/etc/asg/loki.yaml"))
         grafana = HERE.parents[1] / "grafana/provisioning"
         options[-1] = "container:" + started[0]
-        ds = Path(temporary.name) / "datasource.yaml"
-        ds.write_text((HERE / "datasource.yaml").read_text().replace("asg-loki:3100", "127.0.0.1:3100"))
-        mounts = []
-        for name, path in (("prometheus", grafana / "datasources/prometheus.yml"),
-                           ("cloudwatch", grafana / "datasources/cloudwatch.yml"),
-                           ("events", ds)):
-            mounts += ["-v", f"{path}:/etc/asg-provisioning/datasources/{name}.yaml:ro"]
+        profile = Path(temporary.name) / "profile"
+        files = render(dict(health="https://host.invalid", website="https://probe.invalid", events=True))
+        files["datasources/events.yml"] = files["datasources/events.yml"].replace(
+            b"asg-loki:3100", b"127.0.0.1:3100")
+        publish(profile, files)
+        mounts = ["-v", f"{profile}/datasources:/etc/asg-provisioning/datasources:ro",
+                  "-v", f"{grafana}/dashboards:/etc/asg-provisioning/dashboards:ro",
+                  "-v", f"{profile}/dashboards:/var/lib/grafana/dashboards:ro"]
         started.append(docker(*options, "-d", *mounts,
                               "-e", "GF_PATHS_PROVISIONING=/etc/asg-provisioning",
                               "-e", "GF_AUTH_ANONYMOUS_ENABLED=true", "-e", "GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer",

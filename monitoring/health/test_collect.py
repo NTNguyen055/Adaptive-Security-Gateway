@@ -28,7 +28,7 @@ class Website(unittest.TestCase):
             response.status = status
             response.read.return_value = body
             response.headers.get_content_type.return_value = content
-            data = samples(c.website())
+            data = samples(c.website(homepage=True))
             self.assertEqual(client.call_args.args, ("asg-datn.duckdns.org",))
             ctx = client.call_args.kwargs["context"]
             self.assertTrue(ctx.check_hostname)
@@ -58,6 +58,30 @@ class Website(unittest.TestCase):
             data = self.probe(error=exc)
             self.assertEqual(data[f'asg_website_result{{result="{reason}"}}'], 1)
             self.assertEqual(data["asg_website_http_status_code"], 0)
+
+    def test_scheduled_readiness(self):
+        good = b'{"status":"healthy","checks":{"db":"ok","cache":"ok"}}'
+        for code, body, mime, expected in [
+            (200, good, "application/json", 1), (302, good, "application/json", 0),
+            (503, good, "application/json", 0), (200, good, "text/html", 0),
+            (200, good.replace(b"ok", b"miss"), "application/json", 0),
+            (200, good.replace(b'"db"', b'"db":"error","db"'), "application/json", 0),
+            (200, good + b" " * 4096, "application/json", 0),
+            (200, b'{"status":"healthy"}', "application/json", 0),
+            (200, b"\xff", "application/json", 0),
+        ]:
+            with self.subTest(code=code, expected=expected), patch.object(c, "HTTPSConnection") as client:
+                conn = client.return_value
+                response = conn.getresponse.return_value
+                response.status = code
+                response.headers.get_content_type.return_value = mime
+                response.read.return_value = body
+                result = samples(c.website())
+                self.assertEqual(result["asg_website_success"], expected)
+                self.assertEqual(conn.request.call_count, 1)
+                self.assertEqual(conn.request.call_args.args, ("GET", "/health/"))
+                self.assertEqual(client.call_args.kwargs["context"].verify_mode, ssl.CERT_REQUIRED)
+                conn.close.assert_called_once()
 
 
 class Services(unittest.TestCase):

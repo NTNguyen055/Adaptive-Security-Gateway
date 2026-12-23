@@ -52,6 +52,8 @@ snapshot() {
 }
 probe health http://127.0.0.1/health/?check=1
 probe health https://127.0.0.1/health/
+curl -ksSf --max-time 5 -A ASG-Availability/1.0 -H 'Accept: application/json' \
+    -o /dev/null https://127.0.0.1/health/
 probe metrics http://127.0.0.1:9145/metrics?check=1
 snapshot
 probe application http://127.0.0.1/
@@ -113,6 +115,9 @@ class HttpTraffic(unittest.TestCase):
                 self.assertGreater(get("asg_proxied_request_duration_seconds_sum", phase=phase), 0)
         else:
             self.assertFalse(any(name.startswith("asg_proxied_") for name, _ in data))
+            self.assertEqual(sum(v for (name, _), v in data.items() if name in (
+                "nginx_ml_decisions_total", "asg_ml_predict_total", "asg_ml_cache_lookups_total",
+                "nginx_security_decisions_total", "asg_final_decisions_total")), 0)
             self.assertEqual(sum(v for (name, _), v in data.items() if name == "asg_proxy_timing_exclusions_total"), 0)
         self.assertEqual(get("asg_http_requests_total", traffic_class="application", status="429"), 0)
         self.assertEqual(get("nginx_security_decisions_total", action="block", reason="geo_block"), 0)
@@ -163,7 +168,7 @@ class HttpTraffic(unittest.TestCase):
 
     def test_isolated_gateway(self):
         before, probes, mixed = self.run_gateway()
-        initial = Counter({("health", "200"): 2, ("metrics", "200"): 1})
+        initial = Counter({("health", "200"): 3, ("metrics", "200"): 1})
         self.assertEqual(before.count("probe "), 3)
         self.check_snapshot(probes.splitlines(), initial)
         # The first snapshot was itself a metrics request.

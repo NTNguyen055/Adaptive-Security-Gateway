@@ -19,9 +19,12 @@ import collect
 
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
-        data = b"<title>Doctor Appointment System</title>".ljust(27015)
+        if self.path != "/health/":
+            self.send_error(404)
+            return
+        data = b'{"status":"healthy","checks":{"db":"ok","cache":"ok"}}'
         self.send_response(200)
-        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)

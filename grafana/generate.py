@@ -171,7 +171,8 @@ def overview(alerts):
     d = page(1)
     services = 'asg:services:healthy{job="asg_health"}'
     unhealthy = 'asg:service:health{job="asg_health"} < 1'
-    web = panel("Website Availability", "External HTTPS check including status and page title.",
+    web = panel("Website Availability", "Public HTTPS /health/ checks Django, database and cache. "
+                "Homepage rendering and booking flows are not tested.",
                 'asg:website:health{job="asg_health"}', states=HEALTH, source=WEB, empty="Unknown")
     health = panel("Service Health", "Healthy out of five. Open Service Status for affected names.",
                    [("Healthy", services), ("{{service}}", unhealthy)], "short",

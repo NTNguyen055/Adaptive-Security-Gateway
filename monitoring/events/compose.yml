@@ -25,7 +25,8 @@ services:
       options: {max-size: "5m", max-file: "2"}
   asg-events:
     image: python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
-    user: "101:101"
+    # Separate from the Gateway worker, including after USR1 reopens error.log.
+    user: "65532:101"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
