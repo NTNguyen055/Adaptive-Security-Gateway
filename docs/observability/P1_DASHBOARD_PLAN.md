@@ -175,6 +175,8 @@ Các ô 03.4–03.9 là bộ lọc reason trên cùng tập can thiệp của 01
 
 **P1.2.3 · Redis Exporter** · Đã thử [Redis INFO qua textfile](../../monitoring/health/README.md) cho 05.8 ở local. Đề xuất bảng với đơn vị riêng cho memory pressure, connections và GET/SET latency. Dùng throughput và lỗi làm chẩn đoán. Chưa bật lịch trên EC2, cần đo chi phí và kiểm tra quyền trước khi triển khai.
 
+**P1.2.4 · RDS CloudWatch** · Đã kiểm thử [datasource và truy vấn cho 05.9](../../monitoring/rds/README.md) bằng Grafana 12.0.2 cách ly và đối soát RDS qua AWS CLI. 05.9 dùng connections và độ trễ I/O đọc/ghi, hai trục đơn vị riêng. Đề xuất refresh 60 giây cho 05. Role EC2 hiện thiếu GetMetricData. Chờ phê duyệt quyền và nghiệm thu sau CD. Chưa tạo panel mới.
+
 <a id="p11-validation"></a>
 ## P1.1 · Đối soát sau triển khai
 
