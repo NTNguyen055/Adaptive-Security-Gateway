@@ -1,5 +1,9 @@
 # P1.0 · Kế hoạch giám sát vận hành ASG
 
+**P1.3 · Grafana Dashboard Redesign** · Đã triển khai trên nhánh P1. [Hướng dẫn, cấu hình nguồn và ánh xạ panel](../../grafana/README.md). Năm UID, 46 panel chính và bốn hàng Diagnostics thu gọn. Cấu hình mặc định dùng 33 panel truy vấn và 13 trạng thái Not configured cho các nguồn chưa bật. Đã kiểm tra Grafana cục bộ ở 1366×768 và 1920×1080 với phản hồi giả lập. Chưa triển khai production. Các bảng P1.0 bên dưới là mốc khảo sát ban đầu.
+
+**Điều kiện vận hành** · Commit a15acd0 đã khôi phục fingerprint WP4 mà không đổi cấu hình YAML. Chưa chạy workload WP4. Giữ probe ngoài benchmark, chưa bật probe hay Loki trên production. Cần xử lý quyền rotation, kiểm chứng reboot, retention và độ trễ khởi động trên staging trước khi bật các nguồn tương ứng.
+
 **Mốc rà soát** · 23/12/2026, nhánh `codex/observability-p1` từ Main #15 `c7fd80b`. P1.0 chốt phạm vi, nguồn và tiêu chí nghiệm thu. Chưa triển khai dashboard mới, exporter, rule cảnh báo hay thay đổi production.
 
 **P1.1** · Đã bổ sung [metric Gateway](../../nginx/lua/gateway_telemetry.lua) cho 02.8 và 04.8, kiểm thử local. Bảng dưới và trạng thái Có/Thiếu trong từng trang vẫn mô tả production tại P1.0. Xem [cách đối soát](#p11-validation) sau khi triển khai.

@@ -164,6 +164,7 @@ pipeline {
                     }
 
                     python3 -B grafana/generate.py --check
+                    python3 -B grafana/test_dashboards.py
                     python3 -B -m unittest discover -s monitoring/health -p 'test_*.py'
                     python3 -B -m unittest discover -s monitoring/rds -p 'test_*.py'
                     python3 -B -m unittest discover -s monitoring/events -p 'test_*.py'
