@@ -282,6 +282,87 @@ def services():
     return lines
 
 
+REDIS_INFO = ("redis-cli", "--raw", "INFO", "server", "clients", "memory", "stats",
+              "commandstats", "errorstats")
+REDIS_FIELDS = {
+    "uptime_in_seconds": ("uptime_seconds", "Server uptime in seconds."),
+    "connected_clients": ("connected_clients", "Clients including the INFO connection."),
+    "blocked_clients": ("blocked_clients", "Clients waiting on blocking operations."),
+    "used_memory": ("used_memory_bytes", "Memory allocated by Redis in bytes."),
+    "used_memory_rss": ("rss_bytes", "Resident memory reported by Redis in bytes."),
+    "mem_not_counted_for_evict": ("excluded_memory_bytes", "Bytes excluded from maxmemory accounting."),
+    "maxmemory": ("maxmemory_bytes", "Redis maxmemory in bytes, zero if unlimited."),
+    "total_commands_processed": ("commands_total", "Processed commands including monitoring."),
+    "rejected_connections": ("rejected_connections_total", "Connections rejected by Redis."),
+    "evicted_keys": ("evicted_keys_total", "Keys evicted due to memory pressure."),
+    "total_error_replies": ("error_replies_total", "Redis error replies including OOM."),
+}
+HELP.update({"asg_redis_" + name: help_text for name, help_text in REDIS_FIELDS.values()})
+HELP.update({
+    "asg_redis_info_success": "Whether the latest Redis INFO snapshot was valid.",
+    "asg_redis_checked_timestamp_seconds": "Unix time of the latest Redis INFO attempt.",
+    "asg_redis_noeviction": "Whether the configured policy is noeviction.",
+    "asg_redis_oom_replies_total": "OOM replies, a subset of error replies.",
+    "asg_redis_command_calls_total": "Executed calls of the selected command.",
+    "asg_redis_command_duration_seconds_total": "Cumulative server execution time of the command.",
+})
+
+
+def redis_snapshot(raw):
+    # Redis omits unused commands and error classes. Only seed in a complete snapshot.
+    lines = raw.splitlines()
+    if not {"# Server", "# Clients", "# Memory", "# Stats", "# Commandstats",
+            "# Errorstats"}.issubset(lines):
+        raise ValueError("Incomplete Redis INFO")
+    fields = {}
+    for line in lines:
+        key, sep, value = line.partition(":")
+        if sep and (key in REDIS_FIELDS or key in {
+                "cmdstat_get", "cmdstat_set", "errorstat_OOM", "maxmemory_policy"}):
+            if key in fields:
+                raise ValueError("Duplicate INFO field")
+            fields[key] = value
+
+    def number(value):
+        if not re.fullmatch("[0-9]{1,20}", value):
+            raise ValueError("Invalid INFO number")
+        return int(value)
+
+    result = [f"asg_redis_{name} {number(fields[key])}"
+              for key, (name, _) in REDIS_FIELDS.items()]
+    policy = fields["maxmemory_policy"]
+    if not policy:
+        raise ValueError("Missing Redis policy")
+    result.append(f"asg_redis_noeviction {int(policy == 'noeviction')}")
+    if not any(line.startswith("errorstat_ERRORSTATS_DISABLED:") for line in lines):
+        oom = fields.get("errorstat_OOM", "count=0")
+        if not oom.startswith("count="):
+            raise ValueError("Invalid error count")
+        result.append(f"asg_redis_oom_replies_total {number(oom[6:])}")
+    for command in ("get", "set"):
+        stats = fields.get("cmdstat_" + command, "calls=0,usec=0")
+        parts = dict(item.split("=") for item in stats.split(","))
+        label = f'{{command="{command}"}}'
+        result.append(f'asg_redis_command_calls_total{label} {number(parts["calls"])}')
+        result.append(f'asg_redis_command_duration_seconds_total{label} {number(parts["usec"]) / 1e6}')
+    return result
+
+
+def redis():
+    # An independent oneshot. Never retry, pass credentials, or inspect application keys.
+    try:
+        reply = subprocess.run(
+            ["docker", "--host=unix:///var/run/docker.sock", "exec", "--user", "redis",
+             CONTAINERS["redis"], *REDIS_INFO],
+            check=True, timeout=5, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL)
+        lines = redis_snapshot(reply.stdout.decode("ascii", errors="replace"))
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        lines = []
+    return [f"asg_redis_info_success {int(bool(lines))}",
+            f"asg_redis_checked_timestamp_seconds {int(time.time())}", *lines]
+
+
 def exposition(lines):
     groups = {}
     for line in lines:
@@ -309,7 +390,8 @@ def publish(directory, mode, lines):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
-    cli.add_argument("mode", choices=("website", "services"))
+    collectors = {"website": website, "services": services, "redis": redis}
+    cli.add_argument("mode", choices=collectors)
     cli.add_argument("directory", type=Path)
     args = cli.parse_args()
-    publish(args.directory, args.mode, website() if args.mode == "website" else services())
+    publish(args.directory, args.mode, collectors[args.mode]())

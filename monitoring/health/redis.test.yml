@@ -1,0 +1,143 @@
+rule_files: [redis.rules.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="asg_health",instance="local"}'
+        values: '1+0x22'
+      - series: 'node_textfile_scrape_error{job="asg_health",instance="local"}'
+        values: '0+0x22'
+      - series: 'asg_redis_checked_timestamp_seconds{job="asg_health",instance="local"}'
+        values: '0 0 30 30 60 60 90 90 120 120 150 150 180 180 210 210 240 240 270 270 300 300 330'
+      - series: 'asg_redis_info_success{job="asg_health",instance="local"}'
+        values: '1+0x22'
+      - series: 'asg_redis_used_memory_bytes{job="asg_health",instance="local"}'
+        values: '900+0x22'
+      - series: 'asg_redis_maxmemory_bytes{job="asg_health",instance="local"}'
+        values: '1000 1000 0 1000+0x19'
+      - series: 'asg_redis_excluded_memory_bytes{job="asg_health",instance="local"}'
+        values: '100+0x22'
+      - series: 'asg_redis_connected_clients{job="asg_health",instance="local"}'
+        values: '4+0x22'
+      - series: 'asg_redis_uptime_seconds{job="asg_health",instance="local"}'
+        values: '100+15x21 5'
+      - series: 'asg_redis_command_calls_total{job="asg_health",instance="local",command="get"}'
+        values: '10+10x21 0'
+      - series: 'asg_redis_command_duration_seconds_total{job="asg_health",instance="local",command="get"}'
+        values: '1+1x21 0'
+      - series: 'asg_redis_command_calls_total{job="asg_health",instance="local",command="set"}'
+        values: '0+0x22'
+      - series: 'asg_redis_command_duration_seconds_total{job="asg_health",instance="local",command="set"}'
+        values: '0+0x22'
+      - series: 'asg_redis_commands_total{job="asg_health",instance="local"}'
+        values: '1000+30x22'
+      - series: 'asg_redis_error_replies_total{job="asg_health",instance="local"}'
+        values: '100+15x22'
+      - series: 'asg_redis_oom_replies_total{job="asg_health",instance="local"}'
+        values: '0+0x22'
+      - series: 'asg_redis_rejected_connections_total{job="asg_health",instance="local"}'
+        values: '0+0x22'
+    promql_expr_test:
+      - expr: round(asg:redis:memory_percent, 0.000001)
+        eval_time: 15s
+        exp_samples:
+          - labels: '{job="asg_health",instance="local"}'
+            value: 80
+      - expr: round(asg:redis:memory_percent, 0.000001)
+        eval_time: 30s
+        exp_samples: []
+      - expr: round(asg:redis:connected_clients, 0.000001)
+        eval_time: 45s
+        exp_samples:
+          - labels: '{job="asg_health",instance="local"}'
+            value: 4
+      - expr: round(asg:redis:command_mean_seconds, 0.000001)
+        eval_time: 15s
+        exp_samples: []
+      - expr: round(asg:redis:command_mean_seconds, 0.000001)
+        eval_time: 300s
+        exp_samples:
+          - labels: '{job="asg_health",instance="local",command="get"}'
+            value: 0.1
+      - expr: round(asg:redis:command_mean_seconds, 0.000001)
+        eval_time: 330s
+        exp_samples: []
+      - expr: round(asg:redis:commands_per_second, 0.000001)
+        eval_time: 300s
+        exp_samples:
+          - labels: '{job="asg_health",instance="local"}'
+            value: 2
+      - expr: round(asg:redis:error_replies_per_second, 0.000001)
+        eval_time: 300s
+        exp_samples:
+          - labels: '{job="asg_health",instance="local"}'
+            value: 1
+      - expr: round(asg:redis:oom_replies_per_second, 0.000001)
+        eval_time: 300s
+        exp_samples:
+          - labels: '{job="asg_health",instance="local"}'
+            value: 0
+      - expr: round(asg:redis:rejected_connections_per_second, 0.000001)
+        eval_time: 300s
+        exp_samples:
+          - labels: '{job="asg_health",instance="local"}'
+            value: 0
+      - expr: asg:redis:commands_per_second
+        eval_time: 60s
+        exp_samples: []
+  - interval: 15s
+    input_series:
+      - series: 'up{job="asg_health",instance="local"}'
+        values: '1+0x8 0 1'
+      - series: 'node_textfile_scrape_error{job="asg_health",instance="local"}'
+        values: '0+0x9 1'
+      - series: 'asg_redis_checked_timestamp_seconds{job="asg_health",instance="local"}'
+        values: '0 15 15 15 15 15 15 15 15 135 150'
+      - series: 'asg_redis_info_success{job="asg_health",instance="local"}'
+        values: '0 1+0x9'
+      - series: 'asg_redis_connected_clients{job="asg_health",instance="local"}'
+        values: '4+0x10'
+      - series: 'asg_redis_uptime_seconds{job="asg_health",instance="local"}'
+        values: '100+15x10'
+    promql_expr_test:
+      - expr: round(asg:redis:info_success, 0.000001)
+        eval_time: 0s
+        exp_samples:
+          - labels: '{job="asg_health",instance="local"}'
+            value: 0
+      - expr: round(asg:redis:connected_clients, 0.000001)
+        eval_time: 0s
+        exp_samples: []
+      - expr: round(asg:redis:connected_clients, 0.000001)
+        eval_time: 15s
+        exp_samples:
+          - labels: '{job="asg_health",instance="local"}'
+            value: 4
+      - expr: round(asg:redis:connected_clients, 0.000001)
+        eval_time: 120s
+        exp_samples: []
+      - expr: round(asg:redis:info_success, 0.000001)
+        eval_time: 135s
+        exp_samples: []
+      - expr: round(asg:redis:info_success, 0.000001)
+        eval_time: 150s
+        exp_samples: []
+  # Five distinct observations cannot support a five-minute rate at 30s cadence.
+  - interval: 15s
+    input_series:
+      - series: 'up{job="asg_health",instance="local"}'
+        values: '1+0x20'
+      - series: 'node_textfile_scrape_error{job="asg_health",instance="local"}'
+        values: '0+0x20'
+      - series: 'asg_redis_checked_timestamp_seconds{job="asg_health",instance="local"}'
+        values: '0+0x4 75+0x4 150+0x4 225+0x4 300'
+      - series: 'asg_redis_info_success{job="asg_health",instance="local"}'
+        values: '1+0x20'
+      - series: 'asg_redis_uptime_seconds{job="asg_health",instance="local"}'
+        values: '600+15x20'
+      - series: 'asg_redis_commands_total{job="asg_health",instance="local"}'
+        values: '1000+30x20'
+    promql_expr_test:
+      - expr: asg:redis:commands_per_second
+        eval_time: 300s
+        exp_samples: []

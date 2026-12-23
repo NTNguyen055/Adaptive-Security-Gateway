@@ -173,6 +173,8 @@ Các ô 03.4–03.9 là bộ lọc reason trên cùng tập can thiệp của 01
 
 **P1.2.2 · Node Exporter và Container Monitoring** · Đã bổ sung [unit, collector và truy vấn 05.2–05.7](../../monitoring/health/README.md) ở local. Sáu container dùng chung lượt inspect P1.2.1, giữ năm trạng thái dịch vụ. Chưa bật trên EC2. Cần xác minh cgroup v2, ens5, root, giới hạn và chi phí thu thập trên host thực trước nghiệm thu.
 
+**P1.2.3 · Redis Exporter** · Đã thử [Redis INFO qua textfile](../../monitoring/health/README.md) cho 05.8 ở local. Đề xuất bảng với đơn vị riêng cho memory pressure, connections và GET/SET latency. Dùng throughput và lỗi làm chẩn đoán. Chưa bật lịch trên EC2, cần đo chi phí và kiểm tra quyền trước khi triển khai.
+
 <a id="p11-validation"></a>
 ## P1.1 · Đối soát sau triển khai
 

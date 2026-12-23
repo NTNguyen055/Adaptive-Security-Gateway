@@ -1,11 +1,12 @@
-# P1.2.1–P1.2.2 · Website, Service Health và tài nguyên
+# P1.2.1–P1.2.3 · Website, Service Health, tài nguyên và Redis
 
-Hai chương trình chạy theo lịch bằng cùng [collect.py](collect.py) trên hai máy Linux độc lập. Mỗi lần chạy ghi đè nguyên tử một file Prometheus textfile. Chưa kích hoạt trên production. Xem [khảo sát nguồn](../../docs/observability/P1_2_PRODUCTION_BASELINE.md).
+Ba lịch chạy dùng chung [collect.py](collect.py) trên hai máy Linux độc lập. Mỗi lần chạy ghi đè nguyên tử một file Prometheus textfile. Chưa kích hoạt trên production. Xem [khảo sát nguồn](../../docs/observability/P1_2_PRODUCTION_BASELINE.md).
 
 | Vị trí | Timer | File | Dữ liệu |
 |---|---|---|---|
 | Máy giám sát bên ngoài EC2 | asg-health@website.timer, 60 giây | asg_website.prom | GET HTTPS trang chủ, xác minh TLS, 200, HTML tối đa 512 KiB và title Doctor Appointment System. Không theo redirect |
 | Host Docker ASG | asg-health@services.timer, 15 giây | asg_services.prom | Một lần Docker inspect cho 6 container, đọc cgroup v2 và một GET /health tới ML khi Docker báo healthy |
+| Host Docker ASG | asg-health@redis.timer, 30 giây | asg_redis.prom | Một lệnh Redis INFO chọn 6 section, không lấy key |
 
 **Ảnh hưởng** · Không thay đổi Gateway, Compose, ML hoặc [Prometheus của benchmark](../../prometheus/prometheus.yml). [Benchmark](../../tests/benchmark/harness/monitoring_contract.py) yêu cầu đúng một target. Máy probe phát sinh tối đa khoảng 1.440 GET / mỗi ngày ở nhịp mặc định. Gateway vẫn xử lý như request bình thường, có thể tính vào traffic, rate limit và ML. Không miễn kiểm tra theo User-Agent. Chưa bật khi đo baseline hoặc chạy ASG-Benchmark. Chọn tần suất theo lưu lượng thực và ghi lại giờ bật. Probe không đăng nhập, không thực hiện đặt lịch.
 
@@ -85,16 +86,50 @@ Cần 5 collector thành công, textfile error bằng 0, network có ens5, disk 
 
 Ghép giới hạn asg_container_cpu_limit_cores và asg_container_memory_limit_bytes với `and on(job,instance,service) asg:container:fresh`. Khi resources_available bằng 1 và quota vắng, hiển thị No limit cho cgroup đó. Khi không đọc được mẫu thì Unknown. Các gauge started_timestamp_seconds, created_timestamp_seconds và oom_killed có cùng tiền tố asg_container_ và cần cùng điều kiện freshness. Phân biệt container được thay mới với start lại cùng container. RestartCount có thể reset. Không dùng increase cho gauge này. Không suy ra CD từ recreate, cần dấu phát hành riêng. Các lần restart giữa hai mẫu có thể không quan sát hết.
 
+## P1.2.3 · Redis Performance (05.8)
+
+Exporter dùng định dạng textfile của Node Exporter. Cài thêm [redis.rules.yml](redis.rules.yml) cạnh hai file rules hiện có khi cập nhật cấu hình Prometheus riêng. Không thêm scrape target, volume, cổng, image chạy nền hay thay đổi cấu hình Redis. Redis PING của 05.1 và cache check của Django vẫn giữ nguyên.
+
+Trên host thử đã cài phần services và Node Exporter, dùng bản collect.py từ cùng commit. Chạy từ thư mục này. Không chạy trên máy probe hoặc máy benchmark.
+
+```sh
+install -m 0644 collect.py /opt/asg-health/collect.py
+install -m 0644 asg-health@redis.timer /etc/systemd/system/
+install -D -m 0644 asg-health@redis.service.d/docker.conf /etc/systemd/system/asg-health@redis.service.d/docker.conf
+systemctl daemon-reload
+systemctl start asg-health@redis.service
+cat /var/lib/asg-health/asg_redis.prom
+curl -fsS http://127.0.0.1:9100/metrics | grep -E '^(node_textfile_scrape_error|asg_redis_)'
+```
+
+Đối chiếu INFO với cùng mốc thời gian trước khi bật lịch bằng `systemctl enable --now asg-health@redis.timer`. Unit dùng nhóm docker như collector services. Quyền này rộng trên host, cần giới hạn quyền sửa script và unit cho root. Lệnh trong container chạy với user redis, cố định docapp_redis, chỉ gọi `redis-cli --raw INFO server clients memory stats commandstats errorstats`. Yêu cầu Redis 7 hỗ trợ nhiều section và quyền INFO trên kết nối nội bộ sẵn có. Không truyền thông tin đăng nhập, không tự đổi ACL hay retry nếu bị từ chối. Mỗi lượt có một kết nối và một INFO, làm tăng tổng command và có thể xuất hiện trong số client. Cần đo CPU, RAM và latency khi bật lịch, đặc biệt vì redis-cli chạy trong cùng cgroup Redis.
+
+| Mục đích | Nguồn cho Grafana |
+|---|---|
+| Memory pressure | `asg:redis:memory_percent` bằng phần used_memory sau khi trừ mem_not_counted_for_evict chia maxmemory. Không dùng RSS hay giới hạn container làm mẫu số. Khi maxmemory bằng 0 hiển thị No limit nếu INFO thành công |
+| Connections | `asg:redis:connected_clients`, kèm blocked_clients và rejected_connections_per_second khi điều tra |
+| Command latency | `asg:redis:command_mean_seconds` theo get/set. Chia chênh lệch tổng thời gian xử lý cho chênh lệch số lần gọi. Đây là trung bình phía Redis, không bao gồm mạng. Không có lệnh thì không có latency |
+| Throughput | `asg:redis:commands_per_second` gồm cả giám sát, không suy ra số request web |
+| Write pressure | `asg:redis:error_replies_per_second` và `asg:redis:oom_replies_per_second`. OOM là tập con, không cộng hai số. Khi noeviction, evicted_keys bằng 0 vẫn có thể gặp lỗi ghi |
+
+Ưu tiên trình bày 05.8 theo bảng có đơn vị từng cột. Khi dùng metric thô, lọc theo `and on(job,instance) (asg:redis:info_success == 1)`. INFO thành công cho 1, lỗi đọc cho 0, thiếu dữ liệu hoặc quá 90 giây cho Unknown. Không kết luận Redis dừng từ lỗi exporter. Chỉ xuất nhãn command cố định get/set. Không xuất INFO thô, key, địa chỉ client hoặc chuỗi lỗi.
+
+Prometheus đọc file mỗi 15 giây, Redis được đo mỗi 30 giây. Tốc độ dùng chênh lệch counter chia số giây thực giữa hai quan sát cách nhau khoảng 5 phút (240–360 giây). Yêu cầu ít nhất 8 lần thay đổi timestamp trong cửa sổ, không có mẫu INFO lỗi, Redis đã chạy ít nhất 300 giây và không phát hiện reset. Chờ đủ lịch sử trước khi đọc tốc độ. Không điền 0 thay cho dữ liệu thiếu.
+
+Để quay lui riêng Redis, tắt `asg-health@redis.timer`, dừng `asg-health@redis.service`, chuyển asg_redis.prom ra ngoài thư mục textfile và khôi phục config Prometheus riêng trước đó. Giữ nguyên lịch services, Node Exporter, Prometheus Gateway và dữ liệu Redis.
+
 ## Kiểm thử và quay lui
 
 ```sh
 python3 -B -m unittest discover -s . -p 'test_*.py'
 promtool check config prometheus.yml
-promtool test rules health.test.yml resources.test.yml
+promtool test rules health.test.yml resources.test.yml redis.test.yml
 # Optional, with local python:3.12-slim and pinned Node Exporter image
 python3 -B check_resources.py
+# Optional, with the Redis image pinned in Compose and prom/prometheus:v3.4.2
+python3 -B check_redis.py
 ```
 
-Smoke test kiểm tra Docker có và không có healthcheck, parse textfile bằng Node Exporter thật với dữ liệu tài nguyên giả lập. Chạy riêng trên máy thử, không kiểm tra layout EC2. Quay lui P1.2.2 bằng cách khôi phục config Prometheus riêng và collector trước đó. Dừng unit asg-node-exporter chỉ khi không còn nguồn dùng chung textfile. Nếu dừng nguồn thu, cả health và tài nguyên phải về Unknown.
+Smoke test tài nguyên kiểm tra Docker có và không có healthcheck, parse textfile bằng Node Exporter thật với dữ liệu tài nguyên giả lập. Smoke test Redis tạo container tạm không mạng, dữ liệu trong tmpfs, đối chiếu commandstats trước và sau khi xuất metric rồi kiểm tra bằng promtool. Chạy riêng trên máy thử, không kiểm tra layout EC2. Quay lui P1.2.2 bằng cách khôi phục config Prometheus riêng và collector trước đó. Dừng unit asg-node-exporter chỉ khi không còn nguồn dùng chung textfile. Nếu dừng nguồn thu, cả health và tài nguyên phải về Unknown.
 
 Trên máy thử, so thời điểm health với Docker, dừng timer riêng và xác nhận mất dữ liệu chuyển Unknown. Kiểm tra dữ liệu máy ngoài còn truy cập được khi ngắt nguồn nội bộ. Quay lui bằng `systemctl disable --now "asg-health@$role.timer"`, dừng unit đang chạy, tách rule và nguồn thử khỏi Grafana, giữ TSDB phục vụ đối soát. Không dừng Prometheus Gateway.
