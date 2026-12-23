@@ -167,7 +167,7 @@ Các ô 03.4–03.9 là bộ lọc reason trên cùng tập can thiệp của 01
 | Trình duyệt và hồi quy | Kiểm tra 1366×768, 1920×1080, link thời gian, tên tiếng Anh, UID/ID, dashboard provisioning. Chạy generator --check, promtool, suite Gateway và benchmark offline |
 | Chi phí | So sánh CPU, RAM, series, samples/scrape, scrape duration, dung lượng dữ liệu/ngày, thời gian truy vấn và latency ứng dụng ở tải tương đương. Không suy rộng từ snapshot |
 
-**Bàn giao P1.1** · Chốt nguồn bên ngoài, quyền, chi phí và thời hạn lưu trong P1.2 trước khi thay đổi hạ tầng. Các hạng mục chuyên sâu về độ chính xác model, rule/ML agreement và traffic theo route nằm ngoài 46 panel chính.
+**P1.2 · Khảo sát** · [Kết quả production và đề xuất nguồn](P1_2_PRODUCTION_BASELINE.md). Đã xác minh nguồn hiện có, chưa kết nối exporter, log hoặc probe định kỳ. Cần đo chi phí, kiểm thử mất nguồn và chốt quyền, thời hạn lưu trước khi triển khai. Các hạng mục chuyên sâu về độ chính xác model, rule/ML agreement và traffic theo route nằm ngoài 46 panel chính.
 
 <a id="p11-validation"></a>
 ## P1.1 · Đối soát sau triển khai
