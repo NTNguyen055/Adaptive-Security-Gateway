@@ -19,6 +19,8 @@ TITLE = "Doctor Appointment System"
 MODEL = "p3-benign-run-v3"
 CONTAINERS = {"gateway": "openresty_gateway", "django": "docapp_django",
               "redis": "docapp_redis", "ml": "asg_ml_inference"}
+MONITORED = {**CONTAINERS, "prometheus": "prometheus", "grafana": "grafana"}
+CGROUP_ROOT = Path("/sys/fs/cgroup")
 UNKNOWN, FAILED, HEALTHY = -1, 0, 1
 # Allow two missed intervals plus the healthcheck timeout and scheduler jitter.
 MAX_AGE = {"gateway": 60, "django": 90, "redis": 35, "ml": 50}
@@ -34,9 +36,22 @@ HELP = {
     "asg_service_checked_timestamp_seconds": "Unix time of underlying service evidence or zero if missing.",
     "asg_dependency_health": "Application dependency check: healthy 1, failed 0, unknown -1.",
     "asg_dependency_checked_timestamp_seconds": "Unix time of dependency evidence or zero if missing.",
+    "asg_container_present": "Whether Docker returned this expected container.",
+    "asg_container_running": "Whether the current Docker state is running.",
+    "asg_container_created_timestamp_seconds": "Creation time of the current Docker container.",
+    "asg_container_started_timestamp_seconds": "Most recent start time of the current Docker container.",
+    "asg_container_restart_count": "Docker RestartCount for the current container, resettable.",
+    "asg_container_oom_killed": "Current Docker OOMKilled flag.",
+    "asg_container_resources_available": "Whether a complete cgroup v2 sample was read.",
+    "asg_container_cpu_usage_seconds_total": "CPU consumed by the current cgroup in seconds.",
+    "asg_container_cpu_limit_cores": "Configured cgroup CPU quota in cores, absent if unlimited.",
+    "asg_container_memory_working_set_bytes": "Cgroup memory.current less inactive_file in bytes.",
+    "asg_container_memory_limit_bytes": "Configured cgroup memory.max in bytes, absent if unlimited.",
 }
 FORMAT = ('{"name":{{json .Name}},"status":{{json .State.Status}},'
-          '"started":{{json .State.StartedAt}},"health":{{json .State.Health}},'
+          '"id":{{json .Id}},"created":{{json .Created}},"restarts":{{.RestartCount}},'
+          '"oom":{{.State.OOMKilled}},'
+          '"started":{{json .State.StartedAt}},"health":{{json (index .State "Health")}},'
           '"ip":"{{if eq .Name "/asg_ml_inference"}}'
           '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}{{end}}"}')
 
@@ -103,7 +118,7 @@ def inspect_services():
     # Keep valid records even when Docker returns a nonzero exit for a missing container.
     result = subprocess.run(["docker", "--host=unix:///var/run/docker.sock", "inspect",
                              "--type=container", "--format", FORMAT,
-                             *CONTAINERS.values()], timeout=5, stdout=subprocess.PIPE,
+                             *MONITORED.values()], timeout=5, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, check=False)
     rows = {}
     for line in result.stdout.splitlines():
@@ -167,6 +182,66 @@ def ml_ready(address):
         conn.close()
 
 
+def cgroup_sample(container_id):
+    """Read only the two standard Docker cgroup v2 layouts. No host fallback."""
+    if not isinstance(container_id, str) or not re.fullmatch("[a-f0-9]{64}", container_id):
+        raise ValueError("Invalid Docker ID")
+    path = CGROUP_ROOT / "system.slice" / f"docker-{container_id}.scope"
+    if not path.is_dir():
+        path = CGROUP_ROOT / "docker" / container_id
+
+    def read(name):
+        return (path / name).read_text(encoding="ascii").strip()
+
+    def field(name, key):
+        return int(dict(line.split() for line in read(name).splitlines())[key])
+
+    inode = path.stat().st_ino
+    cpu = field("cpu.stat", "usage_usec")
+    memory = int(read("memory.current"))
+    inactive = field("memory.stat", "inactive_file")
+    quota, period = read("cpu.max").split()
+    limit = read("memory.max")
+    if min(cpu, memory, inactive) < 0 or path.stat().st_ino != inode:
+        raise ValueError("Inconsistent cgroup")
+    sample = {"cpu_usage_seconds_total": cpu / 1_000_000,
+              "memory_working_set_bytes": max(0, memory - inactive)}
+    if quota != "max":
+        sample["cpu_limit_cores"] = int(quota) / int(period)
+    if limit != "max":
+        sample["memory_limit_bytes"] = int(limit)
+    return sample
+
+
+def container_metrics(rows):
+    for service, name in MONITORED.items():
+        row = rows.get(name)
+        values = {"present": int(bool(row)), "resources_available": 0}
+        if row:
+            running = row.get("status") == "running"
+            values["running"] = int(running)
+            for key, metric in (("created", "created_timestamp_seconds"),
+                                ("started", "started_timestamp_seconds")):
+                try:
+                    stamp = epoch(row[key])
+                    if stamp > 0:
+                        values[metric] = stamp
+                except (KeyError, ValueError, TypeError, OverflowError, OSError):
+                    pass
+            if type(row.get("restarts")) is int and row["restarts"] >= 0:
+                values["restart_count"] = row["restarts"]
+            if isinstance(row.get("oom"), bool):
+                values["oom_killed"] = int(row["oom"])
+            if running:
+                try:
+                    values.update(cgroup_sample(row.get("id")))
+                    values["resources_available"] = 1
+                except (OSError, ValueError, KeyError, ZeroDivisionError, OverflowError):
+                    pass  # Preserve other services and Docker state during restart or collection errors.
+        for key, value in values.items():
+            yield f'asg_container_{key}{{service="{service}"}} {value}'
+
+
 def services():
     try:
         rows = inspect_services()
@@ -203,6 +278,7 @@ def services():
         prefix = "asg_dependency" if name == "cache" else "asg_service"
         lines.append(f'{prefix}_health{{service="{name}"}} {state}')
         lines.append(f'{prefix}_checked_timestamp_seconds{{service="{name}"}} {int(stamp)}')
+    lines.extend(container_metrics(rows))
     return lines
 
 
@@ -213,7 +289,8 @@ def exposition(lines):
         groups.setdefault(key, []).append(line)
     for key, group in groups.items():
         yield f"# HELP {key} {HELP[key]}"
-        yield f"# TYPE {key} gauge"
+        kind = "counter" if key.endswith("_total") else "gauge"
+        yield f"# TYPE {key} {kind}"
         yield from group
 
 

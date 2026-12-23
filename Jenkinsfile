@@ -164,7 +164,7 @@ pipeline {
                     }
 
                     python3 -B grafana/generate.py --check
-                    python3 -B -m unittest discover -s monitoring/health -p 'test_collect.py'
+                    python3 -B -m unittest discover -s monitoring/health -p 'test_*.py'
 
                     # 5. Risk Configuration Preflight
                     python3 -m unittest discover \

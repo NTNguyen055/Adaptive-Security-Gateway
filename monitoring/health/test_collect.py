@@ -134,7 +134,7 @@ class Services(unittest.TestCase):
             args = run.call_args.args[0]
             self.assertIn("inspect", args)
             self.assertNotIn(".Config", c.FORMAT)
-            self.assertEqual(args[-4:], list(c.CONTAINERS.values()))
+            self.assertEqual(args[-6:], list(c.MONITORED.values()))
 
     def test_ml_only_reads_health_and_checks_version(self):
         with patch.object(c, "HTTPConnection") as client:

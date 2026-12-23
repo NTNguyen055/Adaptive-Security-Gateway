@@ -1,11 +1,11 @@
-# P1.2.1 · Website Availability và Service Health
+# P1.2.1–P1.2.2 · Website, Service Health và tài nguyên
 
 Hai chương trình chạy theo lịch bằng cùng [collect.py](collect.py) trên hai máy Linux độc lập. Mỗi lần chạy ghi đè nguyên tử một file Prometheus textfile. Chưa kích hoạt trên production. Xem [khảo sát nguồn](../../docs/observability/P1_2_PRODUCTION_BASELINE.md).
 
 | Vị trí | Timer | File | Dữ liệu |
 |---|---|---|---|
 | Máy giám sát bên ngoài EC2 | asg-health@website.timer, 60 giây | asg_website.prom | GET HTTPS trang chủ, xác minh TLS, 200, HTML tối đa 512 KiB và title Doctor Appointment System. Không theo redirect |
-| Host Docker ASG | asg-health@services.timer, 15 giây | asg_services.prom | Docker inspect bốn container hiện có và một GET /health tới ML khi Docker báo healthy |
+| Host Docker ASG | asg-health@services.timer, 15 giây | asg_services.prom | Một lần Docker inspect cho 6 container, đọc cgroup v2 và một GET /health tới ML khi Docker báo healthy |
 
 **Ảnh hưởng** · Không thay đổi Gateway, Compose, ML hoặc [Prometheus của benchmark](../../prometheus/prometheus.yml). [Benchmark](../../tests/benchmark/harness/monitoring_contract.py) yêu cầu đúng một target. Máy probe phát sinh tối đa khoảng 1.440 GET / mỗi ngày ở nhịp mặc định. Gateway vẫn xử lý như request bình thường, có thể tính vào traffic, rate limit và ML. Không miễn kiểm tra theo User-Agent. Chưa bật khi đo baseline hoặc chạy ASG-Benchmark. Chọn tần suất theo lưu lượng thực và ghi lại giờ bật. Probe không đăng nhập, không thực hiện đặt lịch.
 
@@ -57,12 +57,44 @@ Dùng Instant tại cuối khoảng chọn. Không dùng last non-null kéo dài
 
 Mốc Docker tối đa theo service là Gateway 60s, Django 90s, Redis 35s, ML 50s. Bỏ health log trước lần start mới nhất hoặc từ tương lai. Docker đang starting hoặc thiếu container cho Unknown. Container đã dừng cho Failed. Kết quả check gần nhất thất bại có thể báo Failed trước khi Docker hết số lần retry. Các rule bỏ mẫu khi thu thập services quá 45s, website quá 150s, scrape lỗi hoặc lỗi đọc textfile. Timeout systemd 15s bảo vệ trường hợp trình thu bị treo. Nếu không hoàn thành, file cũ sẽ hết hạn.
 
+## P1.2.2 · Host và container trên máy ASG
+
+[Unit Node Exporter](asg-node-exporter.service) chạy bằng tài khoản tạm không có quyền Docker. Chỉ bật CPU, meminfo, filesystem, netdev và textfile trên loopback. Chạy trên host Linux để quan sát đúng máy chủ. Không dùng unit này trên máy probe ngoài. Giữ chu kỳ scrape 15 giây hiện có của job asg_health để dùng chung với health và có bốn mẫu mỗi phút. Không thêm target vào Prometheus Gateway.
+
+Trước khi bật trên máy thử, xác minh `ip route show default`, `df -h / /var/lib/docker` và `stat -fc %T /sys/fs/cgroup`. Theo [khảo sát](../../docs/observability/P1_2_PRODUCTION_BASELINE.md), ens5 là interface chính, Docker và root cùng filesystem. Nếu layout khác, điều chỉnh cả bộ lọc unit và rules. Chỉ dùng một instance Node Exporter trên cổng 9100. Cài binary Linux phù hợp kiến trúc và đã kiểm tra nguồn tại /usr/local/bin/node_exporter. Phiên bản đã thử là 1.9.1, digest image ghi trong [smoke test](check_resources.py).
+
+```sh
+# On the isolated Linux test host with the services collector already prepared
+install -m 0644 asg-node-exporter.service /etc/systemd/system/
+systemd-analyze verify /etc/systemd/system/asg-node-exporter.service
+systemctl daemon-reload
+systemctl start asg-node-exporter.service
+curl -fsS http://127.0.0.1:9100/metrics | grep -E '^(node_scrape_collector_success|node_textfile_scrape_error|asg_container_resources_available|node_network_receive_bytes_total|node_filesystem_avail_bytes)'
+```
+
+Cần 5 collector thành công, textfile error bằng 0, network có ens5, disk có root và 6 mẫu resources_available bằng 1 khi cả 6 container chạy. Cài cả health.rules.yml và [resources.rules.yml](resources.rules.yml) cạnh prometheus.yml của nguồn riêng. Đối soát sau khi có ít nhất một phút dữ liệu. Chỉ bật khởi động cùng máy sau khi đo chi phí và kiểm tra mất target. Đường đọc cgroup hỗ trợ system.slice/docker-ID.scope và docker/ID. Khi thiếu quyền, cgroup v1, đường dẫn khác hoặc container dừng, giữ metadata có thể xác minh và bỏ số liệu tài nguyên. Không lấy tài nguyên host thay thế. Không dùng ID, PID hoặc image làm label.
+
+| Panel | Nguồn và cách đọc |
+|---|---|
+| 05.2 CPU Utilization | `asg:host:cpu_percent` tính 100 × (1 − trung bình tốc độ idle theo core), cửa sổ 1 phút |
+| 05.3 Memory Utilization | `asg:host:memory_percent` dùng MemAvailable/MemTotal, lấy GiB còn lại từ node_memory_MemAvailable_bytes |
+| 05.4 Disk Usage | `asg:host:disk_used_percent` theo phần không khả dụng với user thường, kể cả block dành riêng. Lấy GiB còn lại từ node_filesystem_avail_bytes trên / |
+| 05.5 Network Traffic | `asg:host:receive_bytes_per_second`, `asg:host:transmit_bytes_per_second` chỉ ens5 |
+| 05.6 Container Resource Usage | `asg:container:cpu_cores`, `asg:container:memory_working_set_bytes` theo service. 1 core tương ứng 100% trong docker stats. Working set bằng memory.current trừ inactive_file, tối thiểu 0 |
+| 05.7 Container Restarts | `asg:container:restart_count` là RestartCount của container hiện tại. `asg:container:recreations_5m` đếm thay đổi thời điểm tạo quan sát được trong 5 phút. Không cộng hai số này |
+
+Ghép giới hạn asg_container_cpu_limit_cores và asg_container_memory_limit_bytes với `and on(job,instance,service) asg:container:fresh`. Khi resources_available bằng 1 và quota vắng, hiển thị No limit cho cgroup đó. Khi không đọc được mẫu thì Unknown. Các gauge started_timestamp_seconds, created_timestamp_seconds và oom_killed có cùng tiền tố asg_container_ và cần cùng điều kiện freshness. Phân biệt container được thay mới với start lại cùng container. RestartCount có thể reset. Không dùng increase cho gauge này. Không suy ra CD từ recreate, cần dấu phát hành riêng. Các lần restart giữa hai mẫu có thể không quan sát hết.
+
 ## Kiểm thử và quay lui
 
 ```sh
-python3 -B -m unittest discover -s . -p test_collect.py
+python3 -B -m unittest discover -s . -p 'test_*.py'
 promtool check config prometheus.yml
-promtool test rules health.test.yml
+promtool test rules health.test.yml resources.test.yml
+# Optional, with local python:3.12-slim and pinned Node Exporter image
+python3 -B check_resources.py
 ```
+
+Smoke test kiểm tra Docker có và không có healthcheck, parse textfile bằng Node Exporter thật với dữ liệu tài nguyên giả lập. Chạy riêng trên máy thử, không kiểm tra layout EC2. Quay lui P1.2.2 bằng cách khôi phục config Prometheus riêng và collector trước đó. Dừng unit asg-node-exporter chỉ khi không còn nguồn dùng chung textfile. Nếu dừng nguồn thu, cả health và tài nguyên phải về Unknown.
 
 Trên máy thử, so thời điểm health với Docker, dừng timer riêng và xác nhận mất dữ liệu chuyển Unknown. Kiểm tra dữ liệu máy ngoài còn truy cập được khi ngắt nguồn nội bộ. Quay lui bằng `systemctl disable --now "asg-health@$role.timer"`, dừng unit đang chạy, tách rule và nguồn thử khỏi Grafana, giữ TSDB phục vụ đối soát. Không dừng Prometheus Gateway.

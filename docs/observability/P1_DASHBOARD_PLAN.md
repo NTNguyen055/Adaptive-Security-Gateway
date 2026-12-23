@@ -171,6 +171,8 @@ Các ô 03.4–03.9 là bộ lọc reason trên cùng tập can thiệp của 01
 
 **P1.2.1 · Website Availability và Service Health** · [Collector, lịch chạy và truy vấn](../../monitoring/health/README.md) cho 01.1, 01.2, 04.1 và 05.1 đã kiểm thử local. Tách nguồn khỏi Prometheus một target của ASG-Benchmark. Cần Node Exporter textfile P1.2.2, máy probe độc lập và nghiệm thu trước khi bật. Chưa thay đổi production.
 
+**P1.2.2 · Node Exporter và Container Monitoring** · Đã bổ sung [unit, collector và truy vấn 05.2–05.7](../../monitoring/health/README.md) ở local. Sáu container dùng chung lượt inspect P1.2.1, giữ năm trạng thái dịch vụ. Chưa bật trên EC2. Cần xác minh cgroup v2, ens5, root, giới hạn và chi phí thu thập trên host thực trước nghiệm thu.
+
 <a id="p11-validation"></a>
 ## P1.1 · Đối soát sau triển khai
 

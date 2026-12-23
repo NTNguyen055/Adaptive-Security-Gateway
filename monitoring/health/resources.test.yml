@@ -1,0 +1,120 @@
+rule_files: [resources.rules.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="asg_health",instance="test"}'
+        values: '1+0x7 0'
+      - series: 'node_scrape_collector_success{job="asg_health",instance="test",collector="cpu"}'
+        values: '1+0x7'
+      - series: 'node_cpu_seconds_total{job="asg_health",instance="test",mode="idle",cpu="0"}'
+        values: '0+15x7'
+      - series: 'node_cpu_seconds_total{job="asg_health",instance="test",mode="idle",cpu="1"}'
+        values: '0+0x7'
+      - series: 'node_memory_MemAvailable_bytes{job="asg_health",instance="test"}'
+        values: '25+0x7'
+      - series: 'node_memory_MemTotal_bytes{job="asg_health",instance="test"}'
+        values: '100+0x7'
+      - series: 'node_filesystem_avail_bytes{job="asg_health",instance="test",mountpoint="/"}'
+        values: '40+0x7'
+      - series: 'node_filesystem_size_bytes{job="asg_health",instance="test",mountpoint="/"}'
+        values: '100+0x7'
+      - series: 'node_network_receive_bytes_total{job="asg_health",instance="test",device="ens5"}'
+        values: '0+150x7'
+      - series: 'node_network_receive_bytes_total{job="asg_health",instance="test",device="docker0"}'
+        values: '0+1500x7'
+      - series: 'node_network_transmit_bytes_total{job="asg_health",instance="test",device="ens5"}'
+        values: '0+30x7'
+      - series: 'node_textfile_scrape_error{job="asg_health",instance="test"}'
+        values: '0+0x7'
+      - series: 'asg_services_collected_timestamp_seconds{job="asg_health",instance="test"}'
+        values: '0+15x3 45+0x4'
+      - series: 'asg_container_present{job="asg_health",instance="test",service="django"}'
+        values: '1+0x7'
+      - series: 'asg_container_resources_available{job="asg_health",instance="test",service="django"}'
+        values: '1+0x7'
+      - series: 'asg_container_cpu_usage_seconds_total{job="asg_health",instance="test",service="django"}'
+        values: '0+7.5x4 0 2 1 2'
+      - series: 'asg_container_memory_working_set_bytes{job="asg_health",instance="test",service="django"}'
+        values: '8192+0x7'
+      - series: 'asg_container_restart_count{job="asg_health",instance="test",service="django"}'
+        values: '0+0x4 1 0 0 0'
+      - series: 'asg_container_started_timestamp_seconds{job="asg_health",instance="test",service="django"}'
+        values: '1+0x4 75 90 90 90'
+      - series: 'asg_container_created_timestamp_seconds{job="asg_health",instance="test",service="django"}'
+        values: '1+0x5 90 90 90'
+    promql_expr_test:
+      - expr: asg:host:cpu_percent
+        eval_time: 60s
+        exp_samples:
+          - labels: 'asg:host:cpu_percent{job="asg_health",instance="test"}'
+            value: 50
+      - expr: asg:host:memory_percent
+        eval_time: 60s
+        exp_samples:
+          - labels: 'asg:host:memory_percent{job="asg_health",instance="test"}'
+            value: 75
+      - expr: asg:host:disk_used_percent
+        eval_time: 60s
+        exp_samples:
+          - labels: 'asg:host:disk_used_percent{job="asg_health",instance="test",mountpoint="/"}'
+            value: 60
+      # Round only in test comparisons to absorb floating point error in rate().
+      - expr: round(asg:host:receive_bytes_per_second, 0.000001)
+        eval_time: 60s
+        exp_samples:
+          - labels: '{job="asg_health",instance="test",device="ens5"}'
+            value: 10
+      - expr: round(asg:host:transmit_bytes_per_second, 0.000001)
+        eval_time: 60s
+        exp_samples:
+          - labels: '{job="asg_health",instance="test",device="ens5"}'
+            value: 2
+      - expr: asg:host:cpu_percent
+        eval_time: 120s
+        exp_samples: []
+      - expr: round(asg:container:cpu_cores, 0.000001)
+        eval_time: 60s
+        exp_samples:
+          - labels: '{job="asg_health",instance="test",service="django"}'
+            value: 0.5
+      - expr: asg:container:memory_working_set_bytes
+        eval_time: 60s
+        exp_samples:
+          - labels: 'asg:container:memory_working_set_bytes{job="asg_health",instance="test",service="django"}'
+            value: 8192
+      - expr: asg:container:cpu_cores
+        eval_time: 75s
+        exp_samples: []
+      - expr: asg:container:restart_count
+        eval_time: 75s
+        exp_samples:
+          - labels: 'asg:container:restart_count{job="asg_health",instance="test",service="django"}'
+            value: 1
+      - expr: asg:container:recreations_5m
+        eval_time: 75s
+        exp_samples:
+          - labels: 'asg:container:recreations_5m{job="asg_health",instance="test",service="django"}'
+            value: 0
+      - expr: asg:container:recreations_5m
+        eval_time: 90s
+        exp_samples:
+          - labels: 'asg:container:recreations_5m{job="asg_health",instance="test",service="django"}'
+            value: 1
+      - expr: asg:container:restart_count
+        eval_time: 90s
+        exp_samples:
+          - labels: 'asg:container:restart_count{job="asg_health",instance="test",service="django"}'
+            value: 0
+      - expr: asg:container:memory_working_set_bytes
+        eval_time: 105s
+        exp_samples: []
+      - expr: asg:host:cpu_percent
+        eval_time: 45s
+        exp_samples: []
+      - expr: asg:host:receive_bytes_per_second
+        eval_time: 45s
+        exp_samples: []
+      - expr: asg:container:cpu_cores
+        eval_time: 45s
+        exp_samples: []
