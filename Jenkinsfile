@@ -247,6 +247,7 @@ pipeline {
                         -t "${GW_IMAGE}:${IMAGE_TAG}" \
                         -f nginx/Dockerfile ./nginx
                     docker build --pull \
+                        --build-arg COMMIT_SHA="${SOURCE_COMMIT}" \
                         -t "${ML_IMAGE}:${IMAGE_TAG}" \
                         -f ml/p4/Dockerfile.prod .
                 '''
@@ -364,7 +365,10 @@ pipeline {
                     printf '%s\\n' "$SOURCE_COMMIT" \
                         > "${FAULT_LAB_EVIDENCE}/source-commit.txt"
 
-                    # Verify that both images belong to this checkout.
+                    # Verify all release images before publishing.
+                    ML_REVISION="$(docker image inspect \
+                        --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' \
+                        "${ML_IMAGE}:${IMAGE_TAG}")"
                     GW_REVISION="$(docker image inspect \
                         --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' \
                         "$GW_REF")"
@@ -373,7 +377,8 @@ pipeline {
                         --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' \
                         "$APP_REF")"
 
-                    if [ "$GW_REVISION" != "$SOURCE_COMMIT" ] || \
+                    if [ "$ML_REVISION" != "$SOURCE_COMMIT" ] || \
+                       [ "$GW_REVISION" != "$SOURCE_COMMIT" ] || \
                        [ "$APP_REVISION" != "$SOURCE_COMMIT" ]; then
 
                         echo 'FAIL: CI image revision mismatch' >&2
@@ -654,6 +659,18 @@ if ! command -v python3 >/dev/null || \
     fail 'Invalid Risk Engine config; deployment rejected'
 fi
 
+# Check Viewer access before touching the database on an existing installation.
+if ! inventory=$(docker ps -a --format '{{.Names}}'); then
+    restore_source || fail 'Source restoration failed'
+    fail 'Cannot inspect current deployment'
+fi
+if grep -Eq '^(docapp_django|openresty_gateway|asg_ml_inference|docapp_redis|grafana|prometheus)$' <<< "$inventory"; then
+    if ! python3 -B monitoring/release/verify.py "$BASE_DIR" --preflight; then
+        restore_source || fail 'Source restoration failed'
+        fail 'Configure a working grafana-viewer.token before migration'
+    fi
+fi
+
 log '[5] Pulling release application image...'
 docker pull "${APP_IMAGE}:${IMAGE_TAG}" || {
     restore_source || fail "Image pull failed and source restoration failed"
@@ -837,28 +854,26 @@ PREV_APP_IMAGE_ID=""
 PREV_GW_IMAGE_ID=""
 PREV_ML_IMAGE_ID=""
 
-if docker image inspect "${APP_IMAGE}:latest" >/dev/null 2>&1 &&
-   docker image inspect "${GW_IMAGE}:latest" >/dev/null 2>&1; then
+running_image() {
+    local id
+    id=$(docker inspect --type=container --format '{{if eq .State.Status "running"}}{{.Image}}{{end}}' "$1") || return 1
+    [[ "$id" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+    echo "$id"
+}
 
+inventory=$(docker ps -a --format '{{.Names}}') || fail 'Cannot inspect Docker inventory'
+if grep -Eq '^(docapp_django|openresty_gateway|asg_ml_inference|docapp_redis|grafana|prometheus)$' <<< "$inventory"; then
+    [ -n "$PREV_COMMIT" ] || fail 'Existing containers without previous checkout'
     BOOTSTRAP=0
-    PREV_APP_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "${APP_IMAGE}:latest")
-    PREV_GW_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "${GW_IMAGE}:latest")
-    # ML is deployed by release tag. Preserve the actual running image, not a mutable registry alias.
-    PREV_ML_IMAGE_ID=$(docker inspect --type=container --format '{{.Image}}' asg_ml_inference) ||
-        fail 'Cannot identify previous ML image for rollback'
+    PREV_APP_IMAGE_ID=$(running_image docapp_django) || fail 'Cannot snapshot running application'
+    PREV_GW_IMAGE_ID=$(running_image openresty_gateway) || fail 'Cannot snapshot running Gateway'
+    PREV_ML_IMAGE_ID=$(running_image asg_ml_inference) || fail 'Cannot snapshot running ML'
+    docker tag "$PREV_APP_IMAGE_ID" "${APP_IMAGE}:rollback"
+    docker tag "$PREV_GW_IMAGE_ID" "${GW_IMAGE}:rollback"
     docker tag "$PREV_ML_IMAGE_ID" "${ML_IMAGE}:rollback"
-
-    docker tag "${APP_IMAGE}:latest" "${APP_IMAGE}:rollback"
-    docker tag "${GW_IMAGE}:latest" "${GW_IMAGE}:rollback"
-
-elif ! docker image inspect "${APP_IMAGE}:latest" >/dev/null 2>&1 &&
-     ! docker image inspect "${GW_IMAGE}:latest" >/dev/null 2>&1; then
-
-    BOOTSTRAP=1
-    log 'BOOTSTRAP deployment: no previous production images.'
-
 else
-    fail "Only one previous production image exists; refusing unsafe deployment."
+    BOOTSTRAP=1
+    log 'BOOTSTRAP deployment: no previous production containers.'
 fi
 
 log '[4] Pulling and validating release images...'
@@ -867,7 +882,7 @@ docker pull "${APP_IMAGE}:${IMAGE_TAG}"
 docker pull "${GW_IMAGE}:${IMAGE_TAG}"
 docker pull "${ML_IMAGE}:${IMAGE_TAG}"
 
-for spec in "${APP_IMAGE}:${IMAGE_TAG}" "${GW_IMAGE}:${IMAGE_TAG}"; do
+for spec in "${APP_IMAGE}:${IMAGE_TAG}" "${GW_IMAGE}:${IMAGE_TAG}" "${ML_IMAGE}:${IMAGE_TAG}"; do
     LABEL_SHA=$(docker image inspect \
         --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
         "$spec")
@@ -882,6 +897,7 @@ export ML_IMAGE_TAG="$IMAGE_TAG"
 
 select_monitoring() {
     COMPOSE_FILES=()
+    VERIFY_ARGS=()
     EVENTS_ENABLED=0
     export ASG_PROFILE_DIR="$BASE_DIR/observability/$1"
     if [ -L "$ASG_PROFILE_DIR.json" ]; then
@@ -889,6 +905,7 @@ select_monitoring() {
     elif [ -f "$ASG_PROFILE_DIR.json" ]; then
         local profile
         profile=$(python3 -B monitoring/release/render_profile.py "$ASG_PROFILE_DIR.json") || return 1
+        VERIFY_ARGS=(--manifest "$ASG_PROFILE_DIR.json")
         COMPOSE_FILES=(-f docker-compose.yml)
         case "$profile" in
             events) COMPOSE_FILES+=(-f monitoring/events/compose.yml); EVENTS_ENABLED=1 ;;
@@ -946,6 +963,12 @@ do_rollback() {
         return 1
     fi
 
+    if [ "$(running_image docapp_django)" != "$PREV_APP_IMAGE_ID" ] ||
+       [ "$(running_image openresty_gateway)" != "$PREV_GW_IMAGE_ID" ] ||
+       [ "$(running_image asg_ml_inference)" != "$PREV_ML_IMAGE_ID" ]; then
+        log 'CRITICAL: Restored container images do not match snapshot.'
+        return 1
+    fi
     log 'Previous release restored.'
 }
 
@@ -958,7 +981,8 @@ fi
 
 git clean -fd -e logs/
 mkdir -p "$APP_DIR/logs/nginx"
-if { [ -n "$PREV_COMMIT" ] && [ -f "$BASE_DIR/observability/$PREV_COMMIT.json" ] &&
+if { [ "$BOOTSTRAP" = 1 ] && [ -f "$BASE_DIR/observability/$SOURCE_COMMIT.json" ]; } ||
+   { [ -n "$PREV_COMMIT" ] && [ -f "$BASE_DIR/observability/$PREV_COMMIT.json" ] &&
      [ ! -f "$BASE_DIR/observability/$SOURCE_COMMIT.json" ]; } ||
    ! select_monitoring "$SOURCE_COMMIT" || ! release_compose config --quiet ||
    { [ "$EVENTS_ENABLED" = 1 ] && ! python3 -B scripts/log_rotation/ec2_logs.py check-deploy; }; then
@@ -1011,7 +1035,7 @@ if [ "$HTTP_OK" -ne 1 ]; then
     fail "Health checks failed: HTTP=$HTTP_CODE HTTPS=$HTTPS_CODE"
 fi
 
-for svc in docapp_django docapp_redis openresty_gateway; do
+for svc in docapp_django docapp_redis openresty_gateway asg_ml_inference prometheus grafana; do
     STATUS=$(docker inspect --format '{{.State.Status}}' "$svc" 2>/dev/null || true)
 
     if [ "$STATUS" != running ]; then
@@ -1020,7 +1044,22 @@ for svc in docapp_django docapp_redis openresty_gateway; do
     fi
 done
 
-log '[8] Updating local production image references...'
+log '[8] Verifying monitoring for the selected profile...'
+verify_monitoring() {
+    local marker
+    if [ "$BOOTSTRAP" = 1 ]; then VERIFY_ARGS+=(--bootstrap); fi
+    if [ "$EVENTS_ENABLED" = 1 ]; then
+        marker=$(release_compose exec -T asg-events python -IB /app/events.py --canary) || return 1
+        VERIFY_ARGS+=(--marker "$marker")
+    fi
+    timeout 150 python3 -B monitoring/release/verify.py "$BASE_DIR" --since "$(date +%s)" "${VERIFY_ARGS[@]}"
+}
+if ! verify_monitoring; then
+    do_rollback || log 'CRITICAL: Rollback incomplete; manual recovery required.'
+    fail 'Monitoring verification failed'
+fi
+
+log '[9] Updating local production image references...'
 
 docker tag "${APP_IMAGE}:${IMAGE_TAG}" "${APP_IMAGE}:latest"
 docker tag "${GW_IMAGE}:${IMAGE_TAG}" "${GW_IMAGE}:latest"

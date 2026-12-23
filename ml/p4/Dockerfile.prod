@@ -18,4 +18,7 @@ COPY ml/p4/models/p3-benign-run-v3 /models/p3-benign-run-v3
 
 EXPOSE 8090
 
+ARG COMMIT_SHA
+LABEL org.opencontainers.image.revision="${COMMIT_SHA}"
+
 CMD ["python", "-m", "ml.p4.app"]

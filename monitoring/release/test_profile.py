@@ -123,6 +123,13 @@ PREV_APP_IMAGE_ID=app PREV_GW_IMAGE_ID=gateway PREV_ML_IMAGE_ID=ml
 COMPOSE_TIMEOUT=10 ENV_PATH=fixture
 log() { :; }
 git() { :; }
+running_image() {
+    case "$1" in
+        docapp_django) echo app ;;
+        openresty_gateway) echo gateway ;;
+        asg_ml_inference) echo ml ;;
+    esac
+}
 docker() {
     case "$1" in
         tag) return 0 ;;
@@ -136,3 +143,80 @@ docker() {
                                     input=fake, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("rollback compose --env-file fixture up", result.stdout)
+            mismatch = fake.replace("asg_ml_inference) echo ml", "asg_ml_inference) echo wrong")
+            self.assertNotEqual(subprocess.run(["bash"], input=mismatch, cwd=base,
+                                capture_output=True, text=True).returncode, 0)
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("bash"), "Linux release fixture")
+    def test_monitoring_failure_rolls_back_before_promotion(self):
+        source = (release.ROOT / "Jenkinsfile").read_text(encoding="utf-8")
+        script = source.split("def deployScript = ", 1)[1].split("'''", 2)[1]
+        section = script[script.index("verify_monitoring()"):script.index("log '[9] Updating")]
+        fixture = """
+set -eu
+BASE_DIR=/fixture BOOTSTRAP=0 EVENTS_ENABLED=1
+VERIFY_ARGS=(--manifest /fixture/test.json)
+log() { :; }
+fail() { exit 1; }
+do_rollback() { echo rollback; }
+release_compose() { [ "$mode" != write ] || return 1; echo 1750000000000000000; }
+timeout() { echo "$*"; [ "$mode" != read ]; }
+""" + section + "\necho promote\n"
+        for mode in ("write", "read", "success"):
+            res = subprocess.run(["bash"], input="mode="+mode+"\n"+fixture, text=True, capture_output=True)
+            if mode == "success":
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertIn("--manifest /fixture/test.json --marker 1750000000000000000", res.stdout)
+                self.assertIn("promote", res.stdout)
+            else:
+                self.assertEqual(res.returncode, 1, res.stderr)
+                self.assertIn("rollback", res.stdout)
+                self.assertNotIn("promote", res.stdout)
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("bash"), "Linux release fixture")
+    def test_running_images_and_revision(self):
+        source = (release.ROOT / "Jenkinsfile").read_text(encoding="utf-8")
+        script = source.split("def deployScript = ", 1)[1].split("'''", 2)[1].replace("\\\n", "")
+        section = script[script.index("running_image()"):script.index("select_monitoring()")]
+        fixture = """
+set -eu
+PREV_COMMIT=old APP_IMAGE=app GW_IMAGE=gateway ML_IMAGE=ml IMAGE_TAG=new SOURCE_COMMIT=abc
+log() { :; }
+fail() { echo "$*" >&2; exit 1; }
+docker() {
+    case "$1" in
+        ps) [ "$mode" != offline ] || return 1
+            if [ "$mode" != empty ]; then echo docapp_django; fi ;;
+        inspect)
+            case "$5" in
+                docapp_django) printf 'sha256:%064d' 1 ;;
+                openresty_gateway) printf 'sha256:%064d' 2 ;;
+                asg_ml_inference) [ "$mode" != partial ] || return 1
+                    if [ "$mode" != stopped ]; then printf 'sha256:%064d' 3; fi ;;
+                *) return 1 ;;
+            esac ;;
+        tag) echo "$2 $3" ;;
+        pull) : ;;
+        image) if [ "$5" = ml:new ] && [ "$mode" = wrong ]; then echo stale; else echo abc; fi ;;
+        *) return 1 ;;
+    esac
+}
+""" + section + '\necho "bootstrap=$BOOTSTRAP"\n'
+        for mode in ("running", "empty", "partial", "stopped", "wrong", "offline"):
+            with self.subTest(mode=mode):
+                res = subprocess.run(["bash"], input="mode="+mode+"\n"+fixture, text=True,
+                                     capture_output=True)
+                if mode == "running":
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                    for n, image in enumerate(("app", "gateway", "ml"), 1):
+                        self.assertIn(f"sha256:{n:064d} {image}:rollback", res.stdout)
+                    self.assertIn("bootstrap=0", res.stdout)
+                elif mode == "empty":
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                    self.assertEqual(res.stdout, "bootstrap=1\n")
+                else:
+                    self.assertNotEqual(res.returncode, 0)
+                    if mode == "wrong":
+                        self.assertIn("Image source label mismatch: ml:new", res.stderr)
+                    else:
+                        self.assertNotIn(":rollback", res.stdout)

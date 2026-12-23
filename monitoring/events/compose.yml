@@ -32,6 +32,14 @@ services:
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     command: ["python", "-IB", "/app/events.py"]
+    tmpfs:
+      - /run/reader:uid=65532,gid=101,mode=0700,size=64k,noexec,nosuid,nodev
+    healthcheck:
+      test: ["CMD", "python", "-IB", "/app/events.py", "--check"]
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
     volumes:
       - ./monitoring/events/events.py:/app/events.py:ro
       - ./logs/nginx:/input:ro

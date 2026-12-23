@@ -1,6 +1,27 @@
-# P1.4 · Production readiness and integration
+# P1.5 · Production readiness and release validation
 
 Nhánh P1 đã kiểm thử bằng Docker cách ly. Không có timer, collector hay overlay nào được tự bật trên EC2 khi tạo nhánh.
+
+## Trước khi merge vào main
+
+Trên EC2 đã chạy Grafana, tạo service account riêng trong tổ chức chứa dashboard ASG với vai trò Viewer, có quyền xem dashboard và truy vấn datasource. Lưu token ở máy deploy, ngoài checkout và ngoài manifest. Không đưa token vào Git, lệnh shell, log Jenkins hay đoạn chat. Với tài khoản deploy và Bash, dùng các lệnh dưới đây cho lần tạo đầu tiên. Dòng nhập token được ẩn.
+
+```bash
+(
+  set -euC
+  umask 077
+  cd /home/ubuntu/appointment-web
+  read -rs -p 'Grafana Viewer token > ' token
+  test -n "$token"
+  printf '%s\n' "$token" > grafana-viewer.token
+)
+```
+
+File phải thuộc tài khoản deploy, mode 0600, không dùng symlink. Kiểm tra trước từ checkout P1 trên host bằng `python3 -B monitoring/release/verify.py /home/ubuntu/appointment-web --preflight`. Trên bản cũ chưa có script, Jenkins thực hiện bước này từ commit release trước migration. Nếu token hết hạn hoặc Grafana không truy cập được, khôi phục quyền Viewer trước khi chạy lại. Bootstrap khi chưa có container chỉ dùng cấu hình cơ sở, kiểm tra Grafana database và Prometheus trực tiếp. Sau bootstrap, tạo token rồi chạy lại lệnh trên bỏ `--preflight` để xác nhận đủ dashboard.
+
+CD lấy ID thực tế của container App, Gateway và ML đang chạy. Trạng thái thiếu một trong ba hoặc Docker không trả về inventory sẽ chặn deploy. Jenkins so sánh OCI revision của cả ba image với SHA release. Sau rollback, ID của từng container phải trùng snapshot. Rollback Compose không hoàn tác database migration hay nới quyền log.
+
+Trước khi cập nhật tag latest, Jenkins đợi tối đa 150 giây cho bước xác minh. Kiểm tra Grafana database, cấu trúc năm dashboard, datasource, Prometheus readiness và scrape Gateway mới qua Grafana. CloudWatch chỉ kiểm tra đăng ký datasource, cần kiểm tra dữ liệu RDS và IAM riêng. Profile health yêu cầu đủ Node, sáu container, năm trạng thái dịch vụ và Redis INFO. Profile website cần một probe định kỳ thành công sau khi bắt đầu xác minh, không phát thêm request. Profile events cần reader hoạt động, Loki ready và đọc lại đúng canary qua Grafana. Canary chỉ chứa mốc thời gian, thuộc stream riêng `asg-release-check`. Lỗi sau kích hoạt dẫn đến rollback kể cả khi nguyên nhân thuộc nguồn giám sát ngoài EC2. Xác nhận lịch collector, DNS, TLS và đồng bộ giờ trước khi bật profile.
 
 ## 1. Hiện trạng và phạm vi thay đổi
 

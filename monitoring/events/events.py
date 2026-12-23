@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import sys
 import time
 
 FILE = "security.v2.json.log"
@@ -55,10 +56,10 @@ def project(line):
                                          action=action, status=status, route_class=route)
 
 
-def push(values, host="asg-loki"):
+def push(values, host="asg-loki", *, stream=STREAM):
     client = HTTPConnection(host, 3100, timeout=4)
     try:
-        body = json.dumps({"streams": [{"stream": STREAM, "values": values}]})
+        body = json.dumps({"streams": [{"stream": stream, "values": values}]})
         client.request("POST", "/loki/api/v1/push", body, {"Content-Type": "application/json"})
         status = client.getresponse().status
         if status != 204:
@@ -170,15 +171,46 @@ class Reader:
         return False
 
 
+HEARTBEAT = Path("/run/reader/ready")
+
+
+def check_reader(host="asg-loki"):
+    if not 0 <= time.time() - HEARTBEAT.stat().st_mtime < 15:
+        raise OSError("Reader stalled")
+    client = HTTPConnection(host, 3100, timeout=3)
+    try:
+        client.request("GET", "/ready")
+        if client.getresponse().status != 200:
+            raise OSError("Loki unavailable")
+    finally:
+        client.close()
+
+
+def canary(host="asg-loki"):
+    check_reader(host)
+    marker = str(time.time_ns())
+    push([[marker, marker]], host, stream={"service_name": "asg-release-check"})
+    return marker
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--check"]:
+        check_reader()
+        sys.exit(0)
+    if sys.argv[1:] == ["--canary"]:
+        print(canary())
+        sys.exit(0)
     reader = Reader(Path("/input"), Path("/state/offset.json"))
     delay = 1
     while True:
         try:
-            if not reader.poll():
+            progressed = reader.poll()
+            HEARTBEAT.touch()
+            if not progressed:
                 time.sleep(2)
             delay = 1
         except (OSError, HTTPException) as exc:
+            HEARTBEAT.unlink(missing_ok=True)
             print("event_delivery_failed", type(exc).__name__, flush=True)
             time.sleep(delay)
             delay = min(delay * 2, 30)

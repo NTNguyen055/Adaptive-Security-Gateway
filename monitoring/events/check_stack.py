@@ -19,6 +19,9 @@ PYTHON = "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba
 
 
 def fixture():
+    sys.path.insert(0, str(HERE.parent / "release"))
+    import verify
+    import events
     base = "http://127.0.0.1:3000"
     for _ in range(60):
         try:
@@ -36,6 +39,14 @@ def fixture():
     dashboards = json.load(urlopen(base + "/api/search?type=dash-db", timeout=5))
     assert len(dashboards) == 5
     print("Verified five provisioned dashboards and five datasource UIDs")
+    events.HEARTBEAT = Path("/tmp/heartbeat")
+    events.HEARTBEAT.touch()
+    marker = events.canary("127.0.0.1")
+    verify.check_events(verify.get, marker)
+    verify.get("/-/ready", port=9090)
+    verify.query(verify.get, "asg-prometheus", verify.gateway(0))
+    verify.check_dashboards(verify.get, ["events", "health", "website"])
+    print("Release checks: dashboard signatures, Prometheus scrape and isolated Loki canary passed")
     rules = json.load(urlopen(base + "/api/prometheus/grafana/api/v1/rules", timeout=5))
     assert readiness(rules)["status"] == "Not configured", rules
     reader = Reader(Path("/tmp"), Path("/tmp/cursor.json"), lambda batch: push(batch, "127.0.0.1"))
@@ -86,6 +97,21 @@ def smoke():
         options[-1] = "container:" + started[0]
         profile = Path(temporary.name) / "profile"
         files = render(dict(health="https://host.invalid", website="https://probe.invalid", events=True))
+        files["datasources/prometheus.yml"] = files["datasources/prometheus.yml"].replace(
+            b"prometheus:9090", b"127.0.0.1:9090")
+        # An isolated Prometheus scrapes itself under the production job/instance labels.
+        prom = Path(temporary.name) / "prom.yml"
+        prom.write_text("""global:
+  scrape_interval: 2s
+scrape_configs:
+  - job_name: adaptive_security_gateway
+    static_configs:
+      - targets: ['127.0.0.1:9090']
+        labels: {instance: 'openresty_gateway:9145'}
+""")
+        image = next(line.split()[1] for line in (HERE.parents[1] / "docker-compose.yml").read_text(
+            encoding="utf-8").splitlines() if "image: prom/prometheus@" in line)
+        started.append(docker(*options, "-d", "-v", f"{prom}:/etc/prometheus/prometheus.yml:ro", image))
         files["datasources/events.yml"] = files["datasources/events.yml"].replace(
             b"asg-loki:3100", b"127.0.0.1:3100")
         publish(profile, files)
@@ -97,8 +123,9 @@ def smoke():
                               "-e", "GF_AUTH_ANONYMOUS_ENABLED=true", "-e", "GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer",
                               "-e", "GF_ANALYTICS_REPORTING_ENABLED=false", "-e", "GF_PLUGINS_PREINSTALL_DISABLED=true",
                               "-e", "AWS_EC2_METADATA_DISABLED=true", GRAFANA))
-        print(docker(*options, "-v", f"{HERE}:/app:ro", PYTHON, "python", "-B",
-                     "/app/check_stack.py", "--fixture", timeout=100))
+        print(docker(*options, "-v", f"{HERE.parent}:/repo/monitoring:ro",
+                     "-v", f"{grafana.parent}:/repo/grafana:ro", PYTHON, "python", "-B",
+                     "/repo/monitoring/events/check_stack.py", "--fixture", timeout=100))
     finally:
         for cid in reversed(started):
             subprocess.run(["docker", "stop", "-t", "2", cid], stdout=subprocess.DEVNULL)
