@@ -1,8 +1,8 @@
 {
   "uid": "asg-security-overview",
   "id": null,
-  "title": "ASG · 01 · Tổng quan Gateway",
-  "version": 2,
+  "title": "ASG · 01 · System Overview",
+  "version": 3,
   "schemaVersion": 41,
   "editable": false,
   "tags": [
@@ -19,45 +19,104 @@
   "links": [
     {
       "type": "link",
-      "title": "03 · Quyết định bảo mật",
-      "url": "/d/asg-rule-based-detections",
+      "title": "02 · Traffic",
+      "url": "/d/asg-traffic-performance?timezone=${__timezone}",
       "keepTime": true,
       "targetBlank": false
     },
     {
       "type": "link",
-      "title": "04 · ML và Adaptive",
-      "url": "/d/asg-ml-adaptive-detections",
+      "title": "03 · Security",
+      "url": "/d/asg-rule-based-detections?timezone=${__timezone}",
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "04 · ML",
+      "url": "/d/asg-ml-adaptive-detections?timezone=${__timezone}",
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "05 · Infrastructure",
+      "url": "/d/asg-infrastructure-services?timezone=${__timezone}",
       "keepTime": true,
       "targetBlank": false
     }
   ],
   "annotations": {
-    "list": []
+    "list": [
+      {
+        "name": "ASG deployments",
+        "type": "tags",
+        "tags": [
+          "asg-deploy"
+        ],
+        "enable": true,
+        "hide": true,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "iconColor": "#8E8E8E"
+      }
+    ]
   },
   "templating": {
     "list": []
   },
   "panels": [
     {
+      "title": "Website Availability",
+      "description": "Public HTTPS /health/ checks Django, database and cache. Homepage rendering and booking flows are not tested.",
       "type": "text",
-      "title": "",
-      "transparent": true,
       "options": {
         "mode": "markdown",
-        "content": "**Traffic ứng dụng gồm cả bot, redirect và tài nguyên tĩnh. Health và metrics được tách riêng.**  \nTổng ước tính theo khoảng đã chọn. Đường biểu diễn dùng cửa sổ 5 phút. No data = thiếu dữ liệu. Sự kiện trước mẫu đầu có thể bị bỏ sót."
+        "content": "Not configured"
       },
       "id": 1,
       "gridPos": {
         "x": 0,
-        "w": 24,
+        "w": 8,
         "y": 0,
         "h": 3
-      }
+      },
+      "links": [
+        {
+          "title": "Open 05.1 · Infrastructure & Services",
+          "url": "/d/asg-infrastructure-services?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=1",
+          "targetBlank": false
+        }
+      ]
     },
     {
-      "title": "Thu thập Gateway",
-      "description": "Trạng thái scrape tại cuối khoảng. Mẫu cũ hơn 45 giây bị ẩn.",
+      "title": "Service Health",
+      "description": "Healthy out of five. Open Service Status for affected names.",
+      "type": "text",
+      "options": {
+        "mode": "markdown",
+        "content": "Not configured"
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 8,
+        "w": 8,
+        "y": 0,
+        "h": 3
+      },
+      "links": [
+        {
+          "title": "Open 05.1 · Infrastructure & Services",
+          "url": "/d/asg-infrastructure-services?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=1",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "title": "Request Rate",
+      "description": "Application requests per minute over five minutes.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -69,7 +128,7 @@
             "type": "prometheus",
             "uid": "asg-prometheus"
           },
-          "expr": "min(up{job=\"adaptive_security_gateway\"}) and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45",
+          "expr": "(sum(rate(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -78,24 +137,157 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
+          "unit": "suffix:req/min",
+          "noValue": "No data",
           "color": {
             "mode": "fixed",
-            "fixedColor": "blue"
+            "fixedColor": "text"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "links": [
+        {
+          "title": "Open 02.5 · Traffic & Performance",
+          "url": "/d/asg-traffic-performance?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=5",
+          "targetBlank": false
+        }
+      ],
+      "id": 3,
+      "gridPos": {
+        "x": 16,
+        "w": 8,
+        "y": 0,
+        "h": 3
+      }
+    },
+    {
+      "title": "HTTP Error Rate",
+      "description": "Application 5xx / all application requests over five minutes.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "((sum(rate(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=~\"5..\"}[5m])) * 60) / ((sum(rate(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1e-06,
+                "color": "orange"
+              },
+              {
+                "value": 1,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "links": [
+        {
+          "title": "Open 02.6 · Traffic & Performance",
+          "url": "/d/asg-traffic-performance?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=6",
+          "targetBlank": false
+        }
+      ],
+      "id": 4,
+      "gridPos": {
+        "x": 0,
+        "w": 8,
+        "y": 3,
+        "h": 3
+      }
+    },
+    {
+      "title": "Response Time — P95",
+      "description": "Five-minute application P95. Fewer than 20 samples is provisional.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(((1000 * histogram_quantile(0.95, sum by (le) (rate(asg_http_request_duration_seconds_bucket{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m]))) and on() ((sum(rate(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) > 0)) and on() (sum(increase(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) >= 20)) or ((sum(increase(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) > 0 and sum(increase(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) < 20) * 0 - 1)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
           },
           "mappings": [
             {
               "type": "value",
               "options": {
-                "0": {
-                  "text": "Mất kết nối",
-                  "color": "red"
-                },
-                "1": {
-                  "text": "Đang thu thập",
-                  "color": "green"
+                "-1": {
+                  "text": "Low sample size",
+                  "color": "orange"
                 }
               }
             }
@@ -116,512 +308,24 @@
         "colorMode": "value",
         "justifyMode": "center"
       },
-      "id": 2,
-      "gridPos": {
-        "x": 0,
-        "w": 6,
-        "y": 3,
-        "h": 4
-      }
-    },
-    {
-      "title": "Độ phủ scrape",
-      "description": "Số scrape thành công chia số dự kiến, chu kỳ 15 giây. Không đo uptime website. Kiểm tra độ phủ trước khi so sánh tổng.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
+      "links": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "clamp_max(min(sum_over_time(up{job=\"adaptive_security_gateway\"}[$__range])) / ($__range_s / 15), 1)",
-          "legendFormat": "",
-          "refId": "A",
-          "instant": true,
-          "range": false
+          "title": "Open 02.7 · Traffic & Performance",
+          "url": "/d/asg-traffic-performance?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=7",
+          "targetBlank": false
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "last"
-          ],
-          "fields": ""
-        },
-        "textMode": "auto",
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center"
-      },
-      "id": 3,
-      "gridPos": {
-        "x": 6,
-        "w": 6,
-        "y": 3,
-        "h": 4
-      }
-    },
-    {
-      "title": "Request ứng dụng",
-      "description": "Tất cả HTTP thuộc nhóm application. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "",
-          "refId": "A",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "last"
-          ],
-          "fields": ""
-        },
-        "textMode": "auto",
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center"
-      },
-      "id": 4,
-      "gridPos": {
-        "x": 12,
-        "w": 6,
-        "y": 3,
-        "h": 4
-      }
-    },
-    {
-      "title": "Tỷ lệ HTTP 403 và 429",
-      "description": "Chia số phản hồi 403 hoặc 429 cho tổng request ứng dụng. Trống nếu không có request. Mã HTTP có thể đến từ backend.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=~\"403|429\"}[$__range]))) / ((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[$__range]))) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "",
-          "refId": "A",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "decimals": 2
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "last"
-          ],
-          "fields": ""
-        },
-        "textMode": "auto",
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center"
-      },
       "id": 5,
-      "gridPos": {
-        "x": 18,
-        "w": 6,
-        "y": 3,
-        "h": 4
-      }
-    },
-    {
-      "title": "Scrape /metrics",
-      "description": "Lượt gọi endpoint metrics trên cổng 9145. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"metrics\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "",
-          "refId": "A",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "last"
-          ],
-          "fields": ""
-        },
-        "textMode": "auto",
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center"
-      },
-      "id": 6,
-      "gridPos": {
-        "x": 0,
-        "w": 6,
-        "y": 7,
-        "h": 4
-      }
-    },
-    {
-      "title": "Kiểm tra sức khỏe",
-      "description": "Lượt gọi /health/ trên HTTP hoặc HTTPS. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"health\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "",
-          "refId": "A",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "last"
-          ],
-          "fields": ""
-        },
-        "textMode": "auto",
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center"
-      },
-      "id": 7,
-      "gridPos": {
-        "x": 6,
-        "w": 6,
-        "y": 7,
-        "h": 4
-      }
-    },
-    {
-      "title": "Traffic khác",
-      "description": "ACME qua HTTP và các đường dẫn còn lại ngoài ứng dụng. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"other\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "",
-          "refId": "A",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "last"
-          ],
-          "fields": ""
-        },
-        "textMode": "auto",
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center"
-      },
-      "id": 8,
-      "gridPos": {
-        "x": 12,
-        "w": 6,
-        "y": 7,
-        "h": 4
-      }
-    },
-    {
-      "title": "Ứng dụng · HTTP 5xx",
-      "description": "Phản hồi lỗi máy chủ, chỉ tính nhóm application. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=~\"5..\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "",
-          "refId": "A",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "last"
-          ],
-          "fields": ""
-        },
-        "textMode": "auto",
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center"
-      },
-      "id": 9,
-      "gridPos": {
-        "x": 18,
-        "w": 6,
-        "y": 7,
-        "h": 4
-      }
-    },
-    {
-      "title": "Ứng dụng · HTTP 403",
-      "description": "Từ chối truy cập từ Gateway hoặc backend. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=\"403\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "",
-          "refId": "A",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "last"
-          ],
-          "fields": ""
-        },
-        "textMode": "auto",
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center"
-      },
-      "id": 10,
-      "gridPos": {
-        "x": 0,
-        "w": 8,
-        "y": 11,
-        "h": 4
-      }
-    },
-    {
-      "title": "Ứng dụng · HTTP 429",
-      "description": "Giới hạn tần suất từ Gateway hoặc backend. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=\"429\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "",
-          "refId": "A",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          },
-          "decimals": 1
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "last"
-          ],
-          "fields": ""
-        },
-        "textMode": "auto",
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "center"
-      },
-      "id": 11,
       "gridPos": {
         "x": 8,
         "w": 8,
-        "y": 11,
-        "h": 4
+        "y": 3,
+        "h": 3
       }
     },
     {
-      "title": "Ứng dụng · HTTP 503",
-      "description": "Dịch vụ không khả dụng. Đã thuộc nhóm 5xx. Ước tính từ mức tăng từng chuỗi trong khoảng chọn. Có thể thiếu sự kiện trước lần scrape đầu tiên.",
+      "title": "Security Interventions",
+      "description": "Final blocks, limits and inspection rejections. Excludes unavailable. Estimated over the selected range. Increases before the first scrape may be missed.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -633,7 +337,7 @@
             "type": "prometheus",
             "uid": "asg-prometheus"
           },
-          "expr": "(sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=\"503\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "expr": "(sum(increase(nginx_security_decisions_total{job=\"adaptive_security_gateway\",action=~\"block|limit|reject\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -643,13 +347,12 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
+          "noValue": "No data",
           "color": {
             "mode": "fixed",
-            "fixedColor": "blue"
+            "fixedColor": "text"
           },
-          "decimals": 1
+          "decimals": 0
         },
         "overrides": []
       },
@@ -666,17 +369,24 @@
         "colorMode": "value",
         "justifyMode": "center"
       },
-      "id": 12,
+      "links": [
+        {
+          "title": "Open 03.10 · Security Monitoring",
+          "url": "/d/asg-rule-based-detections?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=10",
+          "targetBlank": false
+        }
+      ],
+      "id": 6,
       "gridPos": {
         "x": 16,
         "w": 8,
-        "y": 11,
-        "h": 4
+        "y": 3,
+        "h": 3
       }
     },
     {
-      "title": "Lưu lượng theo nhóm",
-      "description": "Mỗi request thuộc một nhóm.",
+      "title": "Traffic Overview",
+      "description": "Application requests include redirects, bots and static assets. 5xx is a subset. A gap may mean missing telemetry.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -688,126 +398,8 @@
             "type": "prometheus",
             "uid": "asg-prometheus"
           },
-          "expr": "(sum by (traffic_class) (rate(asg_http_requests_total{job=\"adaptive_security_gateway\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "{{traffic_class}}",
-          "refId": "A",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix:lượt/phút",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 7,
-            "spanNulls": false,
-            "showPoints": "auto",
-            "pointSize": 4
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 13,
-      "gridPos": {
-        "x": 0,
-        "w": 12,
-        "y": 15,
-        "h": 8
-      }
-    },
-    {
-      "title": "Ứng dụng · mã HTTP",
-      "description": "Chỉ hiện mã có lượt trong cửa sổ 5 phút.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "((sum by (status) (rate(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) > 0) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "HTTP {{status}}",
-          "refId": "A",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix:lượt/phút",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 7,
-            "spanNulls": false,
-            "showPoints": "auto",
-            "pointSize": 4
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 14,
-      "gridPos": {
-        "x": 12,
-        "w": 12,
-        "y": 15,
-        "h": 8
-      }
-    },
-    {
-      "title": "Ứng dụng · thời gian phản hồi",
-      "description": "Thời gian tại Gateway, gồm cả xử lý upstream. Phân vị ước tính trong 5 phút, ẩn khi không có quan sát mới.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(histogram_quantile(0.5, sum by (le) (rate(asg_http_request_duration_seconds_bucket{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m]))) and on() ((sum(rate(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "p50",
+          "expr": "(sum(rate(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "All requests",
           "refId": "A",
           "instant": false,
           "range": true
@@ -817,8 +409,8 @@
             "type": "prometheus",
             "uid": "asg-prometheus"
           },
-          "expr": "(histogram_quantile(0.95, sum by (le) (rate(asg_http_request_duration_seconds_bucket{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m]))) and on() ((sum(rate(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "p95",
+          "expr": "(sum(rate(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=~\"5..\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "Server errors",
           "refId": "B",
           "instant": false,
           "range": true
@@ -826,22 +418,38 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
+          "unit": "suffix:req/min",
+          "noValue": "No data",
           "color": {
             "mode": "palette-classic"
           },
+          "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 7,
+            "fillOpacity": 5,
             "spanNulls": false,
             "showPoints": "auto",
-            "pointSize": 4
+            "pointSize": 3
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Server errors"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -854,200 +462,35 @@
           "sort": "desc"
         }
       },
-      "id": 15,
+      "links": [
+        {
+          "title": "Open 02.5 · Traffic & Performance",
+          "url": "/d/asg-traffic-performance?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=5",
+          "targetBlank": false
+        }
+      ],
+      "id": 7,
       "gridPos": {
         "x": 0,
-        "w": 12,
-        "y": 23,
-        "h": 8
+        "w": 16,
+        "y": 6,
+        "h": 9
       }
     },
     {
-      "title": "Ứng dụng · số mẫu latency trong 5 phút",
-      "description": "Số quan sát ước tính trong 5 phút tương ứng với phân vị. Ít mẫu làm p95 kém ổn định. Không dùng để đếm sự kiện chính xác.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(sum(increase(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "Số quan sát",
-          "refId": "A",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 7,
-            "spanNulls": false,
-            "showPoints": "auto",
-            "pointSize": 4
-          }
-        },
-        "overrides": []
-      },
+      "type": "text",
+      "title": "Active Alerts",
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+        "mode": "markdown",
+        "content": "Not configured"
       },
-      "id": 16,
+      "description": "ASG alerts only. Rule inventory must be verified before enabling this list.",
+      "id": 8,
       "gridPos": {
-        "x": 12,
-        "w": 12,
-        "y": 23,
-        "h": 8
-      }
-    },
-    {
-      "title": "Độ trễ p95 theo nhóm",
-      "description": "So sánh các nhóm có quan sát mới trong 5 phút.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(histogram_quantile(0.95, sum by (traffic_class, le) (rate(asg_http_request_duration_seconds_bucket{job=\"adaptive_security_gateway\"}[5m])))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "{{traffic_class}}",
-          "refId": "A",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 7,
-            "spanNulls": false,
-            "showPoints": "auto",
-            "pointSize": 4
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 17,
-      "gridPos": {
-        "x": 0,
-        "w": 12,
-        "y": 31,
-        "h": 8
-      }
-    },
-    {
-      "title": "Đối soát lưu lượng",
-      "description": "Hai đường phải gần trùng nhau sau đồng bộ. Không cộng hai đường. Các chuỗi mới có thể chưa có đủ lịch sử.",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "asg-prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(sum(rate(nginx_http_requests_total{job=\"adaptive_security_gateway\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "HTTP cũ",
-          "refId": "A",
-          "instant": false,
-          "range": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "asg-prometheus"
-          },
-          "expr": "(sum(rate(asg_http_requests_total{job=\"adaptive_security_gateway\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "Tổng 4 nhóm",
-          "refId": "B",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix:lượt/phút",
-          "noValue": "Chưa đủ mẫu",
-          "min": 0,
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 7,
-            "spanNulls": false,
-            "showPoints": "auto",
-            "pointSize": 4
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 18,
-      "gridPos": {
-        "x": 12,
-        "w": 12,
-        "y": 31,
-        "h": 8
+        "x": 16,
+        "w": 8,
+        "y": 6,
+        "h": 9
       }
     }
   ]

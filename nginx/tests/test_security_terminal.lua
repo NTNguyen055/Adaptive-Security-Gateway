@@ -218,6 +218,82 @@ case("real fault guard invalidates engine exception after score write", function
     check(ctx.security, status, "block", "waf_xss", "fault_guard", "unavailable", nil, false)
 end)
 
+local telemetry = require("gateway_telemetry")
+local function registry()
+    local values = {}
+    local function metric(_, name)
+        local function emit(_, value, labels)
+            local key = name .. "/" .. table.concat(labels, "/")
+            values[key] = (values[key] or 0) + value
+        end
+        return {inc=emit, observe=emit}
+    end
+    return telemetry.init({counter=metric, histogram=metric}), values
+end
+
+case("one bounded source per resolved action including fault precedence", function()
+    local metrics, values = registry()
+    local function record(s, status, origin)
+        metrics:record_decision(terminal.resolve(s, status), s, origin)
+    end
+    record({gateway_event_action="block"}, 403, "rule")
+    record({gateway_event_action="limit"}, 429, "rule")
+    record({waf_inspection_status=413}, 413)
+    record({waf_inspection_status=503}, 503)
+    record({gateway_terminal_source="login_accounting", gateway_terminal_status=503,
+            gateway_terminal_action="unavailable"}, 503)
+    record({gateway_terminal_source="fault_guard", gateway_terminal_status=403,
+            gateway_terminal_action="block", gateway_event_action="block"}, 403, "rule")
+    record({gateway_terminal_source="fault_guard", gateway_terminal_status=429,
+            gateway_terminal_action="limit"}, 429)
+    record({gateway_event_action="block"}, 403, "unexpected-value")
+    record({gateway_event_action="limit", ml_mode="shadow"}, 429, "adaptive")
+    record({gateway_event_action="block", ml_mode="enforce", ml_fallback=true}, 403, "adaptive")
+    record({gateway_access_passed=true}, 403)
+    record({gateway_access_passed=true}, 429)
+    record({}, 503)
+    record({gateway_event_action="block"}, 429, "rule")
+    local expected = {["rule/block"]=1, ["rule/limit"]=1, ["inspection/reject"]=1,
+        ["inspection/unavailable"]=1, ["fault/unavailable"]=1, ["fault/block"]=1,
+        ["fault/limit"]=1, ["unknown/block"]=2, ["unknown/limit"]=1}
+    for key, count in pairs(expected) do assert(values["asg_final_decisions_total/"..key] == count, key) end
+    local total = 0
+    for _, v in pairs(values) do total = total + v end
+    assert(total == 10)
+end)
+
+case("single upstream timings paired including zero and backend errors", function()
+    local metrics, values = registry()
+    for _, v in ipairs({"0.000","0.025"}) do
+        metrics:record_timing({upstream_cache_status="MISS", upstream_response_time=v,
+            upstream_header_time="0.000", status="503"}, 0.04)
+    end
+    assert(values["asg_proxied_request_duration_seconds/total"] == 0.08)
+    assert(values["asg_proxied_request_duration_seconds/upstream"] == 0.025)
+end)
+
+case("no synthetic zero timing for missing, malformed, cached or retried requests", function()
+    local metrics, values = registry()
+    for _, v in ipairs({"HIT", "STALE", "UPDATING", "REVALIDATED"}) do
+        metrics:record_timing({upstream_cache_status=v}, 0.02)
+    end
+    for _, v in ipairs({"0.1, 0.2", "0.1 : 0.2", "-, 0.2"}) do
+        metrics:record_timing({upstream_response_time=v}, 0.3)
+    end
+    metrics:record_timing({}, 0.01)
+    metrics:record_timing({upstream_addr="backend", upstream_response_time="-"}, 0.01)
+    metrics:record_timing({upstream_response_time="0.01", upstream_header_time="-"}, 0.01)
+    for _, v in ipairs({"bad", "-1", "nan", "1e99"}) do
+        metrics:record_timing({upstream_response_time=v}, 0.1)
+    end
+    metrics:record_timing({upstream_response_time="0.01", upstream_header_time="0.01"}, nil)
+    for reason, n in pairs({cache=4, retry=3, no_upstream=1, missing=1, no_header=1, invalid=5}) do
+        assert(values["asg_proxy_timing_exclusions_total/"..reason] == n, reason)
+    end
+    assert(not values["asg_proxied_request_duration_seconds/total"])
+    assert(not values["asg_proxied_request_duration_seconds/upstream"])
+end)
+
 print(string.format("Terminal decision tests: %d passed, %d failed, %d total", passed, failed, passed + failed))
 if failed > 0 then
     os.exit(1)

@@ -136,7 +136,7 @@ pipeline {
                     for lua in xff_guard ip_blacklist geo_block bad_bot \
                         rate_limit rate_limit_redis waf_sqli_xss \
                         jwt_auth risk_engine utils redis_helper metrics_labels \
-                        gateway_fault_guard \
+                        gateway_fault_guard gateway_telemetry \
                         ml_window_tracker ml_inference_client adaptive_policy ml_adaptive_hook ml_telemetry; do
                         test -f "nginx/lua/${lua}.lua" || {
                             echo "MISSING Lua: $lua" >&2
@@ -164,6 +164,12 @@ pipeline {
                     }
 
                     python3 -B grafana/generate.py --check
+                    python3 -B grafana/test_dashboards.py
+                    python3 -B -m unittest discover -s monitoring/health -p 'test_*.py'
+                    python3 -B -m unittest discover -s monitoring/rds -p 'test_*.py'
+                    python3 -B -m unittest discover -s monitoring/events -p 'test_*.py'
+                    python3 -B -m unittest discover -s scripts/log_rotation -p 'test_*.py'
+                    python3 -B -m unittest discover -s monitoring/release -p 'test_*.py'
 
                     # 5. Risk Configuration Preflight
                     python3 -m unittest discover \
@@ -241,6 +247,7 @@ pipeline {
                         -t "${GW_IMAGE}:${IMAGE_TAG}" \
                         -f nginx/Dockerfile ./nginx
                     docker build --pull \
+                        --build-arg COMMIT_SHA="${SOURCE_COMMIT}" \
                         -t "${ML_IMAGE}:${IMAGE_TAG}" \
                         -f ml/p4/Dockerfile.prod .
                 '''
@@ -358,7 +365,10 @@ pipeline {
                     printf '%s\\n' "$SOURCE_COMMIT" \
                         > "${FAULT_LAB_EVIDENCE}/source-commit.txt"
 
-                    # Verify that both images belong to this checkout.
+                    # Verify all release images before publishing.
+                    ML_REVISION="$(docker image inspect \
+                        --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' \
+                        "${ML_IMAGE}:${IMAGE_TAG}")"
                     GW_REVISION="$(docker image inspect \
                         --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' \
                         "$GW_REF")"
@@ -367,7 +377,8 @@ pipeline {
                         --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' \
                         "$APP_REF")"
 
-                    if [ "$GW_REVISION" != "$SOURCE_COMMIT" ] || \
+                    if [ "$ML_REVISION" != "$SOURCE_COMMIT" ] || \
+                       [ "$GW_REVISION" != "$SOURCE_COMMIT" ] || \
                        [ "$APP_REVISION" != "$SOURCE_COMMIT" ]; then
 
                         echo 'FAIL: CI image revision mismatch' >&2
@@ -586,6 +597,8 @@ test -f "$ENV_PATH" || fail "Production .env missing"
 
 log '[2] Preparing application source...'
 mkdir -p "$BASE_DIR"
+exec 9<"$BASE_DIR"
+flock -n 9 || fail 'Deployment or Gateway log rotation is already running'
 
 SOURCE_WAS_PRESENT=0
 
@@ -644,6 +657,18 @@ if ! command -v python3 >/dev/null || \
 
     restore_source || fail 'Source restoration failed'
     fail 'Invalid Risk Engine config; deployment rejected'
+fi
+
+# Check Viewer access before touching the database on an existing installation.
+if ! inventory=$(docker ps -a --format '{{.Names}}'); then
+    restore_source || fail 'Source restoration failed'
+    fail 'Cannot inspect current deployment'
+fi
+if grep -Eq '^(docapp_django|openresty_gateway|asg_ml_inference|docapp_redis|grafana|prometheus)$' <<< "$inventory"; then
+    if ! python3 -B monitoring/release/verify.py "$BASE_DIR" --preflight; then
+        restore_source || fail 'Source restoration failed'
+        fail 'Configure a working grafana-viewer.token before migration'
+    fi
 fi
 
 log '[5] Pulling release application image...'
@@ -762,8 +787,12 @@ test -f "$ENV_PATH" || fail ".env missing at $ENV_PATH"
 
 log '[2] Preparing and verifying source...'
 mkdir -p "$BASE_DIR"
+exec 9<"$BASE_DIR"
+flock -n 9 || fail 'Deployment or Gateway log rotation is already running'
+[ ! -L "$APP_DIR/logs" ] && [ ! -L "$APP_DIR/logs/nginx" ] || fail 'Unexpected log path'
 
 BOOTSTRAP=0
+PREV_COMMIT=""
 
 if [ ! -d "$APP_DIR/.git" ]; then
     if [ -e "$APP_DIR" ]; then
@@ -823,33 +852,37 @@ log '[3] Detecting previous production images...'
 
 PREV_APP_IMAGE_ID=""
 PREV_GW_IMAGE_ID=""
+PREV_ML_IMAGE_ID=""
 
-if docker image inspect "${APP_IMAGE}:latest" >/dev/null 2>&1 &&
-   docker image inspect "${GW_IMAGE}:latest" >/dev/null 2>&1; then
+running_image() {
+    local id
+    id=$(docker inspect --type=container --format '{{if eq .State.Status "running"}}{{.Image}}{{end}}' "$1") || return 1
+    [[ "$id" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+    echo "$id"
+}
 
+inventory=$(docker ps -a --format '{{.Names}}') || fail 'Cannot inspect Docker inventory'
+if grep -Eq '^(docapp_django|openresty_gateway|asg_ml_inference|docapp_redis|grafana|prometheus)$' <<< "$inventory"; then
+    [ -n "$PREV_COMMIT" ] || fail 'Existing containers without previous checkout'
     BOOTSTRAP=0
-    PREV_APP_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "${APP_IMAGE}:latest")
-    PREV_GW_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "${GW_IMAGE}:latest")
-
-    docker tag "${APP_IMAGE}:latest" "${APP_IMAGE}:rollback"
-    docker tag "${GW_IMAGE}:latest" "${GW_IMAGE}:rollback"
-
-elif ! docker image inspect "${APP_IMAGE}:latest" >/dev/null 2>&1 &&
-     ! docker image inspect "${GW_IMAGE}:latest" >/dev/null 2>&1; then
-
-    BOOTSTRAP=1
-    log 'BOOTSTRAP deployment: no previous production images.'
-
+    PREV_APP_IMAGE_ID=$(running_image docapp_django) || fail 'Cannot snapshot running application'
+    PREV_GW_IMAGE_ID=$(running_image openresty_gateway) || fail 'Cannot snapshot running Gateway'
+    PREV_ML_IMAGE_ID=$(running_image asg_ml_inference) || fail 'Cannot snapshot running ML'
+    docker tag "$PREV_APP_IMAGE_ID" "${APP_IMAGE}:rollback"
+    docker tag "$PREV_GW_IMAGE_ID" "${GW_IMAGE}:rollback"
+    docker tag "$PREV_ML_IMAGE_ID" "${ML_IMAGE}:rollback"
 else
-    fail "Only one previous production image exists; refusing unsafe deployment."
+    BOOTSTRAP=1
+    log 'BOOTSTRAP deployment: no previous production containers.'
 fi
 
 log '[4] Pulling and validating release images...'
 
 docker pull "${APP_IMAGE}:${IMAGE_TAG}"
 docker pull "${GW_IMAGE}:${IMAGE_TAG}"
+docker pull "${ML_IMAGE}:${IMAGE_TAG}"
 
-for spec in "${APP_IMAGE}:${IMAGE_TAG}" "${GW_IMAGE}:${IMAGE_TAG}"; do
+for spec in "${APP_IMAGE}:${IMAGE_TAG}" "${GW_IMAGE}:${IMAGE_TAG}" "${ML_IMAGE}:${IMAGE_TAG}"; do
     LABEL_SHA=$(docker image inspect \
         --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
         "$spec")
@@ -862,24 +895,52 @@ export APP_IMAGE_TAG="$IMAGE_TAG"
 export GW_IMAGE_TAG="$IMAGE_TAG"
 export ML_IMAGE_TAG="$IMAGE_TAG"
 
+select_monitoring() {
+    COMPOSE_FILES=()
+    VERIFY_ARGS=()
+    EVENTS_ENABLED=0
+    export ASG_PROFILE_DIR="$BASE_DIR/observability/$1"
+    if [ -L "$ASG_PROFILE_DIR.json" ]; then
+        return 1
+    elif [ -f "$ASG_PROFILE_DIR.json" ]; then
+        local profile
+        profile=$(python3 -B monitoring/release/render_profile.py "$ASG_PROFILE_DIR.json") || return 1
+        VERIFY_ARGS=(--manifest "$ASG_PROFILE_DIR.json")
+        COMPOSE_FILES=(-f docker-compose.yml)
+        case "$profile" in
+            events) COMPOSE_FILES+=(-f monitoring/events/compose.yml); EVENTS_ENABLED=1 ;;
+            metrics) ;;
+            *) return 1 ;;
+        esac
+        COMPOSE_FILES+=(-f monitoring/release/compose.yml)
+    fi
+}
+
+release_compose() {
+    docker compose --env-file "$ENV_PATH" "${COMPOSE_FILES[@]}" "$@"
+}
+
+COMPOSE_FILES=()
 do_rollback() {
     log 'Starting rollback...'
 
     if [ "$BOOTSTRAP" -eq 1 ]; then
         log 'Bootstrap has no previous release; stopping new services.'
-        docker compose --env-file "$ENV_PATH" down --remove-orphans || true
+        release_compose down --remove-orphans || true
         return 1
     fi
 
     local rollback_ok=1
 
-    docker compose --env-file "$ENV_PATH" down --remove-orphans || rollback_ok=0
+    release_compose down --remove-orphans || rollback_ok=0
 
     git reset --hard "$PREV_COMMIT" || rollback_ok=0
     git clean -fd -e logs/ || rollback_ok=0
+    select_monitoring "$PREV_COMMIT" || rollback_ok=0
 
     export APP_IMAGE_TAG=rollback
     export GW_IMAGE_TAG=rollback
+    export ML_IMAGE_TAG=rollback
 
     docker tag "${APP_IMAGE}:rollback" "${APP_IMAGE}:latest" || rollback_ok=0
     docker tag "${GW_IMAGE}:rollback" "${GW_IMAGE}:latest" || rollback_ok=0
@@ -889,18 +950,25 @@ do_rollback() {
 
     [ "$CURRENT_APP_IMAGE_ID" = "$PREV_APP_IMAGE_ID" ] || rollback_ok=0
     [ "$CURRENT_GW_IMAGE_ID" = "$PREV_GW_IMAGE_ID" ] || rollback_ok=0
+    [ "$(docker image inspect --format '{{.Id}}' "${ML_IMAGE}:rollback")" = "$PREV_ML_IMAGE_ID" ] || rollback_ok=0
 
     if [ "$rollback_ok" -ne 1 ]; then
         log 'CRITICAL: Previous release restoration failed.'
         return 1
     fi
 
-    if ! docker compose --env-file "$ENV_PATH" up -d --wait \
+    if ! release_compose up -d --wait \
         --wait-timeout "$COMPOSE_TIMEOUT" --remove-orphans; then
         log 'CRITICAL: Previous release could not restart.'
         return 1
     fi
 
+    if [ "$(running_image docapp_django)" != "$PREV_APP_IMAGE_ID" ] ||
+       [ "$(running_image openresty_gateway)" != "$PREV_GW_IMAGE_ID" ] ||
+       [ "$(running_image asg_ml_inference)" != "$PREV_ML_IMAGE_ID" ]; then
+        log 'CRITICAL: Restored container images do not match snapshot.'
+        return 1
+    fi
     log 'Previous release restored.'
 }
 
@@ -913,13 +981,26 @@ fi
 
 git clean -fd -e logs/
 mkdir -p "$APP_DIR/logs/nginx"
+if { [ "$BOOTSTRAP" = 1 ] && [ -f "$BASE_DIR/observability/$SOURCE_COMMIT.json" ]; } ||
+   { [ -n "$PREV_COMMIT" ] && [ -f "$BASE_DIR/observability/$PREV_COMMIT.json" ] &&
+     [ ! -f "$BASE_DIR/observability/$SOURCE_COMMIT.json" ]; } ||
+   ! select_monitoring "$SOURCE_COMMIT" || ! release_compose config --quiet ||
+   { [ "$EVENTS_ENABLED" = 1 ] && ! python3 -B scripts/log_rotation/ec2_logs.py check-deploy; }; then
+    if [ "$BOOTSTRAP" -ne 1 ]; then git reset --hard "$PREV_COMMIT"; fi
+    fail 'Invalid monitoring or Compose configuration before activation'
+fi
 
 log '[6] Starting production Compose...'
 
-if ! docker compose --env-file "$ENV_PATH" up -d --wait \
+if ! release_compose up -d --wait \
     --wait-timeout "$COMPOSE_TIMEOUT" --remove-orphans; then
     do_rollback || log 'CRITICAL: Rollback incomplete; manual recovery required.'
     fail 'Compose deployment failed'
+fi
+
+if ! python3 -B scripts/log_rotation/ec2_logs.py prepare; then
+    do_rollback || log 'CRITICAL: Rollback incomplete; manual recovery required.'
+    fail 'Gateway log permission and descriptor checks failed'
 fi
 
 log '[7] Checking HTTP and HTTPS health...'
@@ -954,7 +1035,7 @@ if [ "$HTTP_OK" -ne 1 ]; then
     fail "Health checks failed: HTTP=$HTTP_CODE HTTPS=$HTTPS_CODE"
 fi
 
-for svc in docapp_django docapp_redis openresty_gateway; do
+for svc in docapp_django docapp_redis openresty_gateway asg_ml_inference prometheus grafana; do
     STATUS=$(docker inspect --format '{{.State.Status}}' "$svc" 2>/dev/null || true)
 
     if [ "$STATUS" != running ]; then
@@ -963,7 +1044,22 @@ for svc in docapp_django docapp_redis openresty_gateway; do
     fi
 done
 
-log '[8] Updating local production image references...'
+log '[8] Verifying monitoring for the selected profile...'
+verify_monitoring() {
+    local marker
+    if [ "$BOOTSTRAP" = 1 ]; then VERIFY_ARGS+=(--bootstrap); fi
+    if [ "$EVENTS_ENABLED" = 1 ]; then
+        marker=$(release_compose exec -T asg-events python -IB /app/events.py --canary) || return 1
+        VERIFY_ARGS+=(--marker "$marker")
+    fi
+    timeout 150 python3 -B monitoring/release/verify.py "$BASE_DIR" --since "$(date +%s)" "${VERIFY_ARGS[@]}"
+}
+if ! verify_monitoring; then
+    do_rollback || log 'CRITICAL: Rollback incomplete; manual recovery required.'
+    fail 'Monitoring verification failed'
+fi
+
+log '[9] Updating local production image references...'
 
 docker tag "${APP_IMAGE}:${IMAGE_TAG}" "${APP_IMAGE}:latest"
 docker tag "${GW_IMAGE}:${IMAGE_TAG}" "${GW_IMAGE}:latest"
@@ -1007,7 +1103,7 @@ log "DEPLOYMENT SUCCESSFUL: $SOURCE_COMMIT"
                                 -o GlobalKnownHostsFile=/dev/null \
                                 -o ConnectTimeout=15 \
                                 "$EC2_USER@$EC2_APP_IP" \
-                                "APP_IMAGE='$APP_IMAGE' GW_IMAGE='$GW_IMAGE' IMAGE_TAG='$IMAGE_TAG' SOURCE_COMMIT='$SOURCE_COMMIT' APP_DIR='$APP_DIR' BASE_DIR='$BASE_DIR' ENV_PATH='$ENV_PATH' HEALTH_DOMAIN='$HEALTH_DOMAIN' HEALTH_RETRIES='$HEALTH_RETRIES' COMPOSE_TIMEOUT='$COMPOSE_TIMEOUT' bash -s" < deploy.sh
+                                "APP_IMAGE='$APP_IMAGE' GW_IMAGE='$GW_IMAGE' ML_IMAGE='$ML_IMAGE' IMAGE_TAG='$IMAGE_TAG' SOURCE_COMMIT='$SOURCE_COMMIT' APP_DIR='$APP_DIR' BASE_DIR='$BASE_DIR' ENV_PATH='$ENV_PATH' HEALTH_DOMAIN='$HEALTH_DOMAIN' HEALTH_RETRIES='$HEALTH_RETRIES' COMPOSE_TIMEOUT='$COMPOSE_TIMEOUT' bash -s" < deploy.sh
                         '''
                     }
                 }

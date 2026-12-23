@@ -174,7 +174,11 @@ local function setup()
     values, mode, clock, pending, alerts, broken = {}, "shadow", 300, {}, {}, false
     response, request_error = {status=200, body='{"status":"ok","anomaly":true,"latency_ms":2}'}, nil
     os.getenv = function(key) if key == "ML_MODE" then return mode end return nil end
-    _G.security_alert = function(_, action) alerts[#alerts+1] = action end
+    _G.security_alert = function(ctx, action, source)
+        ctx.security.gateway_event_action = action
+        ctx.event_source = source
+        alerts[#alerts+1] = action
+    end
     _G.ngx = {
         now = function() return clock end,
         md5 = function() return "group" end,
@@ -196,7 +200,7 @@ end
 local function evaluate()
     local ctx = {security={}}
     local status = hook.evaluate_main(ctx)
-    return status, ctx.security.ml_fallback
+    return status, ctx.security.ml_fallback, ctx
 end
 
 case("mode gauge distinguishes off, shadow and enforce baselines", function()
@@ -292,6 +296,26 @@ case("cache write error is separate from HTTP success", function()
     pending[1](false)
     expect("predict_total:success", 1)
     expect("refresh_errors_total:verdict_write", 1)
+end)
+
+case("only confirmed enforce exits produce adaptive final decisions", function()
+    local dict = setup()
+    local terminal = require "security_terminal"
+    local observer = require("gateway_telemetry").init({counter=metric, histogram=metric})
+    dict:set("mlv:group", response.body)
+    local status, _, ctx = evaluate()
+    assert(status == nil and not ctx.event_source)
+    mode = "enforce"
+    for _, code in ipairs({200, 429, 429, 403}) do
+        status, _, ctx = evaluate()
+        assert((status or 200) == code)
+        local resolved = terminal.resolve(ctx.security, code)
+        observer:record_decision(resolved, ctx.security, ctx.event_source)
+        if status then assert(resolved.source == "security_policy") end
+    end
+    assert(values["asg_final_decisions_total:adaptive/limit"] == 2)
+    assert(values["asg_final_decisions_total:adaptive/block"] == 1)
+    assert(values["asg_final_decisions_total:rule/block"] == 0)
 end)
 
 case("off emits nothing and exporter failure preserves enforce hysteresis", function()

@@ -1,0 +1,93 @@
+rule_files: [health.rules.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="asg_health",instance="test"}'
+        values: '1+0x10 0 1'
+      - series: 'node_textfile_scrape_error{job="asg_health",instance="test"}'
+        values: '0+0x11 1'
+      - series: 'asg_website_checked_timestamp_seconds{job="asg_health",instance="test"}'
+        values: '0+0x10 165 180'
+      - series: 'asg_website_success{job="asg_health",instance="test"}'
+        values: '1 0+0x11'
+      - series: 'asg_services_collected_timestamp_seconds{job="asg_health",instance="test"}'
+        values: '0+0x10 165 180'
+      - series: 'asg_service_health{job="asg_health",instance="test",service="mysql"}'
+        values: '1 0 -1+0x10'
+    promql_expr_test:
+      - expr: asg:website:health
+        eval_time: 0s
+        exp_samples:
+          - labels: 'asg:website:health{job="asg_health",instance="test"}'
+            value: 1
+      - expr: asg:website:health
+        eval_time: 15s
+        exp_samples:
+          - labels: 'asg:website:health{job="asg_health",instance="test"}'
+            value: 0
+      - expr: asg:service:health
+        eval_time: 30s
+        exp_samples:
+          - labels: 'asg:service:health{job="asg_health",instance="test",service="mysql"}'
+            value: -1
+      - expr: asg:service:health
+        eval_time: 60s
+        exp_samples: []
+      - expr: asg:services:healthy
+        eval_time: 15s
+        exp_samples: []
+      - expr: asg:website:health
+        eval_time: 165s
+        exp_samples: []
+      - expr: asg:service:health
+        eval_time: 165s
+        exp_samples: []
+      - expr: asg:website:health
+        eval_time: 180s
+        exp_samples: []
+  - interval: 15s
+    input_series:
+      - series: 'up{job="asg_health",instance="test"}'
+        values: '1'
+      - series: 'node_textfile_scrape_error{job="asg_health",instance="test"}'
+        values: '0'
+      - series: 'asg_services_collected_timestamp_seconds{job="asg_health",instance="test"}'
+        values: '0'
+      - series: 'asg_service_health{job="asg_health",instance="test",service="mysql"}'
+        values: '-1'
+      - series: 'asg_service_health{job="asg_health",instance="test",service="ml"}'
+        values: '1'
+      - series: 'asg_service_health{job="asg_health",instance="test",service="gateway"}'
+        values: '0'
+      - series: 'asg_service_health{job="asg_health",instance="test",service="django"}'
+        values: '1'
+      - series: 'asg_service_health{job="asg_health",instance="test",service="redis"}'
+        values: '1'
+      - series: 'asg_dependency_health{job="asg_health",instance="test",service="cache"}'
+        values: '1'
+    promql_expr_test:
+      - expr: asg:services:healthy
+        eval_time: 0s
+        exp_samples:
+          - labels: 'asg:services:healthy{job="asg_health",instance="test"}'
+            value: 3
+      - expr: asg:services:unknown
+        eval_time: 0s
+        exp_samples:
+          - labels: 'asg:services:unknown{job="asg_health",instance="test"}'
+            value: 1
+  - interval: 15s
+    input_series:
+      - series: 'up{job="asg_health",instance="test"}'
+        values: '1+0x11'
+      - series: 'node_textfile_scrape_error{job="asg_health",instance="test"}'
+        values: '0+0x11'
+      - series: 'asg_website_checked_timestamp_seconds{job="asg_health",instance="test"}'
+        values: '0+0x11'
+      - series: 'asg_website_success{job="asg_health",instance="test"}'
+        values: '1+0x11'
+    promql_expr_test:
+      - expr: asg:website:health
+        eval_time: 165s
+        exp_samples: []

@@ -166,9 +166,9 @@ function M.evaluate_main(ctx)
 
     if mode == "enforce" and decision and (decision.http_status == 403 or decision.http_status == 429) then
         if decision.http_status == 403 then
-            security_alert(ctx, "block")
+            security_alert(ctx, "block", "adaptive")
         else
-            security_alert(ctx, "limit")
+            security_alert(ctx, "limit", "adaptive")
         end
         return decision.http_status
     end

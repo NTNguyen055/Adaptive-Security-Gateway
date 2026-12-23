@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 
 import rotate_gateway_logs as rotation
+import ec2_logs
 from log_retention import parse_inventory
 
 
@@ -24,6 +25,38 @@ OLDEST = "20261128T153056Z-31ad32ff8fe9"
 
 
 class RetentionFilesystemTests(unittest.TestCase):
+    def migrate(self, success):
+        script = ec2_logs.PREPARE.replace('$(id -u gateway):$(id -g gateway)', '101:101')
+        self.shell(script, success=success)
+
+    def test_ec2_refuses_incomplete_rotation(self):
+        self.L.mkdir()
+        self.migrate(False)
+
+    def test_ec2_refuses_links_without_changing_targets(self):
+        self.legacy.unlink()
+        self.legacy.symlink_to(self.p1)
+        self.migrate(False)
+        self.legacy.unlink()
+        os.link(self.p1, self.legacy)
+        self.migrate(False)
+        self.assertEqual(self.p1.stat().st_mode & 0o777, 0o600)
+
+    def test_ec2_existing_bind_migration(self):
+        os.chown(self.t, 1000, 1000)
+        self.t.chmod(0o775)
+        os.chown(self.T, 0, 0)
+        self.T.chmod(0o644)
+        self.legacy.chmod(0o644)
+        for _ in range(2):
+            self.migrate(True)
+            self.assertEqual(self.current, (self.inode(self.T), self.inode(self.A)))
+            self.assertEqual(self.T.read_text(), "synthetic active\n")
+            for path, uid, gid, mode in [(self.t, 0, 101, 0o750), (self.T, 101, 101, 0o640),
+                                          (self.legacy, 0, 0, 0o600)]:
+                meta = path.stat()
+                self.assertEqual((meta.st_uid, meta.st_gid, meta.st_mode & 0o777), (uid, gid, mode))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="asg-retention-fixture-")
         self.addCleanup(self.temp.cleanup)

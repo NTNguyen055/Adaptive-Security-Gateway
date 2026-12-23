@@ -1,0 +1,18 @@
+[Unit]
+Description=ASG EC2 paired log rotation without archive pruning
+After=docker.service
+ConditionPathExists=/home/ubuntu/appointment-web/Adaptive-Security-Gateway/scripts/log_rotation/ec2_logs.py
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+SupplementaryGroups=docker
+WorkingDirectory=/home/ubuntu/appointment-web/Adaptive-Security-Gateway
+ExecStart=/usr/bin/python3 -EBs scripts/log_rotation/ec2_logs.py rotate-if-due
+TimeoutStartSec=180s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictAddressFamilies=AF_UNIX

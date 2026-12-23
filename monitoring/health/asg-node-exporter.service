@@ -1,0 +1,25 @@
+[Unit]
+Description=ASG host and textfile metrics (EC2 only)
+After=network.target
+
+[Service]
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ExecStart=/usr/local/bin/node_exporter \
+    --web.listen-address=127.0.0.1:9100 \
+    --web.disable-exporter-metrics \
+    --collector.disable-defaults \
+    --collector.cpu \
+    --collector.meminfo \
+    --collector.filesystem \
+    --collector.filesystem.mount-points-include=^/$ \
+    --collector.netdev \
+    --collector.netdev.device-include=^ens5$ \
+    --collector.textfile \
+    --collector.textfile.directory=/var/lib/asg-health
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
