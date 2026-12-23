@@ -252,6 +252,8 @@ services:
   grafana:
     image: grafana/grafana@sha256:b5b59bfc7561634c2d7b136c4543d702ebcc94a3da477f21ff26f89ffd4214fa
     container_name: grafana
+    labels:
+      org.asg.grafana.provisioning: "${ASG_PROVISIONING_REV:-manual}"
     restart: unless-stopped
 
     environment:

@@ -48,7 +48,8 @@ def query(fetch, uid, expr):
     path = "/api/v1/query?" + urlencode({"query": expr})
     data = json.loads(fetch("/api/datasources/proxy/uid/"+uid+path) if uid else get(path, port=9090))
     require(data.get("status") == "success" and not data.get("warnings")
-            and data["data"]["resultType"] == "vector", "Invalid Prometheus result")
+            and data.get("data", {}).get("resultType") == "vector"
+            and "result" in data["data"], "Invalid Prometheus result: "+(uid or "Prometheus"))
     values = data["data"]["result"]
     require(len(values) == 1 and float(values[0]["value"][1]) == 1,
             "Missing, stale or unhealthy metrics for "+(uid or "Prometheus")+": "+expr)
@@ -75,21 +76,32 @@ def check_dashboards(fetch, enabled):
                 p.get("datasource", {}).get("uid")) for p in d["panels"]])
 
     for _, expected in render_profile.generate.dashboards(enabled):
-        actual = json.loads(fetch("/api/dashboards/uid/"+expected["uid"]))["dashboard"]
-        require(signature(actual) == signature(expected), "Dashboard mismatch: "+expected["uid"])
+        uid = expected["uid"]
+        try:
+            actual = json.loads(fetch("/api/dashboards/uid/"+uid))["dashboard"]
+            require(signature(actual) == signature(expected), "Dashboard mismatch")
+        except CheckFailed as exc:
+            raise CheckFailed(uid+": "+str(exc)) from None
+        except KeyError as exc:
+            raise CheckFailed(uid+": missing field "+str(exc)) from None
 
 
 def verify(fetch, config, marker, since):
-    sources = {row["uid"]: row for row in json.loads(fetch("/api/datasources"))}
-    for uid, kind in (("asg-prometheus", "prometheus"), ("asg-cloudwatch", "cloudwatch")):
-        require(sources[uid]["type"] == kind, "Unexpected datasource type")
+    sources = {row.get("uid"): row for row in json.loads(fetch("/api/datasources"))}
+    required = {"asg-prometheus": "prometheus", "asg-cloudwatch": "cloudwatch"}
+    for key in ("health", "website", "events"):
+        if config.get(key):
+            required["asg-"+key] = "loki" if key == "events" else "prometheus"
+    for uid, kind in required.items():
+        require(uid in sources, "Missing Grafana datasource UID: "+uid)
+        require(sources[uid].get("type") == kind, "Expected "+kind+" datasource: "+uid)
     check_dashboards(fetch, [key for key in config if config[key]])
     query(fetch, "asg-prometheus", gateway(since))
     for name in ("health", "website"):
         if name not in config:
             continue
         uid = "asg-"+name
-        require(sources[uid]["url"].rstrip("/") == config[name], "Unexpected datasource origin")
+        require(sources[uid].get("url", "").rstrip("/") == config[name], "Unexpected datasource origin: "+uid)
         up = 'up{job="asg_health"}'
         query(fetch, uid, f'{up} == 1 and (timestamp({up}) >= {since}) and (time()-timestamp({up}) < 45)')
         if name == "website":

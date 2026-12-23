@@ -600,8 +600,6 @@ mkdir -p "$BASE_DIR"
 exec 9<"$BASE_DIR"
 flock -n 9 || fail 'Deployment or Gateway log rotation is already running'
 
-SOURCE_WAS_PRESENT=0
-
 if [ ! -d "$APP_DIR/.git" ]; then
     if [ -e "$APP_DIR" ]; then
         fail "APP_DIR exists but is not a Git repository: $APP_DIR"
@@ -611,8 +609,6 @@ if [ ! -d "$APP_DIR/.git" ]; then
     git clone \
         https://github.com/NTNguyen055/Adaptive-Security-Gateway.git \
         "$APP_DIR"
-else
-    SOURCE_WAS_PRESENT=1
 fi
 
 cd "$APP_DIR"
@@ -625,55 +621,36 @@ FETCHED_SHA=$(git rev-parse FETCH_HEAD)
 [ "$FETCHED_SHA" = "$SOURCE_COMMIT" ] || \
     fail "GitHub main=$FETCHED_SHA differs from Jenkins=$SOURCE_COMMIT"
 
-log '[4] Checking out verified release source...'
-
-PREV_COMMIT=""
-
-if [ "$SOURCE_WAS_PRESENT" -eq 1 ]; then
-    PREV_COMMIT=$(git rev-parse HEAD)
-fi
-
-git checkout --detach "$SOURCE_COMMIT"
-
-restore_source() {
-    # Lần bootstrap không có source production cũ để khôi phục.
-    if [ "$SOURCE_WAS_PRESENT" -eq 0 ]; then
-        return 0
-    fi
-
-    log 'Restoring previous source checkout...'
-
-    if ! git checkout --detach "$PREV_COMMIT"; then
-        log 'CRITICAL: Could not restore previous source checkout.'
-        return 1
-    fi
-}
+log '[4] Preparing isolated migration source...'
+ORIGINAL_HEAD=$(git rev-parse HEAD)
+SNAPSHOT="$BASE_DIR/.baseline-$IMAGE_TAG.json"
+STAGE=$(mktemp -d)
+trap 'rm -rf -- "$STAGE"' EXIT
+git archive "$SOURCE_COMMIT" docker-compose.yml tests/check_risk_config.py monitoring grafana | tar -x -C "$STAGE"
+BASELINE="$STAGE/monitoring/release/baseline.py"
+python3 -B "$BASELINE" capture "$STAGE/before.json"
 
 log 'Validating Risk Engine production config...'
 
 if ! command -v python3 >/dev/null || \
-   ! python3 "$APP_DIR/tests/check_risk_config.py" \
+   ! python3 "$STAGE/tests/check_risk_config.py" \
      --env-file "$ENV_PATH"; then
 
-    restore_source || fail 'Source restoration failed'
     fail 'Invalid Risk Engine config; deployment rejected'
 fi
 
 # Check Viewer access before touching the database on an existing installation.
 if ! inventory=$(docker ps -a --format '{{.Names}}'); then
-    restore_source || fail 'Source restoration failed'
     fail 'Cannot inspect current deployment'
 fi
 if grep -Eq '^(docapp_django|openresty_gateway|asg_ml_inference|docapp_redis|grafana|prometheus)$' <<< "$inventory"; then
-    if ! python3 -B monitoring/release/verify.py "$BASE_DIR" --preflight; then
-        restore_source || fail 'Source restoration failed'
+    if ! python3 -B "$STAGE/monitoring/release/verify.py" "$BASE_DIR" --preflight; then
         fail 'Configure a working grafana-viewer.token before migration'
     fi
 fi
 
 log '[5] Pulling release application image...'
 docker pull "${APP_IMAGE}:${IMAGE_TAG}" || {
-    restore_source || fail "Image pull failed and source restoration failed"
     fail "Could not pull release application image"
 }
 
@@ -682,22 +659,19 @@ LABEL_SHA=$(docker image inspect \
     "${APP_IMAGE}:${IMAGE_TAG}")
 
 if [ "$LABEL_SHA" != "$SOURCE_COMMIT" ]; then
-    restore_source || fail "Image revision mismatch and source restoration failed"
     fail "Application image revision mismatch"
 fi
 
 log '[6] Running database migration...'
 export APP_IMAGE_TAG="$IMAGE_TAG"
 
-if ! docker compose --env-file "$ENV_PATH" \
-    run --rm --no-deps \
-    app python manage.py migrate --noinput; then
-    restore_source || fail "Migration failed and source restoration failed"
-    fail "Django migration failed; database requires inspection"
-fi
-
-restore_source || fail "Migration succeeded but source restoration failed"
-
+migration_status=0
+docker compose --project-directory "$APP_DIR" --env-file "$ENV_PATH" -f "$STAGE/docker-compose.yml" \
+    run --rm --no-deps --interactive=false -T app python manage.py migrate --noinput </dev/null || migration_status=$?
+[ "$(git rev-parse HEAD)" = "$ORIGINAL_HEAD" ] || fail 'Checkout changed during migration'
+python3 -B "$BASELINE" compare "$STAGE/before.json" >/dev/null || fail 'Migration baseline changed'
+[ "$migration_status" = 0 ] || fail 'Django migration failed; database requires inspection'
+install -m 600 "$STAGE/before.json" "$SNAPSHOT"
 log "DATABASE MIGRATION SUCCESSFUL: $SOURCE_COMMIT"
 '''
 
@@ -849,6 +823,14 @@ rm -f -- "$P05_VALIDATOR_TMP"
 log 'Production Risk Engine configuration validated'
 
 log '[3] Detecting previous production images...'
+ORIGINAL_HEAD=$(git rev-parse HEAD)
+SNAPSHOT="$BASE_DIR/.baseline-$IMAGE_TAG.json"
+BASELINE=$(mktemp)
+trap 'rm -f -- "$BASELINE"' EXIT
+git show "$SOURCE_COMMIT:monitoring/release/baseline.py" > "$BASELINE"
+PREV_COMMIT=$(python3 -B "$BASELINE" compare "$SNAPSHOT") || fail 'Invalid rollback baseline'
+log "Validated rollback target: $PREV_COMMIT"
+
 
 PREV_APP_IMAGE_ID=""
 PREV_GW_IMAGE_ID=""
@@ -897,6 +879,8 @@ export ML_IMAGE_TAG="$IMAGE_TAG"
 
 select_monitoring() {
     COMPOSE_FILES=()
+    ASG_PROVISIONING_REV=$(git rev-parse "$1:grafana/provisioning") || return 1
+    export ASG_PROVISIONING_REV
     VERIFY_ARGS=()
     EVENTS_ENABLED=0
     export ASG_PROFILE_DIR="$BASE_DIR/observability/$1"
@@ -969,6 +953,7 @@ do_rollback() {
         log 'CRITICAL: Restored container images do not match snapshot.'
         return 1
     fi
+    python3 -B "$BASELINE" active "$PREV_COMMIT" || return 1
     log 'Previous release restored.'
 }
 
@@ -986,7 +971,7 @@ if { [ "$BOOTSTRAP" = 1 ] && [ -f "$BASE_DIR/observability/$SOURCE_COMMIT.json" 
      [ ! -f "$BASE_DIR/observability/$SOURCE_COMMIT.json" ]; } ||
    ! select_monitoring "$SOURCE_COMMIT" || ! release_compose config --quiet ||
    { [ "$EVENTS_ENABLED" = 1 ] && ! python3 -B scripts/log_rotation/ec2_logs.py check-deploy; }; then
-    if [ "$BOOTSTRAP" -ne 1 ]; then git reset --hard "$PREV_COMMIT"; fi
+    git reset --hard "$ORIGINAL_HEAD" || fail "Checkout restoration failed"
     fail 'Invalid monitoring or Compose configuration before activation'
 fi
 
@@ -996,6 +981,11 @@ if ! release_compose up -d --wait \
     --wait-timeout "$COMPOSE_TIMEOUT" --remove-orphans; then
     do_rollback || log 'CRITICAL: Rollback incomplete; manual recovery required.'
     fail 'Compose deployment failed'
+fi
+
+if ! python3 -B "$BASELINE" active "$SOURCE_COMMIT"; then
+    do_rollback || log 'CRITICAL: Rollback incomplete; manual recovery required.'
+    fail 'Runtime does not match the release commit'
 fi
 
 if ! python3 -B scripts/log_rotation/ec2_logs.py prepare; then
@@ -1064,6 +1054,7 @@ log '[9] Updating local production image references...'
 docker tag "${APP_IMAGE}:${IMAGE_TAG}" "${APP_IMAGE}:latest"
 docker tag "${GW_IMAGE}:${IMAGE_TAG}" "${GW_IMAGE}:latest"
 
+rm -f -- "$SNAPSHOT"
 log "DEPLOYMENT SUCCESSFUL: $SOURCE_COMMIT"
 '''
                     writeFile file: 'deploy.sh', text: deployScript
