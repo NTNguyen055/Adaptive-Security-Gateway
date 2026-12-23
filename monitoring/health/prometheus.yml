@@ -1,0 +1,11 @@
+# For a separate Prometheus on EACH host, using that host's loopback.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:
+  - health.rules.yml
+scrape_configs:
+  - job_name: asg_health
+    scrape_timeout: 5s
+    static_configs:
+      - targets: ['127.0.0.1:9100']

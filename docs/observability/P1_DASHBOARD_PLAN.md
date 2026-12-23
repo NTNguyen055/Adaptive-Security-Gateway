@@ -169,6 +169,8 @@ Các ô 03.4–03.9 là bộ lọc reason trên cùng tập can thiệp của 01
 
 **P1.2 · Khảo sát** · [Kết quả production và đề xuất nguồn](P1_2_PRODUCTION_BASELINE.md). Đã xác minh nguồn hiện có, chưa kết nối exporter, log hoặc probe định kỳ. Cần đo chi phí, kiểm thử mất nguồn và chốt quyền, thời hạn lưu trước khi triển khai. Các hạng mục chuyên sâu về độ chính xác model, rule/ML agreement và traffic theo route nằm ngoài 46 panel chính.
 
+**P1.2.1 · Website Availability và Service Health** · [Collector, lịch chạy và truy vấn](../../monitoring/health/README.md) cho 01.1, 01.2, 04.1 và 05.1 đã kiểm thử local. Tách nguồn khỏi Prometheus một target của ASG-Benchmark. Cần Node Exporter textfile P1.2.2, máy probe độc lập và nghiệm thu trước khi bật. Chưa thay đổi production.
+
 <a id="p11-validation"></a>
 ## P1.1 · Đối soát sau triển khai
 
