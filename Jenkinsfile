@@ -136,7 +136,7 @@ pipeline {
                     for lua in xff_guard ip_blacklist geo_block bad_bot \
                         rate_limit rate_limit_redis waf_sqli_xss \
                         jwt_auth risk_engine utils redis_helper metrics_labels \
-                        gateway_fault_guard \
+                        gateway_fault_guard gateway_telemetry \
                         ml_window_tracker ml_inference_client adaptive_policy ml_adaptive_hook ml_telemetry; do
                         test -f "nginx/lua/${lua}.lua" || {
                             echo "MISSING Lua: $lua" >&2

@@ -2,6 +2,8 @@
 
 **Mốc rà soát** · 23/12/2026, nhánh `codex/observability-p1` từ Main #15 `c7fd80b`. P1.0 chốt phạm vi, nguồn và tiêu chí nghiệm thu. Chưa triển khai dashboard mới, exporter, rule cảnh báo hay thay đổi production.
 
+**P1.1** · Đã bổ sung [metric Gateway](../../nginx/lua/gateway_telemetry.lua) cho 02.8 và 04.8, kiểm thử local. Bảng dưới và trạng thái Có/Thiếu trong từng trang vẫn mô tả production tại P1.0. Xem [cách đối soát](#p11-validation) sau khi triển khai.
+
 **Mục tiêu vận hành** · Từ trang 01, trong 10–15 giây người trực xác định được website có phục vụ được không, dấu hiệu nào bất thường và cần mở trang nào. Trong tối đa hai lần bấm, truy cập được biểu đồ hoặc bảng sự kiện liên quan ở cùng khoảng thời gian. Đây là tiêu chí kiểm thử giao diện.
 
 | Trang | Câu hỏi | Dùng ngay | Cần bổ sung | Tổng |
@@ -136,8 +138,8 @@ Các ô 03.4–03.9 là bộ lọc reason trên cùng tập can thiệp của 01
 
 ### Quyết định kỹ thuật đề xuất, chưa áp dụng
 
-- **02.8** · Một histogram đề xuất `asg_proxied_request_duration_seconds{phase="total|upstream"}` dùng bucket đồng nhất trên cùng request application có một upstream timing hợp lệ. Ghi riêng lý do loại cache, retry, thiếu timing để biết độ phủ. Không coi upstream là riêng thời gian xử lý Django. Đánh giá độ phân giải bucket trước khi diễn giải p99.
-- **04.8** · Ghi nguồn quyết định trong request context, kiểm tra nguồn, action và HTTP cuối tại log phase. Counter mới đề xuất `asg_final_decisions_total{source,action}`, nhãn nguồn hữu hạn rule, adaptive, inspection, fault, unknown. Không thêm nhãn vào S. Mỗi quyết định S chỉ có một nguồn. Khi thiếu bằng chứng dùng unknown. Không phát sinh inference phụ.
+- **02.8** · `asg_proxied_request_duration_seconds` dùng bucket đồng nhất trên cùng request application có một upstream timing hợp lệ. Đánh giá độ phân giải bucket trước khi diễn giải p99.
+- **04.8** · `asg_final_decisions_total{source,action}` phân loại từng quyết định S sau khi kiểm tra HTTP cuối tại log phase. Giữ nguyên nhãn S và luồng inference.
 - **01.1, 01.2, 04.1, 05.1** · Probe ngoài EC2 từ vị trí độc lập, ví dụ blackbox exporter riêng hoặc dịch vụ đã có. Chọn URL kiểm tra đại diện website, kiểm soát tần suất và phân loại probe để tránh lẫn traffic ứng dụng. [Django /health/](../../docappsystem/docappsystem/urls.py) dùng SELECT 1 và ghi/đọc cache TTL ngắn. Đọc checks riêng để khoanh vùng lỗi. [ML /health](../../ml/p4/app.py) trả trạng thái và phiên bản model. [Compose](../../docker-compose.yml) có healthcheck app, redis, gateway, ml-inference. Cần chuyển kết quả thành chuỗi thời gian có thời điểm cuối. Không lấy lỗi dependency làm bằng chứng process Django đã dừng.
 - **05.2–05.9** · Đối chiếu nguồn CloudWatch hiện có và vị trí DB trước. [Hồ sơ P1 AWS](../P1_PRODUCTION_ACCEPTANCE_2026-12-08.md) có RDS MySQL, cần xác minh DB hiện hành. Ưu tiên nguồn AWS sẵn có khi phù hợp, node exporter cho host nếu thiếu, collector container giới hạn quyền, Redis exporter và MySQL exporter khi cần. Đánh giá quyền đọc, chi phí API, RAM, disk và số series. Không trao Docker socket cho Grafana. Không bật cùng lúc nhiều collector đo cùng đối tượng.
 - **03.12** · Đánh giá Grafana Alloy → Loki hoặc nguồn log hiện có. Chỉ giữ 5 trường hiển thị trong bảng, loại IP, request ID, raw URI, token và thông tin tài khoản trước khi gửi. Chỉ dùng nhãn hữu hạn. Kiểm tra timezone, độ trễ, log rotation, thời hạn lưu, quyền truy cập và sự kiện bị thiếu. Chưa có nguồn thì Not configured.
@@ -165,4 +167,41 @@ Các ô 03.4–03.9 là bộ lọc reason trên cùng tập can thiệp của 01
 | Trình duyệt và hồi quy | Kiểm tra 1366×768, 1920×1080, link thời gian, tên tiếng Anh, UID/ID, dashboard provisioning. Chạy generator --check, promtool, suite Gateway và benchmark offline |
 | Chi phí | So sánh CPU, RAM, series, samples/scrape, scrape duration, dung lượng dữ liệu/ngày, thời gian truy vấn và latency ứng dụng ở tải tương đương. Không suy rộng từ snapshot |
 
-**Bàn giao P1.0** · Bắt đầu P1.1 với 02.8 và 04.8. Chốt nguồn bên ngoài, quyền, chi phí và thời hạn lưu trong P1.2 trước khi thay đổi hạ tầng. Các hạng mục chuyên sâu về độ chính xác model, rule/ML agreement và traffic theo route nằm ngoài 46 panel chính.
+**Bàn giao P1.1** · Chốt nguồn bên ngoài, quyền, chi phí và thời hạn lưu trong P1.2 trước khi thay đổi hạ tầng. Các hạng mục chuyên sâu về độ chính xác model, rule/ML agreement và traffic theo route nằm ngoài 46 panel chính.
+
+<a id="p11-validation"></a>
+## P1.1 · Đối soát sau triển khai
+
+**02.8 · Gateway & Backend Latency** — Hai đường p95 tính bằng giây. `total` đo từ khi Gateway nhận request đến log phase, bao gồm upstream. `upstream` đo thời gian trao đổi với backend, gồm cả mạng. Không trừ hai p95 để tính chi phí Gateway.
+
+```promql
+histogram_quantile(0.95, sum by (phase, le) (
+  rate(asg_proxied_request_duration_seconds_bucket{job="adaptive_security_gateway"}[5m])
+))
+```
+
+Chấp nhận 0 giây thực đo và cả 5xx nếu có timing header hợp lệ. Mỗi request application còn lại tăng một lần `asg_proxy_timing_exclusions_total{reason}` theo thứ tự ưu tiên sau.
+
+| reason | Ý nghĩa |
+|---|---|
+| cache | HIT, STALE, UPDATING hoặc REVALIDATED |
+| no_upstream / missing | Thiếu response time, phân biệt theo sự hiện diện của địa chỉ upstream |
+| retry | Nhiều lần thử hoặc nhiều nhóm upstream |
+| invalid | Thời gian tổng hoặc response time không hợp lệ |
+| no_header | Thiếu timing header hợp lệ, có thể do lỗi kết nối |
+
+**Final Decision Source** — Dùng cho 04.8 với bộ lọc `source="adaptive"`. Truy vấn dưới đây đối soát toàn bộ nguồn theo lượt ước tính trong khoảng chọn.
+
+```promql
+sum by (source, action) (
+  increase(asg_final_decisions_total{job="adaptive_security_gateway"}[$__range])
+)
+```
+
+`rule` ghi nhận block/limit từ policy thông thường. `adaptive` cần nhánh Enforce thực sự kết thúc request và không fallback. `inspection` ghi nhận reject/unavailable khi kiểm tra đầu vào. `fault` gồm fault guard và login accounting, kể cả khi giữ nguyên block/limit trước đó. `unknown` dành cho quyết định đã xác nhận nhưng thiếu bằng chứng nguồn. Bỏ qua pass, chưa đánh giá và mã lỗi đơn thuần từ backend.
+
+**Kiểm tra trên từng instance** sau khi các worker đồng bộ, cùng vòng đời counter và cùng mốc scrape ổn định.
+
+- Hai `_count` của histogram phải bằng nhau. Một trong hai cộng tổng exclusions phải bằng tổng `asg_http_requests_total{traffic_class="application"}`. Histogram chỉ xuất hiện sau quan sát đầu tiên. Khi thiếu mẫu, giữ trạng thái thiếu dữ liệu.
+- Cộng theo action của counter nguồn phải khớp `nginx_security_decisions_total` cộng theo action. Hai góc nhìn cùng sự kiện, tránh cộng chồng. Kiểm tra reset, thiếu mẫu đầu và lỗi ghi metric khi có sai lệch.
+- [Kiểm thử OpenResty](../../nginx/tests/check_http_traffic.py) chạy trong container cách ly với backend giả lập, so sánh HTTP và counter hiện có khi cả hai hàm ghi mới phát sinh lỗi. Cần đo thêm chi phí dưới tải thực tế.
