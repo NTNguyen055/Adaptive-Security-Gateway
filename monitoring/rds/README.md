@@ -6,9 +6,11 @@
 
 Ngày 23/12/2026, UTC+7, AWS CLI máy làm việc đọc được cả 8 metric RDS trong khảo sát. RDS MySQL asg-mysql-prod ở ap-southeast-1 báo available. Khi đối soát 05.9, mốc cuối 15:46 có 4 connections trung bình, đọc 0 ms với ReadIOPS > 0 và ghi khoảng 0,175 ms. Mỗi metric gốc có 30 mẫu một phút. Biểu thức trả 17 điểm đọc và 30 điểm ghi. Đối soát theo timestamp, bỏ điểm không có I/O, không nối qua khoảng trống.
 
-Grafana trên EC2 phiên bản 12.0.2 có plugin CloudWatch tích hợp. EC2 yêu cầu IMDSv2, hop limit 2. IAM Simulator cho role asg-app-ec2-role báo implicitDeny với GetMetricData, ListMetrics và GetMetricStatistics. Máy làm việc và Grafana trên EC2 dùng danh tính khác nhau. Không thay đổi IAM, chưa kiểm tra truy vấn Grafana production đến AWS. Kết quả mô phỏng không đảm bảo quyền thực tế nếu có SCP, permissions boundary hoặc hạn chế mạng.
+Grafana trên EC2 phiên bản 12.0.2 có plugin CloudWatch tích hợp. EC2 yêu cầu IMDSv2, hop limit 2. Ban đầu role EC2 thiếu GetMetricData. Sau khi chủ tài khoản gắn ASG-Grafana-CloudWatch-Read-SG ngày 23/12/2026, IAM Simulator cho phép GetMetricData ở Singapore, implicitDeny ở us-east-1 và implicitDeny với ListMetrics, PutMetricData ở cả hai vùng. Boto3 chạy trên EC2 xác nhận provider iam-role, STS xác nhận asg-app-ec2-role và cả 7 truy vấn gốc/biểu thức trả Complete. Cửa sổ 30 phút đầu bao gồm thời điểm RDS recovery và availability khoảng 19:39–19:41 UTC+7, chỉ có 9–10 mẫu. Kiểm tra lại 10 phút kết thúc lúc 19:59 UTC+7 có đủ 10/10 mẫu cho từng metric gốc. Chưa kiểm tra luồng Grafana production đến AWS sau CD.
 
-## Quyền cần phê duyệt
+## Tham chiếu cấu hình quyền đã áp dụng
+
+Không cần cấp lại cho role hiện tại. Các bước sau dành cho triển khai mới.
 
 1. Trước khi kích hoạt, xác nhận role gắn với EC2 ứng dụng vẫn là `asg-app-ec2-role`. Quyền cấp cho role này có thể được dùng bởi workload khác lấy được cùng danh tính EC2. Kiểm tra quyền người dùng Grafana có thể truy vấn datasource.
 2. Nếu chấp nhận phạm vi trên, mở AWS Console → IAM → Roles → asg-app-ec2-role → Permissions → Add permissions → Create inline policy → JSON. Dán [get-metric-data.json](get-metric-data.json), đặt tên `ASG-Grafana-CloudWatch-Read-SG`, xem lại và tạo. Không thay policy sẵn có. Nếu cần cô lập quyền riêng cho Grafana, hoãn bước này và thiết kế danh tính workload riêng.

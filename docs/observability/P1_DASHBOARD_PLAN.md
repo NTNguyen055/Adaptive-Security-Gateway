@@ -175,7 +175,9 @@ Các ô 03.4–03.9 là bộ lọc reason trên cùng tập can thiệp của 01
 
 **P1.2.3 · Redis Exporter** · Đã thử [Redis INFO qua textfile](../../monitoring/health/README.md) cho 05.8 ở local. Đề xuất bảng với đơn vị riêng cho memory pressure, connections và GET/SET latency. Dùng throughput và lỗi làm chẩn đoán. Chưa bật lịch trên EC2, cần đo chi phí và kiểm tra quyền trước khi triển khai.
 
-**P1.2.4 · RDS CloudWatch** · Đã kiểm thử [datasource và truy vấn cho 05.9](../../monitoring/rds/README.md) bằng Grafana 12.0.2 cách ly và đối soát RDS qua AWS CLI. 05.9 dùng connections và độ trễ I/O đọc/ghi, hai trục đơn vị riêng. Đề xuất refresh 60 giây cho 05. Role EC2 hiện thiếu GetMetricData. Chờ phê duyệt quyền và nghiệm thu sau CD. Chưa tạo panel mới.
+**P1.2.4 · RDS CloudWatch** · Đã kiểm thử [datasource và truy vấn cho 05.9](../../monitoring/rds/README.md) bằng Grafana 12.0.2 cách ly và đối soát RDS qua AWS CLI. 05.9 dùng connections và độ trễ I/O đọc/ghi, hai trục đơn vị riêng. Đề xuất refresh 60 giây cho 05. Đã xác nhận quyền GetMetricData bằng SDK trên EC2, chờ nghiệm thu Grafana sau CD.
+
+**P1.2.5 · Security Events & Alerting Readiness** · [Nguồn sự kiện và trạng thái alert](../../monitoring/events/README.md) đã thử local. Ngày 23/12/2026 tại 19:53 UTC+7, Grafana production có 0 rule và 2 datasource Prometheus, Prometheus có 0 nhóm rule. Bộ lọc thử tại EC2 chỉ xuất số đếm trên 500 dòng v3, nhận 118 can thiệp, bỏ qua 382 và 0 dòng lỗi. Chưa bật Loki hay gửi thông báo. 01.8 và 03.12 dùng Not configured khi đã xác minh chưa có nguồn tương ứng. P1.2.6 cần kiểm tra chi phí, quyền, rotation và reboot trước khi triển khai.
 
 <a id="p11-validation"></a>
 ## P1.1 · Đối soát sau triển khai
