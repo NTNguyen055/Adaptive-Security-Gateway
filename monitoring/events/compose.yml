@@ -1,0 +1,59 @@
+# Optional overlay. Resolve all relative paths from the main Compose project.
+services:
+  grafana:
+    environment:
+      GF_PATHS_PROVISIONING: /etc/asg-provisioning
+    networks:
+      - events
+    volumes:
+      - ./grafana/provisioning/datasources/prometheus.yml:/etc/asg-provisioning/datasources/prometheus.yml:ro
+      - ./grafana/provisioning/datasources/cloudwatch.yml:/etc/asg-provisioning/datasources/cloudwatch.yml:ro
+      - ./monitoring/events/datasource.yaml:/etc/asg-provisioning/datasources/asg-events.yaml:ro
+      - ./grafana/provisioning/dashboards:/etc/asg-provisioning/dashboards:ro
+  asg-loki:
+    image: grafana/loki@sha256:00981fd9455db8589c3aa6d06744af3138c4b2c32fdec62101e92c7a704b2642
+    restart: unless-stopped
+    command: ["-config.file=/etc/asg/loki.yaml"]
+    volumes:
+      - ./monitoring/events/loki.yaml:/etc/asg/loki.yaml:ro
+      - event_data:/loki
+    networks: [events]
+    mem_limit: 384m
+    cpus: 0.5
+    logging: &bounded
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+  asg-events:
+    image: python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+    # Separate from the Gateway worker, including after USR1 reopens error.log.
+    user: "65532:101"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    command: ["python", "-IB", "/app/events.py"]
+    tmpfs:
+      - /run/reader:uid=65532,gid=101,mode=0700,size=64k,noexec,nosuid,nodev
+    healthcheck:
+      test: ["CMD", "python", "-IB", "/app/events.py", "--check"]
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+    volumes:
+      - ./monitoring/events/events.py:/app/events.py:ro
+      - ./logs/nginx:/input:ro
+      - type: bind
+        source: ./logs/asg-events-state
+        target: /state
+        bind:
+          create_host_path: false
+    networks: [events]
+    mem_limit: 64m
+    cpus: 0.25
+    logging: *bounded
+networks:
+  events:
+    internal: true
+volumes:
+  event_data:

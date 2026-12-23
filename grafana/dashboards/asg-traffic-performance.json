@@ -1,0 +1,932 @@
+{
+  "uid": "asg-traffic-performance",
+  "id": null,
+  "title": "ASG · 02 · Traffic & Performance",
+  "version": 3,
+  "schemaVersion": 41,
+  "editable": false,
+  "tags": [
+    "adaptive-security-gateway",
+    "monitoring"
+  ],
+  "timezone": "browser",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "link",
+      "title": "01 · Overview",
+      "url": "/d/asg-security-overview?timezone=${__timezone}",
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "03 · Security",
+      "url": "/d/asg-rule-based-detections?timezone=${__timezone}",
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "04 · ML",
+      "url": "/d/asg-ml-adaptive-detections?timezone=${__timezone}",
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "05 · Infrastructure",
+      "url": "/d/asg-infrastructure-services?timezone=${__timezone}",
+      "keepTime": true,
+      "targetBlank": false
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "name": "ASG deployments",
+        "type": "tags",
+        "tags": [
+          "asg-deploy"
+        ],
+        "enable": true,
+        "hide": true,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "iconColor": "#8E8E8E"
+      }
+    ]
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "title": "Total Application Requests",
+      "description": "Excludes metrics, health and other traffic. Estimated over the selected range. Increases before the first scrape may be missed.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "w": 7,
+        "y": 0,
+        "h": 4
+      }
+    },
+    {
+      "title": "HTTP Success Rate",
+      "description": "2xx / application requests. Excludes redirects. Estimated over the selected range. Increases before the first scrape may be missed.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=~\"2..\"}[$__range]))) / ((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[$__range]))) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 7,
+        "w": 5,
+        "y": 0,
+        "h": 4
+      }
+    },
+    {
+      "title": "Client Error Rate",
+      "description": "4xx / application requests including policy responses. Estimated over the selected range. Increases before the first scrape may be missed.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=~\"4..\"}[$__range]))) / ((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[$__range]))) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "links": [
+        {
+          "title": "Open 03.10 · Security Monitoring",
+          "url": "/d/asg-rule-based-detections?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=10",
+          "targetBlank": false
+        }
+      ],
+      "id": 3,
+      "gridPos": {
+        "x": 12,
+        "w": 6,
+        "y": 0,
+        "h": 4
+      }
+    },
+    {
+      "title": "Server Error Rate",
+      "description": "5xx / application requests. Estimated over the selected range. Increases before the first scrape may be missed.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=~\"5..\"}[$__range]))) / ((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[$__range]))) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "text"
+              },
+              {
+                "value": 1e-06,
+                "color": "orange"
+              },
+              {
+                "value": 1,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center"
+      },
+      "links": [
+        {
+          "title": "Open 05.1 · Infrastructure & Services",
+          "url": "/d/asg-infrastructure-services?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=1",
+          "targetBlank": false
+        }
+      ],
+      "id": 4,
+      "gridPos": {
+        "x": 18,
+        "w": 6,
+        "y": 0,
+        "h": 4
+      }
+    },
+    {
+      "title": "Request Rate Over Time",
+      "description": "Application only. See Diagnostics for internal traffic.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(rate(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "Application",
+          "refId": "A",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:req/min",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "auto",
+            "pointSize": 3
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "w": 12,
+        "y": 4,
+        "h": 8
+      }
+    },
+    {
+      "title": "HTTP Status Breakdown",
+      "description": "Application responses by status. Investigate 403/429 in Security and 503 in Services. Estimated over the selected range. Increases before the first scrape may be missed.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum by (status) (increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[$__range])) > 0) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "HTTP {{status}}",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "last"
+          ],
+          "fields": ""
+        },
+        "textMode": "auto",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "namePlacement": "left",
+        "text": {
+          "valueSize": 22,
+          "titleSize": 14
+        }
+      },
+      "links": [
+        {
+          "title": "Open 03.10 · Security Monitoring",
+          "url": "/d/asg-rule-based-detections?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=10",
+          "targetBlank": false
+        },
+        {
+          "title": "Open 05.1 · Infrastructure & Services",
+          "url": "/d/asg-infrastructure-services?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=1",
+          "targetBlank": false
+        }
+      ],
+      "id": 6,
+      "gridPos": {
+        "x": 12,
+        "w": 12,
+        "y": 4,
+        "h": 8
+      }
+    },
+    {
+      "title": "Response Time — P50/P95/P99",
+      "description": "Application response time. Rolling five minutes. Percentiles are estimates. Check sample count in the tooltip.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(1000 * histogram_quantile(0.5, sum by (le) (rate(asg_http_request_duration_seconds_bucket{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m]))) and on() ((sum(rate(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "P50",
+          "refId": "A",
+          "instant": false,
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(1000 * histogram_quantile(0.95, sum by (le) (rate(asg_http_request_duration_seconds_bucket{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m]))) and on() ((sum(rate(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "P95",
+          "refId": "B",
+          "instant": false,
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(1000 * histogram_quantile(0.99, sum by (le) (rate(asg_http_request_duration_seconds_bucket{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m]))) and on() ((sum(rate(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m])) * 60) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "P99",
+          "refId": "C",
+          "instant": false,
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(sum(increase(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "Samples",
+          "refId": "D",
+          "instant": false,
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "((sum(increase(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[5m]))) < 20) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "Low sample size",
+          "refId": "E",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "auto",
+            "pointSize": 3
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Samples"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": false
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Low sample size"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": false
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "w": 12,
+        "y": 12,
+        "h": 8
+      }
+    },
+    {
+      "title": "Gateway & Backend Latency",
+      "description": "P95 on the same eligible proxied requests over five minutes. Gateway includes backend time. Do not subtract percentiles.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "asg-prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(1000 * histogram_quantile(0.95, sum by (le) (rate(asg_proxied_request_duration_seconds_bucket{job=\"adaptive_security_gateway\",phase=\"total\"}[5m]))) and on() ((sum(rate(asg_proxied_request_duration_seconds_count{job=\"adaptive_security_gateway\",phase=\"total\"}[5m])) * 60) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "Gateway end-to-end",
+          "refId": "A",
+          "instant": false,
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "(1000 * histogram_quantile(0.95, sum by (le) (rate(asg_proxied_request_duration_seconds_bucket{job=\"adaptive_security_gateway\",phase=\"upstream\"}[5m]))) and on() ((sum(rate(asg_proxied_request_duration_seconds_count{job=\"adaptive_security_gateway\",phase=\"upstream\"}[5m])) * 60) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "Backend",
+          "refId": "B",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "spanNulls": false,
+            "showPoints": "auto",
+            "pointSize": 3
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [
+        {
+          "title": "Open 05.1 · Infrastructure & Services",
+          "url": "/d/asg-infrastructure-services?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=1",
+          "targetBlank": false
+        }
+      ],
+      "id": 8,
+      "gridPos": {
+        "x": 12,
+        "w": 12,
+        "y": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "row",
+      "title": "Diagnostics",
+      "id": 100,
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "title": "Traffic by Class",
+          "description": "Each request belongs to one class. Rolling five-minute rate.",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "asg-prometheus"
+              },
+              "expr": "(sum by (traffic_class) (rate(asg_http_requests_total{job=\"adaptive_security_gateway\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+              "legendFormat": "{{traffic_class}}",
+              "refId": "A",
+              "instant": false,
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix:req/min",
+              "noValue": "No data",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "min": 0,
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 5,
+                "spanNulls": false,
+                "showPoints": "auto",
+                "pointSize": 3
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "id": 101,
+          "gridPos": {
+            "x": 0,
+            "w": 12,
+            "y": 21,
+            "h": 8
+          }
+        },
+        {
+          "title": "HTTP Counter Reconciliation",
+          "description": "Compare after worker sync. Do not add these lines.",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "asg-prometheus"
+              },
+              "expr": "(sum(rate(nginx_http_requests_total{job=\"adaptive_security_gateway\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+              "legendFormat": "Legacy",
+              "refId": "A",
+              "instant": false,
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "asg-prometheus"
+              },
+              "expr": "(sum(rate(asg_http_requests_total{job=\"adaptive_security_gateway\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+              "legendFormat": "All classes",
+              "refId": "B",
+              "instant": false,
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "suffix:req/min",
+              "noValue": "No data",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "min": 0,
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 5,
+                "spanNulls": false,
+                "showPoints": "auto",
+                "pointSize": 3
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "id": 102,
+          "gridPos": {
+            "x": 12,
+            "w": 12,
+            "y": 21,
+            "h": 8
+          }
+        },
+        {
+          "title": "Metrics Requests",
+          "description": "Internal scrapes. Estimated over the selected range. Increases before the first scrape may be missed.",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "asg-prometheus"
+              },
+              "expr": "(sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"metrics\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+              "legendFormat": "",
+              "refId": "A",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "text"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "values": false,
+              "calcs": [
+                "last"
+              ],
+              "fields": ""
+            },
+            "textMode": "auto",
+            "graphMode": "none",
+            "colorMode": "value",
+            "justifyMode": "center"
+          },
+          "id": 103,
+          "gridPos": {
+            "x": 0,
+            "w": 12,
+            "y": 29,
+            "h": 8
+          }
+        },
+        {
+          "title": "Latency Samples",
+          "description": "Application observations. Estimated over the selected range. Increases before the first scrape may be missed.",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "asg-prometheus"
+              },
+              "expr": "(sum(increase(asg_http_request_duration_seconds_count{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[$__range]))) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+              "legendFormat": "",
+              "refId": "A",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "text"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "values": false,
+              "calcs": [
+                "last"
+              ],
+              "fields": ""
+            },
+            "textMode": "auto",
+            "graphMode": "none",
+            "colorMode": "value",
+            "justifyMode": "center"
+          },
+          "id": 104,
+          "gridPos": {
+            "x": 12,
+            "w": 12,
+            "y": 29,
+            "h": 8
+          }
+        }
+      ]
+    }
+  ]
+}

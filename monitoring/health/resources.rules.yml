@@ -1,0 +1,64 @@
+groups:
+  - name: asg_host
+    rules:
+      # Require a baseline before the rate window, including for a cold exporter.
+      - record: asg:host:cpu_percent
+        expr: |
+          100 * (1 - avg by (job, instance) (
+            rate(node_cpu_seconds_total{job="asg_health",mode="idle"}[1m])
+            and node_cpu_seconds_total{job="asg_health",mode="idle"} offset 1m
+          ))
+          and on(job, instance) (up{job="asg_health"} == 1)
+          and on(job, instance) (node_scrape_collector_success{job="asg_health",collector="cpu"} == 1)
+      - record: asg:host:memory_percent
+        expr: |
+          100 * (1 - node_memory_MemAvailable_bytes{job="asg_health"}
+            / (node_memory_MemTotal_bytes{job="asg_health"} > 0))
+          and on(job, instance) (up{job="asg_health"} == 1)
+      - record: asg:host:disk_used_percent
+        expr: |
+          100 * (1 - node_filesystem_avail_bytes{job="asg_health",mountpoint="/"}
+            / (node_filesystem_size_bytes{job="asg_health",mountpoint="/"} > 0))
+          and on(job, instance) (up{job="asg_health"} == 1)
+      - record: asg:host:receive_bytes_per_second
+        expr: |
+          rate(node_network_receive_bytes_total{job="asg_health",device="ens5"}[1m])
+          and node_network_receive_bytes_total{job="asg_health",device="ens5"}
+          and node_network_receive_bytes_total{job="asg_health",device="ens5"} offset 1m
+          and on(job, instance) (up{job="asg_health"} == 1)
+      - record: asg:host:transmit_bytes_per_second
+        expr: |
+          rate(node_network_transmit_bytes_total{job="asg_health",device="ens5"}[1m])
+          and node_network_transmit_bytes_total{job="asg_health",device="ens5"}
+          and node_network_transmit_bytes_total{job="asg_health",device="ens5"} offset 1m
+          and on(job, instance) (up{job="asg_health"} == 1)
+  - name: asg_containers
+    rules:
+      - record: asg:container:fresh
+        expr: |
+          (asg_container_present{job="asg_health"} == 1)
+          and on(job, instance) (up{job="asg_health"} == 1)
+          and on(job, instance) (node_textfile_scrape_error{job="asg_health"} == 0)
+          and on(job, instance) (time() - asg_services_collected_timestamp_seconds{job="asg_health"} >= 0)
+          and on(job, instance) (time() - asg_services_collected_timestamp_seconds{job="asg_health"} <= 45)
+      - record: asg:container:cpu_cores
+        expr: |
+          rate(asg_container_cpu_usage_seconds_total{job="asg_health"}[1m])
+          and asg_container_cpu_usage_seconds_total{job="asg_health"} offset 1m
+          and (asg_container_started_timestamp_seconds{job="asg_health"}
+            == asg_container_started_timestamp_seconds{job="asg_health"} offset 1m)
+          and (asg_container_resources_available{job="asg_health"} == 1)
+          and (changes(asg_container_started_timestamp_seconds{job="asg_health"}[1m]) == 0)
+          and (changes(asg_container_created_timestamp_seconds{job="asg_health"}[1m]) == 0)
+          and asg:container:fresh
+      - record: asg:container:memory_working_set_bytes
+        expr: |
+          asg_container_memory_working_set_bytes{job="asg_health"}
+          and (asg_container_resources_available{job="asg_health"} == 1)
+          and asg:container:fresh
+      - record: asg:container:restart_count
+        expr: asg_container_restart_count{job="asg_health"} and asg:container:fresh
+      - record: asg:container:recreations_5m
+        expr: |
+          changes(asg_container_created_timestamp_seconds{job="asg_health"}[5m])
+          and asg:container:fresh

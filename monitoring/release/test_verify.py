@@ -1,0 +1,75 @@
+"""Release gates against synthetic Grafana responses. No credentials or network."""
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from urllib.parse import parse_qs, urlsplit
+
+import verify
+
+
+class Monitoring(unittest.TestCase):
+    def setUp(self):
+        self.config = {"health": "https://host.internal", "website": "https://probe.internal", "events": True}
+        self.marker = "1750000000000000000"
+        self.paths = []
+        self.dashboards = {d["uid"]: d for _, d in verify.render_profile.generate.dashboards(self.config)}
+
+    def fetch(self, path):
+        self.paths.append(path)
+        if path == "/api/datasources":
+            return json.dumps([{"uid": "asg-prometheus", "type": "prometheus"},
+                               {"uid": "asg-cloudwatch", "type": "cloudwatch"}] + [
+                {"uid": "asg-"+k, "url": v} for k, v in self.config.items()])
+        if path.startswith("/api/dashboards/uid/"):
+            return json.dumps({"dashboard": self.dashboards[path.split("/")[-1]]})
+        if "/loki/" in path:
+            return json.dumps({"status": "success", "data": {"result": [
+                {"values": [[self.marker, self.marker]]}]}})
+        return json.dumps({"status": "success", "data": {"resultType": "vector",
+                                                           "result": [{"value": [100, "1"]}]}})
+
+    def test_enabled_sources(self):
+        verify.verify(self.fetch, self.config, self.marker, 100)
+        queries = [parse_qs(urlsplit(p).query)["query"][0] for p in self.paths if "query?" in p]
+        self.assertEqual(len(queries), 8)
+        for expected in ("asg_website_checked_timestamp_seconds", "asg_redis_checked_timestamp_seconds",
+                         "asg:container:fresh", "asg:services:healthy", "asg:host:memory_percent"):
+            self.assertTrue(any(expected in expr for expr in queries))
+
+    def test_base_has_no_optional_dependencies(self):
+        self.dashboards = {d["uid"]: d for _, d in verify.render_profile.generate.dashboards()}
+        verify.verify(self.fetch, {}, "", 100)
+        self.assertEqual(sum("/proxy/" in path for path in self.paths), 1)
+
+    def test_stale_layout(self):
+        with self.assertRaises(verify.CheckFailed):
+            verify.verify(self.fetch, {}, "", 100)
+
+    def test_invalid_scrape_results(self):
+        one = {"value": [100, "1"]}
+        for rows in ([], [one, one], [{"value": [100, "0"]}], [{"value": [100, "NaN"]}]):
+            with self.subTest(rows=rows), self.assertRaises(verify.CheckFailed):
+                verify.query(lambda _: json.dumps({"status": "success", "data": {
+                    "resultType": "vector", "result": rows}}), "asg-health", "up")
+
+    def test_missing_or_previous_canary(self):
+        for marker in ("", "1750000000000000001"):
+            with self.assertRaises(verify.CheckFailed):
+                verify.check_events(self.fetch, marker)
+
+    @unittest.skipUnless(os.name == "posix", "Linux token file metadata")
+    def test_token_permissions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder).resolve() / "viewer"
+            path.write_text("fixture\n")
+            path.chmod(0o600)
+            self.assertEqual(verify.viewer(path), "fixture")
+            alias = path.with_suffix(".link")
+            alias.symlink_to(path)
+            with self.assertRaises(verify.CheckFailed):
+                verify.viewer(alias)
+            path.chmod(0o644)
+            with self.assertRaises(verify.CheckFailed):
+                verify.viewer(path)

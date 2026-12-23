@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Prometheus và Grafana cho ASG
 
-**Trạng thái** · Đã kiểm tra [P0.0 trên EC2 sau main #14](observability/EC2_BASELINE_2026-12-23_main-14.md) tại `main@8bdb858`. P0.1–P0.3 đã triển khai và kiểm thử local. Chưa deploy hoặc nghiệm thu P0.4 trên EC2. P0–P2 bên dưới là độ ưu tiên của công việc monitoring, độc lập với các giai đoạn nghiên cứu đã nghiệm thu.
+**Trạng thái** · P0.0 đã có [baseline Main #14](observability/EC2_BASELINE_2026-12-23_main-14.md). P0.1–P0.3 đã lên EC2 trong Main #15. P0.4 đã xác minh triển khai và kiểm tra traffic có phát sinh, chưa đủ bằng chứng liên tục 24 giờ. P1.0 đã rà soát nguồn và lập [kế hoạch 46 panel cho 5 dashboard](observability/P1_DASHBOARD_PLAN.md). Các giai đoạn này thuộc lộ trình monitoring, độc lập với các giai đoạn nghiên cứu đã nghiệm thu.
 
 Mục tiêu đầu tiên là biết website có phục vụ được người dùng, số liệu có đáng tin và ML có gặp lỗi thật hay không. Giữ nguyên chính sách xử lý request, ML_MODE và model trong các đợt thay đổi telemetry.
 
@@ -64,7 +64,7 @@ Lưu biên bản tại `docs/observability/EC2_BASELINE_<ngày>_<build>.md` khi 
 | application | Các đường dẫn web còn lại trên 80/443 ngoài ACME HTTP, gồm redirect, static, media, request bị chặn và HTTP lỗi |
 | other | ACME challenge trên HTTP, đường dẫn khác trên 9145 và trường hợp còn lại |
 
-Chạy `python nginx/tests/check_http_traffic.py` với image local `adaptive-security-gateway:local` hoặc đặt `ASG_TEST_GATEWAY_IMAGE`. Container không mở port, dùng backend giả lập và Redis không khả dụng. [Test](../../nginx/tests/check_http_traffic.py) đối soát từng status và từng bucket, count, sum. Snapshot chỉ có probe ghi 2 health + 1 metrics. Snapshot hỗn hợp ghi 6 application + 2 health + 2 metrics + 2 other. Lượt lấy snapshot được ghi ở log phase sau khi phản hồi, nên xuất hiện trong lần đọc tiếp theo. Bucket hữu hạn chưa có quan sát có thể chưa được xuất. Không tự điền 0 khi mất scrape.
+Chạy `python nginx/tests/check_http_traffic.py` với image local `adaptive-security-gateway:local` hoặc đặt `ASG_TEST_GATEWAY_IMAGE`. Container không mở port, dùng backend giả lập và Redis không khả dụng. [Test](../nginx/tests/check_http_traffic.py) đối soát từng status và từng bucket, count, sum. Snapshot chỉ có probe ghi 2 health + 1 metrics. Snapshot hỗn hợp ghi 6 application + 2 health + 2 metrics + 2 other. Lượt lấy snapshot được ghi ở log phase sau khi phản hồi, nên xuất hiện trong lần đọc tiếp theo. Bucket hữu hạn chưa có quan sát có thể chưa được xuất. Không tự điền 0 khi mất scrape.
 
 Truy vấn kiểm tra sau triển khai, lần lượt cho lưu lượng từng nhóm và p95 của riêng ứng dụng tính bằng giây.
 
@@ -148,34 +148,25 @@ Mỗi panel có mô tả tiếng Việt về đơn vị, phạm vi, nguồn, m�
 - Không còn scrape trùng ngoài dự kiến. Traffic kiểm tra được tách khỏi số liệu ứng dụng. Có phân biệt thiếu verdict và lỗi gọi ML. Mọi lỗi vận hành đã xác nhận phải có kết quả xử lý và kiểm tra lại.
 - Kiểm tra dashboard với 30 phút, 6 giờ và 24 giờ, bao gồm dữ liệu thưa. Test restart, mất scrape và lỗi dịch vụ ở local. Nếu production thiếu mẫu, ghi rõ mục chưa xác minh và lịch đo lại, không đánh dấu đạt toàn bộ.
 
-## 4. P1 — Thiết kế năm dashboard
+## 4. P1 — Năm dashboard vận hành
 
-| Trang và câu hỏi | Hàng đầu | Chi tiết và điều hướng | Phụ thuộc mới |
-|---|---|---|---|
-| 01 · Tổng quan — Website có phục vụ được không? | Probe web, scrape, request ứng dụng, 5xx, p95, quyết định chặn | Tóm tắt trạng thái từng dịch vụ, thời điểm CD, liên kết 02–05 | Probe bên ngoài có kiểm soát, health từng dịch vụ |
-| 02 · Traffic và hiệu năng — Chậm ở đâu? | Lượt ứng dụng, health, metrics, other | Status, method, nhóm route, p50/p95/p99 Gateway và upstream, byte vào/ra, kết nối | Phân nhóm P0.1, đo upstream và kết nối. Phân biệt request và lần thử upstream |
-| 03 · Bảo mật — Gateway can thiệp vì sao? | Block, limit, reject, unavailable | Các panel nguyên nhân riêng, action × reason, risk p50/p95 và số mẫu, bảng nguồn quyết định | Ghi nguồn quyết định cuối và tín hiệu riêng |
-| 04 · ML và Adaptive — ML đóng góp gì? | Mode, model, health, lượt đánh giá, tỷ lệ fallback | Cache, lỗi predict, latency, IF score, shadow anomaly, hành động thực thi, mức bao phủ | P0.2 và đối chiếu rule/ML trên cùng request |
-| 05 · Hạ tầng — Thành phần nào có vấn đề? | EC2 CPU, RAM, disk, container health, restart | Network, Redis, MySQL, Django, ML, tình trạng scrape, dung lượng Prometheus | Kiểm kê nguồn sẵn có, thêm exporter hoặc metrics dịch vụ theo nhu cầu |
+[Kế hoạch P1.0](observability/P1_DASHBOARD_PLAN.md) là tài liệu chính cho danh mục metric, từng panel, liên kết điều tra và tiêu chí nghiệm thu. Mục 2–3 ở trên ghi lại P0. Từ P1, toàn bộ giao diện Grafana dùng tiếng Anh, kể cả tooltip, đơn vị, legend và trạng thái. Tài liệu vận hành vẫn dùng tiếng Việt.
 
-### Quy tắc riêng cho trang 03 và 04
+| Trang | Số panel chính | Trọng tâm |
+|---|---:|---|
+| 01 — System Overview | 8 | Khả dụng, sức khỏe dịch vụ, traffic, lỗi, p95, can thiệp và cảnh báo |
+| 02 — Traffic & Performance | 8 | HTTP theo nhóm status, tốc độ, độ trễ Gateway và upstream |
+| 03 — Security Monitoring | 12 | Quyết định cuối, lý do, bảng sự kiện. Bad Bot, Brute Force và IP Blacklist độc lập |
+| 04 — ML & Adaptive Security | 8 | Sức khỏe ML, mode, outcome, tỷ lệ bất thường và fallback, latency, thực thi cuối |
+| 05 — Infrastructure & Services | 10 | EC2, container, dependency và trạng thái monitoring |
 
-- Hàng nguyên nhân thứ nhất gồm **Bad Bot | Brute Force | IP Blacklist**. Mỗi ô có tổng và diễn biến riêng. Phân rã scanner/headless và manual/auto/cached ở bảng dưới.
-- Hàng kế tiếp gồm Geo Block, XFF, SQLi, XSS, JWT, Rate Limit và nhóm còn lại. Hiển thị riêng lỗi inspection và unavailable. Dùng một ánh xạ duy nhất để không chồng nhóm. Mỗi quyết định cuối chỉ có một reason theo thứ tự ưu tiên. Số lần kích hoạt tín hiệu có thể nhiều hơn số quyết định.
-- Bổ sung counter quyết định cuối có nguồn hữu hạn như rule, adaptive, inspection, fault, unknown. Xác minh nguồn tại điểm quyết định và status cuối. Không suy ra nguồn từ mã HTTP. Chỉ hiển thị “được cho qua” khi có số đo pass trực tiếp cùng phạm vi.
-- Với ML, ghi bảng chéo kết quả rule và ML ngay trên cùng request đủ điều kiện, kèm số lượt chưa đánh giá. Không suy ra độ chính xác, false positive hoặc số tấn công thật khi thiếu nhãn chuẩn. Không chạy thêm inference trên request bị chặn chỉ để lấp biểu đồ.
-
-### Nguồn và chi phí
-
-Django cấu hình [MySQL](../docappsystem/docappsystem/settings.py). Xác minh vị trí DB trên EC2 trước khi chọn CloudWatch hoặc exporter phù hợp. Ưu tiên nguồn sẵn có. Chỉ thêm node exporter, nguồn container, Redis/MySQL exporter hoặc probe khi đã xác định quyền, chi phí và nhu cầu. Kiểm tra bên ngoài cần điểm đo bên ngoài EC2. Khi chưa có nguồn, ghi rõ “Chưa cấu hình”.
-
-Đo số series, thời gian scrape, lỗi ghi metric, CPU/RAM, tăng trưởng ổ đĩa và p95 trước/sau từng đợt. Chọn retention theo dung lượng thực tế. Dùng danh sách nhãn hữu hạn. Không dùng IP, user ID, request ID, URI thô, cache key hoặc chuỗi lỗi tự do làm label.
+P1.1 bổ sung timing upstream và nguồn quyết định cuối. P1.2 kết nối nguồn dịch vụ, hạ tầng, log và trạng thái alert. P1.3 tạo dashboard. P1.4 kiểm thử, P1.5 phát hành và đối soát. P1.6 dọn cấu hình cũ sau khi kiểm tra phụ thuộc và khả năng phục hồi. P2 phụ trách hiệu chỉnh cảnh báo và gửi thông báo.
 
 ## 5. Kiểm thử, phát hành và quay lui
 
-1. **PR 1** — Baseline đã lược bỏ thông tin nhạy cảm, định nghĩa metric và fixture. **PR 2** — HTTP và ML instrumentation kèm test. **PR 3** — Sửa PromQL và ba dashboard hiện tại. Nghiệm thu P0 trên EC2 trước khi chuyển sang năm trang.
-2. **PR 4** — Nguồn mới và recording rules cho truy vấn lặp lại nếu cần. **PR 5** — Dashboard 01–05. Giữ UID và đường dẫn ba dashboard cũ khi đổi nội dung, thêm hai UID mới. Kiểm tra trùng UID với bản import trước CD. Không xóa bản thủ công hoặc volume khi chưa sao lưu và xác nhận chuyển đổi.
-3. **CI/local** — Kiểm tra Lua, cấu hình Nginx, Compose, `promtool check config`, kiểm thử rules bằng fixture khi có, JSON và UID, datasource, truy vấn đã thay biến, [smoke monitoring](../nginx/tests/test_monitoring_live.sh) và tương thích benchmark. So sánh kết quả Grafana với Prometheus tại cùng T. Kiểm tra hiển thị tiếng Việt, đơn vị, tooltip và liên kết giữ time range.
+1. **P0** — Dùng Main #15 làm mốc đối soát. Giữ nguyên metric đã có và kiểm tra lại tính liên tục của dữ liệu sau mỗi đợt triển khai.
+2. **P1.1–P1.2** — Nguồn mới và recording rules cho truy vấn lặp lại nếu cần. **P1.3** — Dashboard 01–05. Giữ UID và đường dẫn ba dashboard cũ khi đổi nội dung, thêm hai UID mới. Kiểm tra trùng UID với bản import trước CD. Không xóa bản thủ công hoặc volume khi chưa sao lưu và xác nhận chuyển đổi.
+3. **CI/local** — Kiểm tra Lua, cấu hình Nginx, Compose, `promtool check config`, kiểm thử rules bằng fixture khi có, JSON và UID, datasource, truy vấn đã thay biến, [smoke monitoring](../nginx/tests/test_monitoring_live.sh) và tương thích benchmark. So sánh kết quả Grafana với Prometheus tại cùng T. Kiểm tra hiển thị tiếng Anh, đơn vị, tooltip và liên kết giữ time range.
 4. **CD** — Theo luồng feature → develop → main → Jenkins. Lưu SHA, digest, cấu hình và dashboard có thể khôi phục trước CD. Kiểm tra nội dung mount thực tế sau checkout, reload cấu hình Prometheus khi cần, kiểm tra Grafana sau ít nhất một chu kỳ provision 30 giây. Xác minh health website, target, query và log provisioning. Kiểm tra ngay sau deploy, sau 30 phút và sau 24 giờ.
 5. **Quay lui** — Nếu website suy giảm, quyết định bảo mật thay đổi, mất scrape hoặc dashboard chính hỏng, dừng đợt tiếp theo. Khôi phục bản dashboard/rules tương thích trước khi bỏ metric mới, khôi phục source và image đã biết tốt nếu cần, xác minh lại mục 2. Giữ dữ liệu Prometheus và Grafana. Không dựa riêng vào rollback image của Jenkins cho file bind mount.
 6. **P2** — Bổ sung cảnh báo scrape mất, website probe lỗi, tăng 5xx, p95 bất thường, lỗi gọi ML kéo dài và thiếu tài nguyên. Chọn ngưỡng từ baseline có đủ mẫu, đặt thời gian duy trì và điều kiện phục hồi. Kiểm thử bằng dữ liệu giả lập trước khi bật gửi thông báo. Mỗi cảnh báo có người phụ trách, liên kết dashboard và hướng dẫn xử lý.

@@ -1,0 +1,16 @@
+[Unit]
+Description=ASG %i health check
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=asg-health
+Group=asg-health
+ExecStart=/usr/bin/python3 -IB /opt/asg-health/collect.py %i /var/lib/asg-health
+TimeoutStartSec=15s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/asg-health
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

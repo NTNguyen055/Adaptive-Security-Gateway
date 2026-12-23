@@ -1,0 +1,35 @@
+groups:
+  - name: asg_health
+    rules:
+      # A timestamp comes from the actual check, never from the file scrape.
+      # Missing series stay absent. Map absent and -1 to Unknown in Grafana.
+      - record: asg:website:health
+        expr: |
+          asg_website_success{job="asg_health"}
+          and on(job,instance) (up{job="asg_health"} == 1)
+          and on(job,instance) (node_textfile_scrape_error{job="asg_health"} == 0)
+          and on(job,instance) (time() - asg_website_checked_timestamp_seconds{job="asg_health"} >= 0)
+          and on(job,instance) (time() - asg_website_checked_timestamp_seconds{job="asg_health"} <= 150)
+      - record: asg:services:fresh
+        expr: |
+          (up{job="asg_health"} == 1)
+          and on(job,instance) (node_textfile_scrape_error{job="asg_health"} == 0)
+          and on(job,instance) (time() - asg_services_collected_timestamp_seconds{job="asg_health"} >= 0)
+          and on(job,instance) (time() - asg_services_collected_timestamp_seconds{job="asg_health"} <= 45)
+      - record: asg:service:health
+        expr: |
+          asg_service_health{job="asg_health"}
+          and on(job,instance) asg:services:fresh
+      - record: asg:cache:health
+        expr: |
+          asg_dependency_health{job="asg_health",service="cache"}
+          and on(job,instance) asg:services:fresh
+      # All five slots must be present. Unknown is shown separately from failed.
+      - record: asg:services:healthy
+        expr: |
+          sum by (job,instance) (asg:service:health == bool 1)
+          and on(job,instance) (count by (job,instance) (asg:service:health) == 5)
+      - record: asg:services:unknown
+        expr: |
+          sum by (job,instance) (asg:service:health == bool -1)
+          and on(job,instance) (count by (job,instance) (asg:service:health) == 5)

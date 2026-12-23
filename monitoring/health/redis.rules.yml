@@ -1,0 +1,66 @@
+groups:
+  - name: asg_redis
+    rules:
+      # The exporter and the Redis PING check are separate signals.
+      - record: asg:redis:info_success
+        expr: |
+          asg_redis_info_success{job="asg_health"}
+          and on(job,instance) (up{job="asg_health"} == 1)
+          and on(job,instance) (node_textfile_scrape_error{job="asg_health"} == 0)
+          and on(job,instance) (time() - asg_redis_checked_timestamp_seconds{job="asg_health"} >= 0)
+          and on(job,instance) (time() - asg_redis_checked_timestamp_seconds{job="asg_health"} <= 90)
+      - record: asg:redis:memory_percent
+        expr: |
+          100 * clamp_min(asg_redis_used_memory_bytes{job="asg_health"}
+            - asg_redis_excluded_memory_bytes{job="asg_health"}, 0)
+            / (asg_redis_maxmemory_bytes{job="asg_health"} > 0)
+          and on(job,instance) (asg:redis:info_success == 1)
+      - record: asg:redis:connected_clients
+        expr: |
+          asg_redis_connected_clients{job="asg_health"}
+          and on(job,instance) (asg:redis:info_success == 1)
+      # Use the actual elapsed time between INFO observations, not repeated file scrapes.
+      - record: asg:redis:window_seconds
+        expr: |
+          (asg_redis_checked_timestamp_seconds{job="asg_health"}
+            - asg_redis_checked_timestamp_seconds{job="asg_health"} offset 5m)
+          and on(job,instance) (asg:redis:info_success == 1)
+          and on(job,instance) (asg_redis_info_success{job="asg_health"} offset 5m == 1)
+          and on(job,instance) (changes(asg_redis_checked_timestamp_seconds{job="asg_health"}[5m]) >= 8)
+          and on(job,instance) (min_over_time(asg_redis_info_success{job="asg_health"}[5m]) == 1)
+          and on(job,instance) (resets(asg_redis_uptime_seconds{job="asg_health"}[5m]) == 0)
+          and on(job,instance) (asg_redis_uptime_seconds{job="asg_health"} >= 300)
+      - record: asg:redis:rate_ready
+        expr: (asg:redis:window_seconds >= 240) and (asg:redis:window_seconds <= 360)
+      - record: asg:redis:command_mean_seconds
+        expr: |
+          (asg_redis_command_duration_seconds_total{job="asg_health"}
+            - asg_redis_command_duration_seconds_total{job="asg_health"} offset 5m >= 0)
+          / (asg_redis_command_calls_total{job="asg_health"}
+            - asg_redis_command_calls_total{job="asg_health"} offset 5m > 0)
+          and (resets(asg_redis_command_calls_total{job="asg_health"}[5m]) == 0)
+          and on(job,instance) asg:redis:rate_ready
+      - record: asg:redis:commands_per_second
+        expr: |
+          (asg_redis_commands_total{job="asg_health"}
+            - asg_redis_commands_total{job="asg_health"} offset 5m >= 0)
+          / asg:redis:rate_ready
+          and (resets(asg_redis_commands_total{job="asg_health"}[5m]) == 0)
+      - record: asg:redis:error_replies_per_second
+        expr: |
+          (asg_redis_error_replies_total{job="asg_health"}
+            - asg_redis_error_replies_total{job="asg_health"} offset 5m >= 0)
+          / asg:redis:rate_ready
+          and (resets(asg_redis_error_replies_total{job="asg_health"}[5m]) == 0)
+      - record: asg:redis:oom_replies_per_second
+        expr: |
+          (asg_redis_oom_replies_total{job="asg_health"}
+            - asg_redis_oom_replies_total{job="asg_health"} offset 5m >= 0)
+          / asg:redis:rate_ready
+          and (resets(asg_redis_oom_replies_total{job="asg_health"}[5m]) == 0)
+      - record: asg:redis:rejected_connections_per_second
+        expr: |
+          (asg_redis_rejected_connections_total{job="asg_health"}
+            - asg_redis_rejected_connections_total{job="asg_health"} offset 5m >= 0)
+          / asg:redis:rate_ready
+          and (resets(asg_redis_rejected_connections_total{job="asg_health"}[5m]) == 0)
