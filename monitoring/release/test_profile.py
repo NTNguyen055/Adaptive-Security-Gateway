@@ -91,6 +91,7 @@ class Profiles(unittest.TestCase):
 set -eu
 BASE_DIR=$1
 ENV_PATH=fixture
+git() { echo "provisioning-tree"; }
 docker() { printf '%s\n' "$*"; }
 """ + functions + r"""
 select_monitoring "$2"
@@ -115,6 +116,8 @@ release_compose up
             fake = r"""
 set -eu
 PATH=/nonexistent
+BASELINE=fixture
+python3() { [ "$3" = active ] && [ "$4" = old ]; }
 BASE_DIR=$1
 PREV_COMMIT=old
 BOOTSTRAP=0

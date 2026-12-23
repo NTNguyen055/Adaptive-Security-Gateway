@@ -21,7 +21,8 @@ class Monitoring(unittest.TestCase):
         if path == "/api/datasources":
             return json.dumps([{"uid": "asg-prometheus", "type": "prometheus"},
                                {"uid": "asg-cloudwatch", "type": "cloudwatch"}] + [
-                {"uid": "asg-"+k, "url": v} for k, v in self.config.items()])
+                {"uid": "asg-"+k, "url": v, "type": "loki" if k == "events" else "prometheus"}
+                for k, v in self.config.items()])
         if path.startswith("/api/dashboards/uid/"):
             return json.dumps({"dashboard": self.dashboards[path.split("/")[-1]]})
         if "/loki/" in path:
@@ -46,6 +47,15 @@ class Monitoring(unittest.TestCase):
     def test_stale_layout(self):
         with self.assertRaises(verify.CheckFailed):
             verify.verify(self.fetch, {}, "", 100)
+
+    def test_incident_diagnostics(self):
+        rows = json.loads(self.fetch("/api/datasources"))
+        for missing in rows:
+            with self.assertRaisesRegex(verify.CheckFailed, "Missing Grafana datasource UID: "+missing["uid"]):
+                verify.verify(lambda _: json.dumps([r for r in rows if r != missing]), self.config, "", 0)
+        del self.dashboards["asg-security-overview"]["panels"]
+        with self.assertRaisesRegex(verify.CheckFailed, "asg-security-overview: missing field 'panels'"):
+            verify.verify(self.fetch, self.config, "", 0)
 
     def test_invalid_scrape_results(self):
         one = {"value": [100, "1"]}

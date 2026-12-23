@@ -1,5 +1,13 @@
 # P1.5 · Production readiness and release validation
 
+## P1.5.3 · Recovery from main build 17
+
+- Run the full main pipeline. Migration extracts the verified Compose and validation files into a temporary directory. The application checkout remains in place. Compose uses the original project directory and runs migration with stdin closed. A successful migration writes a private, per-build baseline outside Git. The deploy stage checks it again under the deployment lock. Restarting at Deploy without a matching baseline is unsupported.
+- The only supported mixed state is commit `5a37317` with the exact three main #15 image IDs and the original App and Gateway labels recorded in `baseline.py`. The old ML image has no revision label. For that combination only, expect `Validated rollback target: c7fd80b...`. A successful deploy moves all services forward. If activation fails, recovery uses the verified P0 commit and image IDs. Pre-activation checks leave the original checkout in place. Any other mixed state requires investigation before migration.
+- Check the migration success line, target SHA, running revision labels and Gateway read-only mounts. The verifier compares live nginx.conf and Lua checksums after activation and rollback. A Compose rollback does not reverse database migrations. If recovery fails, stop automated retries and preserve the baseline and logs.
+- The Grafana service label tracks the Git tree of `grafana/provisioning`. A changed tree triggers Compose recreation with the existing data volume. A changed release profile also changes the mount source. Dashboard files continue to use provisioning polling. Test with `python -B monitoring/release/check_upgrade.py` in a full local clone with the pinned Grafana image and python:3.12-slim cached.
+- The isolated upgrade lab observed 3 → 5 → 5 → 3 dashboards. CloudWatch registration persisted on rollback. The existing standalone dashboard and second Prometheus UID are outside the managed set. Preserve both until dashboard and alert dependencies have been audited. Do not delete the Grafana volume to clear registrations.
+
 Nhánh P1 đã kiểm thử bằng Docker cách ly. Không có timer, collector hay overlay nào được tự bật trên EC2 khi tạo nhánh.
 
 ## Trước khi merge vào main
