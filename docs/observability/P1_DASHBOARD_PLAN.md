@@ -179,6 +179,8 @@ Các ô 03.4–03.9 là bộ lọc reason trên cùng tập can thiệp của 01
 
 **P1.2.5 · Security Events & Alerting Readiness** · [Nguồn sự kiện và trạng thái alert](../../monitoring/events/README.md) đã thử local. Ngày 23/12/2026 tại 19:53 UTC+7, Grafana production có 0 rule và 2 datasource Prometheus, Prometheus có 0 nhóm rule. Bộ lọc thử tại EC2 chỉ xuất số đếm trên 500 dòng v3, nhận 118 can thiệp, bỏ qua 382 và 0 dòng lỗi. Chưa bật Loki hay gửi thông báo. 01.8 và 03.12 dùng Not configured khi đã xác minh chưa có nguồn tương ứng. P1.2.6 cần kiểm tra chi phí, quyền, rotation và reboot trước khi triển khai.
 
+**P1.2.6 · Regression & Resource Overhead** · [Đo trên lab và đối chiếu EC2](P1_2_6_REGRESSION.md). Bốn container bổ sung dùng trung bình tổng cộng 1,415% một core và tổng đỉnh working set lấy mẫu 122,92 MiB trong cửa sổ ngắn. Tiếp tục P1.3 với trạng thái nguồn thiếu. Trước CD cần xác minh dao động latency, quyền rotation, reboot, rollback và dung lượng lưu trên staging. Giữ probe ngoài benchmark. WP4 bị chặn bởi fingerprint Compose có sẵn trên main.
+
 <a id="p11-validation"></a>
 ## P1.1 · Đối soát sau triển khai
 
