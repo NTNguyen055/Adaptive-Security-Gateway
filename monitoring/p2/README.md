@@ -1,6 +1,6 @@
 # P2.0 · Phiên đo ngắn ngày 24/12/2026
 
-EC2 Prod giữ nguyên t3.medium và commit `a3367cd`. Múi giờ Việt Nam UTC+7. Mẫu thủ công 15:37:37, tiếp theo 15:40 và mỗi 10 phút đến hết 22:00. Dự kiến 40 dòng gồm 1 mẫu đầu và 39 mẫu theo lịch. Lịch systemd tạm trong /run không tự khôi phục sau reboot. Không dừng EC2 trước khi lấy mẫu cuối và sao chép kết quả.
+EC2 Prod giữ nguyên t3.medium và commit `a3367cd`. Múi giờ Việt Nam UTC+7. Mẫu thủ công 15:37:37, tiếp theo 15:40 và mỗi 10 phút đến hết 21:00. Dự kiến 34 dòng gồm 1 mẫu đầu và 33 mẫu theo lịch. Lịch systemd tạm trong /run không tự khôi phục sau reboot. Không dừng EC2 trước khi lấy mẫu cuối và sao chép kết quả.
 
 ## Điểm xuất phát
 

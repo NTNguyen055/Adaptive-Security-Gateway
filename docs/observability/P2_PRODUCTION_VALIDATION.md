@@ -78,4 +78,4 @@ Không có timestamp lệch giữa hai nguồn. Biểu thức chỉ xuất laten
 
 ## Kết luận và công việc tiếp nối
 
-Đạt đối chiếu ngắn hạn trên dữ liệu hiện có. Chuyển sang P2.2 để đánh giá ngưỡng bằng fixture. P2.4 tiếp tục thu thập đến 22:00, cần xác nhận số dòng, khoảng trống, lỗi và số đo cuối trước khi chốt bảng tài nguyên cả phiên. Chưa đánh giá retention 72 giờ, tải cao hoặc chất lượng phát hiện của ML.
+Đạt đối chiếu ngắn hạn trên dữ liệu hiện có. Chuyển sang P2.2 để đánh giá ngưỡng bằng fixture. P2.4 tiếp tục thu thập đến 21:00, cần xác nhận số dòng, khoảng trống, lỗi và số đo cuối trước khi chốt bảng tài nguyên cả phiên. Chưa đánh giá retention 72 giờ, tải cao hoặc chất lượng phát hiện của ML.

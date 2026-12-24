@@ -36,10 +36,10 @@ So sánh các mẫu cùng công cụ du, đơn vị byte cấp phát. Không c�
 
 Lúc 16:07:30, đĩa gốc dùng 19.458.441.216/40.483.942.400 byte (48,06%), còn 21.008.723.968 byte, inode dùng khoảng 10%. Docker báo 40 image chiếm 10,98 GB, 5 volume dùng 59,08 MB. Phần image Docker đánh dấu có thể thu hồi là 6,847 GB, cần giữ image phục vụ rollback. Nhật ký hệ thống dùng 240,7 MiB. Tổng 8 file log Docker đang ghi tăng từ 44.098 byte lúc 15:39 lên 49.512 byte lúc 16:07:30. Đây là kích thước file hiện hành, không đo tổng byte đã ghi qua các lần xoay.
 
-## 4. Chốt phiên lúc 22:00
+## 4. Chốt phiên lúc 21:00
 
 Đến 16:07:30 đã có 4/4 mẫu dự kiến, không có lỗi. Mỗi cửa sổ 10 phút ghi nhận 40 lượt scrape thành công. Hai cửa sổ đầu chồng lấn. File JSONL thuộc root, quyền 0600. Lịch tạm không tự khôi phục sau reboot.
 
 Mẫu thứ 5 lúc 16:10:00 không có lỗi, đĩa dùng 19.458.678.784 byte, Prometheus dùng 4.247.552 byte. CPU mẫu một giây lúc 16:00:01 đạt 89,35%. Trong khoảng 15:55–16:05, chuỗi CPU trung bình trượt một phút trên Prometheus có trung bình 8,09% và cao nhất 13,16%. Không có bằng chứng CPU duy trì trên 85% trong 10 phút.
 
-Chờ mẫu cuối. Đối chiếu 40 dòng dự kiến, mốc đầu và cuối, khoảng trống, lỗi, CPU mẫu điểm, RAM và đĩa, tăng trưởng từng volume, log Docker và trạng thái xoay. Không ngoại suy tốc độ tăng trưởng tuần hoặc tháng từ phiên ngắn. Tách số đo sau 22:00 khỏi dòng cuối đúng lịch.
+Chờ mẫu cuối. Đối chiếu 34 dòng dự kiến, mốc đầu và cuối, khoảng trống, lỗi, CPU mẫu điểm, RAM và đĩa, tăng trưởng từng volume, log Docker và trạng thái xoay. Không ngoại suy tốc độ tăng trưởng tuần hoặc tháng từ phiên ngắn. Tách số đo sau 21:00 khỏi dòng cuối đúng lịch.
