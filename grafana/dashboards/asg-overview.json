@@ -176,7 +176,7 @@
       }
     },
     {
-      "title": "HTTP Error Rate",
+      "title": "HTTP 5xx Rate",
       "description": "Application 5xx / all application requests over five minutes.",
       "type": "stat",
       "datasource": {
@@ -276,7 +276,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "ms",
-          "noValue": "No data",
+          "noValue": "No recent samples",
           "color": {
             "mode": "fixed",
             "fixedColor": "text"

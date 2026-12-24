@@ -68,7 +68,7 @@ def panel(title, desc, expr, unit="short", *, chart=False, bars=False, source=DS
         defaults["decimals"] = digits
     if states:
         defaults["mappings"] = mapping(states)
-    if title in ("HTTP Error Rate", "Server Error Rate"):
+    if title in ("HTTP 5xx Rate", "Server Error Rate"):
         defaults.update(color=dict(mode="thresholds"), thresholds=dict(mode="absolute", steps=[
             dict(value=None, color="text"), dict(value=0.000001, color="orange"), dict(value=1, color="red")]))
     if chart:
@@ -187,11 +187,11 @@ def overview(alerts):
     row(d, link(web, 5, 1), link(health, 5, 1),
         link(panel("Request Rate", "Application requests per minute over five minutes.", rate, RATE, digits=2), 2, 5), height=3)
     row(d,
-        link(panel("HTTP Error Rate", "Application 5xx / all application requests over five minutes.",
+        link(panel("HTTP 5xx Rate", "Application 5xx / all application requests over five minutes.",
                    ratio(errors, rate), "percentunit", digits=2), 2, 6),
         link(panel("Response Time — P95", "Five-minute application P95. Fewer than 20 samples is provisional.",
                    f"(({p95}) and on() ({n} >= 20)) or (({n} > 0 and {n} < 20) * 0 - 1)",
-                   "ms", states={-1: ("Low sample size", "orange")}), 2, 7),
+                   "ms", states={-1: ("Low sample size", "orange")}, empty="No recent samples"), 2, 7),
         link(count("Security Interventions", "Final blocks, limits and inspection rejections. Excludes unavailable.",
                    SEC, ACTIONS), 3, 10), height=3)
     traffic = panel("Traffic Overview", "Application requests include redirects, bots and static assets. "
@@ -207,13 +207,18 @@ def overview(alerts):
 def traffic():
     d = page(2)
     total = aggregate(HTTP, APP)
-    row(d, count("Total Application Requests", "Excludes metrics, health and other traffic.", HTTP, APP),
-        panel("HTTP Success Rate", "2xx / application requests. Excludes redirects."+EST,
-              ratio(app_status("2.."), total), "percentunit", digits=1),
+    responses = panel("HTTP 2xx / 3xx", "Separate shares of application responses. 3xx includes redirects "
+                      "and 304. For availability use the HTTPS probe on Overview."+EST,
+                      [(code, ratio(app_status(code[0]+".."), total)) for code in ("2xx", "3xx")],
+                      "percentunit", digits=1, empty="N/A")
+    responses["options"]["textMode"] = "value_and_name"
+    row(d, link(count("Total Application Requests", "Excludes metrics, health and other traffic. "
+                      "Check Monitoring Health for partial coverage.", HTTP, APP), 5, 10),
+        responses,
         link(panel("Client Error Rate", "4xx / application requests including policy responses."+EST,
                    ratio(app_status("4.."), total), "percentunit", digits=1), 3, 10),
         link(panel("Server Error Rate", "5xx / application requests."+EST,
-                   ratio(app_status("5.."), total), "percentunit", digits=1), 5, 1), widths=[7, 5, 6, 6])
+                   ratio(app_status("5.."), total), "percentunit", digits=1), 5, 1), widths=[6, 8, 5, 5])
     codes = panel("HTTP Status Breakdown", "Application responses by status. Investigate 403/429 in Security "
                   "and 503 in Services."+EST, [("HTTP {{status}}", aggregate(HTTP, APP, "status")+" > 0")],
                   bars=True, digits=0)
@@ -228,9 +233,11 @@ def traffic():
     row(d, latency("Response Time — P50/P95/P99", LAT, "Application response time.", APP, (50, 95, 99)),
         link(paired, 5, 1), height=8)
     diagnostics(d, trend("Traffic by Class", "Each request belongs to one class.", HTTP, "traffic_class"),
-        panel("HTTP Counter Reconciliation", "Compare after worker sync. Do not add these lines.",
-              [("Legacy", aggregate("nginx_http_requests_total", rate=True)),
-               ("All classes", aggregate(HTTP, rate=True))], RATE, chart=True),
+        panel("HTTP Counter Reconciliation", "Current cumulative counts across all traffic classes. "
+              "Legacy series can start above zero, so rates may miss the first request. "
+              "Compare after worker sync. Restarts reset counters. Do not add these lines.",
+              [("Legacy", f"sum({series('nginx_http_requests_total')})"),
+               ("All classes", f"sum({series(HTTP)})")], chart=True, digits=0),
         count("Metrics Requests", "Internal scrapes.", HTTP, 'traffic_class="metrics"'),
         count("Latency Samples", "Application observations.", LAT+"_count", APP))
     return d
@@ -314,12 +321,13 @@ def ml():
                 'asg:service:health{job="asg_health",service="ml"}', source=HOST, states=HEALTH, empty="Unknown"), 5, 1),
         panel("Operating Mode", "Mode at the end of the selected range. Shadow observes only.", MODE,
               states={0: ("Off","gray"), 1: ("Shadow","blue"), 2: ("Enforce","orange")}),
-        count("ML Evaluations", "One outcome per evaluation. Cached verdicts may be reused.", ML), height=3)
+        count("ML Evaluations", "One outcome per evaluation. Cached verdicts may be reused. "
+              "Zero evaluations leaves rates undefined. Check ML Service Health separately.", ML), height=3)
     row(d,
         panel("Anomaly Rate", "Shadow only. Anomalies / (anomalies + benign). Not an attack rate."+EST,
               ratio(aggregate(ML, shadow), aggregate(ML, eligible)), "percentunit", digits=1, empty="N/A"),
         link(panel("Fallback Rate", "Fallback outcomes / all evaluations across modes. Not an outage count."+EST,
-              ratio(aggregate(ML, fallback), aggregate(ML)), "percentunit", digits=1), 4, 103),
+              ratio(aggregate(ML, fallback), aggregate(ML)), "percentunit", digits=1, empty="N/A"), 4, 103),
         height=3)
     row(d, panel("ML Decision Breakdown", "Historical modes and outcomes."+EST,
               [("{{mode}} · {{outcome}}", aggregate(ML, group="mode,outcome")+" > 0")], bars=True, digits=0),
@@ -418,16 +426,19 @@ def infrastructure():
     override(db, "Connections", unit="short", **{"custom.axisPlacement":"right"})
     row(d, redis, db, height=8)
     monitor = table("Monitoring Health", "Gateway Prometheus target. UP does not establish website availability. "
-                    "Coverage compares successful scrapes with the 15-second schedule.", [
+                    "Coverage counts successful scrapes against the full 15-second schedule. "
+                    "Success uses recorded attempts only. Missing history can lower coverage even with 100% success.", [
         ("Scrape", UP+" and (time() - timestamp("+UP+") < 45)", "short"),
         ("Age", "time() - timestamp("+UP+")", "s"),
         ("Coverage", f"clamp_max(sum_over_time({UP}[$__range]) / ($__range_s / 15), 1)", "percentunit"),
         ("Duration", series("scrape_duration_seconds")+" * 1000", "ms"),
-        ("Errors", "increase("+series("nginx_metric_errors_total")+"[$__range])", "short")], DS, "instance")
+        ("Errors", "increase("+series("nginx_metric_errors_total")+"[$__range])", "short"),
+        ("Success", f"avg_over_time({UP}[$__range])", "percentunit")], DS, "instance")
     monitor["transformations"][-1]["options"]["excludeByName"]["job"] = True
     override(monitor, "Scrape", mappings=mapping({0:("Down","red"),1:("UP","green")}))
-    override(monitor, "Coverage", mappings=[dict(type="range", options={"from":0, "to":0.999999,
-        "result":dict(text="Partial data", color="orange")})])
+    override(monitor, "Coverage", decimals=2, color=dict(mode="thresholds"),
+             thresholds=dict(mode="absolute", steps=[dict(value=None, color="orange"), dict(value=1, color="green")]),
+             **{"custom.cellOptions": dict(type="color-text")})
     row(d, monitor, height=6)
     diagnostics(d, panel("Gateway Scrape", "Last scrape state, omitted after 45 seconds.",
         f"min({UP}) and (time() - min(timestamp({UP}))) < 45", gate=False, states=HEALTH),
