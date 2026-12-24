@@ -67,13 +67,13 @@ tests = [
         app: zero, series(HTTP, APP + ',status="403"'): zero,
         series(HTTP, 'traffic_class="metrics",status="200"'): "0 0 1 2 3",
         series(ML, 'mode="shadow",outcome="fallback",fallback="true"'): zero,
-    }, {"Total Application Requests": 0, "Metrics Requests": 3, "HTTP Success Rate": None, "Fallback Rate": None}),
+    }, {"Total Application Requests": 0, "Metrics Requests": 3, "HTTP 2xx / 3xx": None, "Fallback Rate": None}),
     fixture("status percentages", {
         app: "0 0 4 4 4", series(HTTP, APP + ',status="503"'): one,
         series(HTTP, APP + ',status="403"'): one, series(HTTP, APP + ',status="302"'): "0 0 2 2 2",
         series(SEC, 'action="unavailable",reason="gateway_unavailable"'): one,
         block("geo_block"): one,
-    }, {"Total Application Requests": 8, "HTTP Success Rate": .5, "Client Error Rate": .125,
+    }, {"Total Application Requests": 8, "HTTP 2xx / 3xx": .5, "Client Error Rate": .125,
         "Server Error Rate": .125, "Security Interventions": 1}),
     fixture("low sample size", {series("asg_http_request_duration_seconds_count", APP): one},
             {"Response Time — P95": -1}),
@@ -100,6 +100,21 @@ def labeled(title, ref, labels, value, at="1m"):
                 exp_samples=[dict(labels=labels, value=value)])
 
 
+tests.append(dict(name="redirects and late legacy series", interval="15s", input_series=[
+    dict(series=UP, values="1x4"), dict(series=app, values=zero),
+    dict(series=series(HTTP, APP + ',status="301"'), values="0 0 4 4 4"),
+    dict(series=series(HTTP, APP + ',status="403"'), values=one),
+    dict(series=series("nginx_http_requests_total", 'status="301"'), values="_ _ 4 4 4"),
+    dict(series=series("nginx_http_requests_total", 'status="403"'), values="_ _ _ 1 1")],
+    promql_expr_test=[labeled("HTTP 2xx / 3xx", "A", "{}", 0),
+                      labeled("HTTP 2xx / 3xx", "B", "{}", .8),
+                      labeled("Client Error Rate", "A", "{}", .2),
+                      labeled("HTTP Counter Reconciliation", "A", "{}", 5),
+                      labeled("HTTP Counter Reconciliation", "B", "{}", 5)]))
+tests.append(dict(name="partial history without failed scrapes", interval="15s",
+    input_series=[dict(series=UP, values="_ _ _ 1 1")],
+    promql_expr_test=[labeled("Monitoring Health", "C", '{job="adaptive_security_gateway"}', .5),
+                      labeled("Monitoring Health", "F", '{job="adaptive_security_gateway"}', 1)]))
 tests.append(dict(name="independent probe when gateway down", interval="15s", input_series=[
     dict(series=UP, values=zero),
     dict(series='asg:website:health{job="asg_health"}', values=zero)],

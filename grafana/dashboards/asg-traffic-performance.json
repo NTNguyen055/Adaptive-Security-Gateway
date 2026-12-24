@@ -70,7 +70,7 @@
   "panels": [
     {
       "title": "Total Application Requests",
-      "description": "Excludes metrics, health and other traffic. Estimated over the selected range. Increases before the first scrape may be missed.",
+      "description": "Excludes metrics, health and other traffic. Check Monitoring Health for partial coverage. Estimated over the selected range. Increases before the first scrape may be missed.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -114,17 +114,24 @@
         "colorMode": "value",
         "justifyMode": "center"
       },
+      "links": [
+        {
+          "title": "Open 05.10 · Infrastructure & Services",
+          "url": "/d/asg-infrastructure-services?from=${__from}&to=${__to}&timezone=${__timezone}&viewPanel=10",
+          "targetBlank": false
+        }
+      ],
       "id": 1,
       "gridPos": {
         "x": 0,
-        "w": 7,
+        "w": 6,
         "y": 0,
         "h": 4
       }
     },
     {
-      "title": "HTTP Success Rate",
-      "description": "2xx / application requests. Excludes redirects. Estimated over the selected range. Increases before the first scrape may be missed.",
+      "title": "HTTP 2xx / 3xx",
+      "description": "Separate shares of application responses. 3xx includes redirects and 304. For availability use the HTTPS probe on Overview. Estimated over the selected range. Increases before the first scrape may be missed.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -137,8 +144,19 @@
             "uid": "asg-prometheus"
           },
           "expr": "((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=~\"2..\"}[$__range]))) / ((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[$__range]))) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
-          "legendFormat": "",
+          "legendFormat": "2xx",
           "refId": "A",
+          "instant": true,
+          "range": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\",status=~\"3..\"}[$__range]))) / ((sum(increase(asg_http_requests_total{job=\"adaptive_security_gateway\",traffic_class=\"application\"}[$__range]))) > 0)) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+          "legendFormat": "3xx",
+          "refId": "B",
           "instant": true,
           "range": false
         }
@@ -146,7 +164,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
-          "noValue": "No data",
+          "noValue": "N/A",
           "color": {
             "mode": "fixed",
             "fixedColor": "text"
@@ -163,15 +181,15 @@
           ],
           "fields": ""
         },
-        "textMode": "auto",
+        "textMode": "value_and_name",
         "graphMode": "none",
         "colorMode": "value",
         "justifyMode": "center"
       },
       "id": 2,
       "gridPos": {
-        "x": 7,
-        "w": 5,
+        "x": 6,
+        "w": 8,
         "y": 0,
         "h": 4
       }
@@ -231,8 +249,8 @@
       ],
       "id": 3,
       "gridPos": {
-        "x": 12,
-        "w": 6,
+        "x": 14,
+        "w": 5,
         "y": 0,
         "h": 4
       }
@@ -308,8 +326,8 @@
       ],
       "id": 4,
       "gridPos": {
-        "x": 18,
-        "w": 6,
+        "x": 19,
+        "w": 5,
         "y": 0,
         "h": 4
       }
@@ -750,7 +768,7 @@
         },
         {
           "title": "HTTP Counter Reconciliation",
-          "description": "Compare after worker sync. Do not add these lines.",
+          "description": "Current cumulative counts across all traffic classes. Legacy series can start above zero, so rates may miss the first request. Compare after worker sync. Restarts reset counters. Do not add these lines.",
           "type": "timeseries",
           "datasource": {
             "type": "prometheus",
@@ -762,7 +780,7 @@
                 "type": "prometheus",
                 "uid": "asg-prometheus"
               },
-              "expr": "(sum(rate(nginx_http_requests_total{job=\"adaptive_security_gateway\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+              "expr": "(sum(nginx_http_requests_total{job=\"adaptive_security_gateway\"})) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
               "legendFormat": "Legacy",
               "refId": "A",
               "instant": false,
@@ -773,7 +791,7 @@
                 "type": "prometheus",
                 "uid": "asg-prometheus"
               },
-              "expr": "(sum(rate(asg_http_requests_total{job=\"adaptive_security_gateway\"}[5m])) * 60) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
+              "expr": "(sum(asg_http_requests_total{job=\"adaptive_security_gateway\"})) and on() (min(up{job=\"adaptive_security_gateway\"}) == 1 and (time() - min(timestamp(up{job=\"adaptive_security_gateway\"}))) < 45)",
               "legendFormat": "All classes",
               "refId": "B",
               "instant": false,
@@ -782,11 +800,12 @@
           ],
           "fieldConfig": {
             "defaults": {
-              "unit": "suffix:req/min",
+              "unit": "short",
               "noValue": "No data",
               "color": {
                 "mode": "palette-classic"
               },
+              "decimals": 0,
               "min": 0,
               "custom": {
                 "drawStyle": "line",

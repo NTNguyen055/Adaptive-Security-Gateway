@@ -7,6 +7,8 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 
 import verify
+from datetime import datetime, timezone
+from grafana_rules import profile
 
 
 class Monitoring(unittest.TestCase):
@@ -14,10 +16,45 @@ class Monitoring(unittest.TestCase):
         self.config = {"health": "https://host.internal", "website": "https://probe.internal", "events": True}
         self.marker = "1750000000000000000"
         self.paths = []
-        self.dashboards = {d["uid"]: d for _, d in verify.render_profile.generate.dashboards(self.config)}
+        self.dashboards = {d["uid"]: d for _, d in verify.render_profile.dashboards(self.config)}
+        self.rules = profile("123")["groups"][0]["rules"]
+        for rule in self.rules:
+            rule.update(folderUID="asg-operations", ruleGroup="asg-production", isPaused=False)
+        self.contact = dict(name="ASG Telegram", type="telegram", uid="asg-telegram", disableResolveMessage=False)
+        self.state = "inactive"
+
+    def test_alerts(self):
+        self.state = "firing"
+        verify.check_operations(self.fetch)
+        self.contact["disableResolveMessage"] = True
+        with self.assertRaises(verify.CheckFailed):
+            verify.check_operations(self.fetch)
+        self.contact["disableResolveMessage"] = False
+        self.rules[0]["isPaused"] = True
+        with self.assertRaises(verify.CheckFailed):
+            verify.check_operations(self.fetch)
+        self.rules.pop(0)
+        with self.assertRaises(verify.CheckFailed):
+            verify.check_operations(self.fetch)
+
+    def test_panel_filter(self):
+        panel = self.dashboards["asg-security-overview"]["panels"][7]
+        self.assertEqual(panel["type"], "alertlist")
+        panel["options"]["alertInstanceLabelFilter"] = ""
+        with self.assertRaises(verify.CheckFailed):
+            verify.check_dashboards(self.fetch, self.config)
 
     def fetch(self, path):
         self.paths.append(path)
+        if path == "/api/v1/provisioning/alert-rules":
+            return json.dumps(self.rules)
+        if path == "/api/v1/provisioning/contact-points":
+            return json.dumps([self.contact])
+        if path == "/api/prometheus/grafana/api/v1/rules":
+            rows = [dict(r, health="ok", state=self.state, lastEvaluation=datetime.now(timezone.utc).isoformat())
+                    for r in self.rules]
+            return json.dumps(dict(status="success", data=dict(groups=[
+                dict(name="asg-production", interval=30, rules=rows)])))
         if path == "/api/datasources":
             return json.dumps([{"uid": "asg-prometheus", "type": "prometheus"},
                                {"uid": "asg-cloudwatch", "type": "cloudwatch"}] + [

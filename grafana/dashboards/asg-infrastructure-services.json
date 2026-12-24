@@ -70,7 +70,7 @@
   "panels": [
     {
       "title": "Monitoring Health",
-      "description": "Gateway Prometheus target. UP does not establish website availability. Coverage compares successful scrapes with the 15-second schedule.",
+      "description": "Gateway Prometheus target. UP does not establish website availability. Coverage counts successful scrapes against the full 15-second schedule. Success uses recorded attempts only. Missing history can lower coverage even with 100% success.",
       "type": "table",
       "datasource": {
         "type": "prometheus",
@@ -133,6 +133,18 @@
           "expr": "increase(nginx_metric_errors_total{job=\"adaptive_security_gateway\"}[$__range])",
           "legendFormat": "Errors",
           "refId": "E",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "asg-prometheus"
+          },
+          "expr": "avg_over_time(up{job=\"adaptive_security_gateway\"}[$__range])",
+          "legendFormat": "Success",
+          "refId": "F",
           "instant": true,
           "range": false,
           "format": "table"
@@ -211,6 +223,18 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Success"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Scrape"
             },
             "properties": [
@@ -241,20 +265,36 @@
             },
             "properties": [
               {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "range",
-                    "options": {
-                      "from": 0,
-                      "to": 0.999999,
-                      "result": {
-                        "text": "Partial data",
-                        "color": "orange"
-                      }
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 1,
+                      "color": "green"
                     }
-                  }
-                ]
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
               }
             ]
           }
@@ -281,7 +321,8 @@
               "Value #B": "Age",
               "Value #C": "Coverage",
               "Value #D": "Duration",
-              "Value #E": "Errors"
+              "Value #E": "Errors",
+              "Value #F": "Success"
             }
           }
         }
