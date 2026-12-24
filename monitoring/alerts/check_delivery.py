@@ -2,6 +2,7 @@
 import json
 import subprocess
 import time
+import sys
 from pathlib import Path
 from grafana_rules import profile
 
@@ -9,12 +10,12 @@ IMAGE = next(line.split("image: ")[1].strip() for line in
              (Path(__file__).resolve().parents[2]/"docker-compose.yml").read_text(encoding="utf8").splitlines()
              if "image: grafana/grafana@" in line)
 SERVER = """
-import json,http.server
+import json,http.server,time
 class Sink(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         for alert in data['alerts']:
-            print(data['status'],alert['labels']['alertname'],alert['fingerprint'],flush=True)
+            print(alert['status'],alert['labels']['alertname'],alert['fingerprint'],time.time(),flush=True)
         self.send_response(200)
         self.end_headers()
     def log_message(self,*args): pass
@@ -71,9 +72,14 @@ try:
         rule["data"][0] = dict(refId="A", datasourceUid="__expr__", relativeTimeRange={"from": 0, "to": 0},
                                model=dict(refId="A", type="math", expression="0",
                                           datasource=dict(type="__expr__", uid="__expr__")))
+    full = "--incidents" in sys.argv
+    selected = rules if full else rules[:2]
     def update(value):
-        for rule in rules[:2]:
-            rule["labels"] = dict(service="monitoring", project="asg", severity="test")
+        for rule in selected:
+            if not full:
+                rule["labels"] = dict(service="monitoring", project="asg", severity="test")
+            else:
+                rule["for"] = "20s"
             rule["data"][0]["model"]["expression"] = value
         api(prov+"folder/lab/rule-groups/lab", dict(title="lab", interval=10, rules=rules), "PUT")
     update("0")
@@ -85,20 +91,25 @@ try:
     assert any(c["uid"]=="lab-hook" and not c["disableResolveMessage"] for c in api(prov+"contact-points"))
     print("13 rules and receiver survived recreation", flush=True)
     time.sleep(12)
+    started = time.time()
     update("1")
-    time.sleep(46)
+    time.sleep(80 if full else 46)
     def deliveries():
-        rows = [line.split() for line in docker("logs", sink).splitlines()]
-        print(rows, flush=True)
+        rows = [line.split()[:3] for line in docker("logs", sink).splitlines()]
+        print("deliveries",len(rows),flush=True)
         return rows
 
     firing = deliveries()
-    assert len(firing) == 2
-    assert {row[1] for row in firing} == {r["title"] for r in rules[:2]}
+    assert len(firing) == len(selected), firing
+    assert {row[1] for row in firing} == {r["title"] for r in selected}
     assert all(row[0] == "firing" for row in firing)
+    recovered = time.time()
     update("0")
     time.sleep(40)
     assert sorted(deliveries()) == sorted(firing + [["resolved", name, fp] for _, name, fp in firing])
+    for line in docker("logs", sink).splitlines():
+        status, name, fp, stamp = line.split()
+        print(name, status, round(float(stamp)-(started if status=="firing" else recovered), 2))
 finally:
     for cid in (grafana, sink):
         if cid:
