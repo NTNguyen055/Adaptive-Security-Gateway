@@ -141,7 +141,8 @@ def main():
     if args.preflight:
         require(isinstance(json.loads(fetch("/api/datasources")), list), "Viewer access required")
         return
-    deadline = time.monotonic() + 120
+    # Website probe + HTTPS transfer + scrape + rule evaluation run independently.
+    deadline = time.monotonic() + (160 if "website" in config else 120)
     while True:
         try:
             get("/-/ready", port=9090)

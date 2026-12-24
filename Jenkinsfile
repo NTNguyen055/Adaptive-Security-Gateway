@@ -897,6 +897,11 @@ select_monitoring() {
             *) return 1 ;;
         esac
         COMPOSE_FILES+=(-f monitoring/release/compose.yml)
+        # The previous release can predate the bridge. Keep its host overlay across rollback.
+        if grep -Fq '.asg.internal:9444' "$ASG_PROFILE_DIR.json"; then
+            git show "$SOURCE_COMMIT:monitoring/release/bridge.yml" | cmp -s - /opt/asg-health/bridge.yml || return 1
+            COMPOSE_FILES+=(-f /opt/asg-health/bridge.yml)
+        fi
     fi
 }
 
@@ -966,7 +971,8 @@ fi
 
 git clean -fd -e logs/
 mkdir -p "$APP_DIR/logs/nginx"
-if { [ "$BOOTSTRAP" = 1 ] && [ -f "$BASE_DIR/observability/$SOURCE_COMMIT.json" ]; } ||
+if { [ "$BOOTSTRAP" = 0 ] && ! python3 -B monitoring/release/render_profile.py --inherit "$BASE_DIR/observability/$PREV_COMMIT.json" "$BASE_DIR/observability/$SOURCE_COMMIT.json"; } ||
+   { [ "$BOOTSTRAP" = 1 ] && [ -f "$BASE_DIR/observability/$SOURCE_COMMIT.json" ]; } ||
    { [ -n "$PREV_COMMIT" ] && [ -f "$BASE_DIR/observability/$PREV_COMMIT.json" ] &&
      [ ! -f "$BASE_DIR/observability/$SOURCE_COMMIT.json" ]; } ||
    ! select_monitoring "$SOURCE_COMMIT" || ! release_compose config --quiet ||
@@ -1042,7 +1048,7 @@ verify_monitoring() {
         marker=$(release_compose exec -T asg-events python -IB /app/events.py --canary) || return 1
         VERIFY_ARGS+=(--marker "$marker")
     fi
-    timeout 150 python3 -B monitoring/release/verify.py "$BASE_DIR" --since "$(date +%s)" "${VERIFY_ARGS[@]}"
+    timeout 185 python3 -B monitoring/release/verify.py "$BASE_DIR" --since "$(date +%s)" "${VERIFY_ARGS[@]}"
 }
 if ! verify_monitoring; then
     do_rollback || log 'CRITICAL: Rollback incomplete; manual recovery required.'
