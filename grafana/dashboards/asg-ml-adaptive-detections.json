@@ -165,7 +165,7 @@
     },
     {
       "title": "ML Evaluations",
-      "description": "One outcome per evaluation. Cached verdicts may be reused. Estimated over the selected range. Increases before the first scrape may be missed.",
+      "description": "One outcome per evaluation. Cached verdicts may be reused. Zero evaluations leaves rates undefined. Check ML Service Health separately. Estimated over the selected range. Increases before the first scrape may be missed.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -295,7 +295,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
-          "noValue": "No data",
+          "noValue": "N/A",
           "color": {
             "mode": "fixed",
             "fixedColor": "text"

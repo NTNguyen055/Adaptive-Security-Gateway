@@ -14,7 +14,11 @@ The numeric suffix in the [plan](../docs/observability/P1_DASHBOARD_PLAN.md) is 
 
 ## Provisioning and source availability
 
-The five checked-in JSON files target the existing Gateway Prometheus and provisioned CloudWatch datasource. Grafana still requires working IAM credentials for RDS. The base layout has 33 query panels and 13 explicit **Not configured** states. On 05, monitoring and RDS appear before the unavailable sources. Missing series on connected panels can appear as **No data**. Never read a missing result as a successful check. **Partial data** indicates missed scheduled scrapes. Check the exact coverage in 05 Diagnostics before using range estimates.
+The five checked-in JSON files target the existing Gateway Prometheus and provisioned CloudWatch datasource. Grafana still requires working IAM credentials for RDS. The base layout has 33 query panels and 13 explicit **Not configured** states. On 05, monitoring and RDS appear before the unavailable sources. Missing series on connected panels can appear as **No data**. Never read a missing result as a successful check. Check **05 Monitoring Health** before using range estimates. **Coverage** divides successful scrapes by expected 15-second slots across the selected range. **Success** divides successful scrapes by recorded attempts. A recently started collector can show 100% success with partial coverage. Compare the last 15 minutes with six hours and inspect scrape age before diagnosing an outage.
+
+On **02**, read 2xx and 3xx separately. Four redirects and one denied request yield 0% 2xx, 80% 3xx and 20% 4xx. Check the independent HTTPS probe on 01 for availability. Diagnostics compares cumulative counter snapshots across all traffic classes. A legacy series can first appear above zero, so its rate may omit the first request. Compare after worker synchronization and account for restarts. Use the classified series for range estimates.
+
+On **04**, N/A can indicate missing telemetry or an empty denominator. Check scrape freshness, ML Service Health, mode and evaluation count before interpreting anomaly and fallback rates.
 
 ```sh
 python -B grafana/generate.py
