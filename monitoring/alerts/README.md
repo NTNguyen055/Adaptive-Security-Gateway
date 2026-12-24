@@ -9,3 +9,13 @@ On 2026-12-24 at 04:45 UTC only 367 of 1440 scheduled gateway samples were recor
 - Traffic rules need a fresh scrape and 36 successful samples out of 40 scheduled. Use a rolling ten-minute window and hold two minutes. HTTP requires five estimated server errors, twenty application requests and 5% errors. ML requires five failed predictions, twenty calls and 20% failures. Cache misses, abstentions and shadow anomalies do not qualify. Twenty blocks warrant investigation only. No automatic mitigation.
 - Low-volume failures may escape traffic rules. Keep the independent probe and service checks. Defer latency and anomaly alerts until representative samples exist.
 - During integration group by project and service, suppress duplicate dependency notifications during a confirmed website outage, and send recovery once. Validate datasource outages, panel links and routing before enabling Active Alerts. No routes or credentials in this catalog.
+
+## Operations Telegram (P1.6.2)
+
+Production uses the existing Grafana database and API-managed rules in folder ASG Alerts, group asg-production. Do not also mount file provisioning for these UIDs. Back up the Grafana volume before migration. The contact point stores its own copy of the bot credential. Rotating the private EC2 file alone does not update Grafana.
+
+The generator is a reference profile for an isolated instance. Run python -B monitoring/alerts/check_grafana.py with the pinned image cached to verify provisioning offline. Never commit rendered recipients. setup_telegram.py verifies a recipient interactively on the host. Keep its output file outside Git with mode 0600.
+
+13 rules evaluate every 30 seconds. BlockBurst and PredictionFailures stay dashboard-only. Each filtered PromQL condition becomes a count above zero so an explicit service value of zero can fire. Missing health data has dedicated rules. Notifications group by project, service and severity. Wait 30 seconds, batch changes every five minutes and repeat after one hour for critical or four hours for warning. Recovery is enabled. Different services may still notify independently. No global policy changes or automatic remediation.
+
+Check Alerting > Alert rules and Contact points in Grafana. The provisioned Overview placeholder is independent of API-managed alert delivery. A successful send does not establish human acknowledgement.
