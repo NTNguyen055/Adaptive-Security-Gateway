@@ -1,0 +1,23 @@
+[Unit]
+Description=ASG read-only HTTPS readiness metrics
+After=network-online.target asg-website-probe.service
+Wants=network-online.target
+[Service]
+DynamicUser=yes
+BindReadOnlyPaths=/var/lib/private/asg-probe:/run/website
+LoadCredential=key:/opt/asg-probe/export.key
+ExecStart=/usr/bin/python3 -IB /opt/asg-probe/website_https.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+IPAddressDeny=any
+IPAddressAllow=10.0.1.223/32
+MemoryMax=48M
+CPUQuota=10%
+Restart=on-failure
+RestartSec=15
+[Install]
+WantedBy=multi-user.target

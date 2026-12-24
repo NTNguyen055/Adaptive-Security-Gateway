@@ -1,5 +1,24 @@
 # P1.5 · Production readiness and release validation
 
+## P1.5.6.7 · Shared host metrics and release profiles
+
+The active #18 manifest is stored outside Git in the deployment account's observability directory, named after the full release SHA. The deployed configuration is:
+
+```json
+{"health":"https://host.asg.internal:9444","website":"https://website.asg.internal:9444","events":true}
+```
+
+These two datasource aliases preserve the dashboard UIDs. They share the host TSDB, not independent failure domains. Only the HTTPS readiness check runs outside the application host. If the application host stops, local Grafana and the TSDB are also unavailable. No additional scrape job is added to the Gateway Prometheus.
+
+* Jenkins host: systemd/asg-probe-export.service runs /opt/asg-probe/website_https.py. It serves only four gauges from the existing probe sample. TCP 9443 accepts the application private IPv4 /32 only. The private key stays on Jenkins. Copy only the public export.crt to /opt/asg-health/probe.crt on the app host.
+* Application host: systemd/asg-pull-probe.timer runs pull_probe.py every 20 seconds. The check timestamp is preserved. Stale data becomes Unknown after 150 seconds. The puller does not call the website. The previous sample is preserved on validation failure.
+* The external Docker network asg-host-link is internal, subnet 172.29.44.0/29. The systemd bridge uses 172.29.44.1:9444 and accepts only Grafana at 172.29.44.2. The TLS certificate covers both DNS aliases. Prometheus listens on 127.0.0.1:9091. The bridge does not grant Docker access. Grafana trusts a bundle of system CAs and the bridge public certificate. Never export the private key.
+* Both leaf certificates expire 2027-12-24 UTC. Rotate before expiry and refresh the bundle when system trust changes. Validate both DNS names and the probe IP SAN. Stage replacements before restarting the corresponding units. Verify the timer, website sample age and Viewer queries afterwards.
+
+For each new release, Jenkins carries forward the validated previous manifest only if no explicit target manifest exists. A pre-created target takes precedence. Missing manifests with an existing rendered directory fail closed. Keep prior manifests, directories and the root-owned /opt/asg-health/bridge.yml for rollback. Jenkins verifies the overlay against the release Git blob even when rolling back to #18. Update the host overlay in a coordinated maintenance window if its content changes. Never run base Compose with --remove-orphans against this installation. Use the full pipeline including migration. To disable a source, explicitly provide a new SHA manifest omitting it, verify the release, then stop its collector. An empty object selects base dashboards. Do not erase data volumes.
+
+The source copies of the systemd units are in systemd/ beside this document. They require the matching host addresses and existing P1.5.6 collectors. Do not install on benchmark hosts. The current installation predates the Jenkins inheritance change. Merge this branch through develop before starting a new main deployment.
+
 ## P1.5.3 · Recovery from main build 17
 
 - Run the full main pipeline. Migration extracts the verified Compose and validation files into a temporary directory. The application checkout remains in place. Compose uses the original project directory and runs migration with stdin closed. A successful migration writes a private, per-build baseline outside Git. The deploy stage checks it again under the deployment lock. Restarting at Deploy without a matching baseline is unsupported.
@@ -29,7 +48,7 @@ File phải thuộc tài khoản deploy, mode 0600, không dùng symlink. Kiểm
 
 CD lấy ID thực tế của container App, Gateway và ML đang chạy. Trạng thái thiếu một trong ba hoặc Docker không trả về inventory sẽ chặn deploy. Jenkins so sánh OCI revision của cả ba image với SHA release. Sau rollback, ID của từng container phải trùng snapshot. Rollback Compose không hoàn tác database migration hay nới quyền log.
 
-Trước khi cập nhật tag latest, Jenkins đợi tối đa 150 giây cho bước xác minh. Kiểm tra Grafana database, cấu trúc năm dashboard, datasource, Prometheus readiness và scrape Gateway mới qua Grafana. CloudWatch chỉ kiểm tra đăng ký datasource, cần kiểm tra dữ liệu RDS và IAM riêng. Profile health yêu cầu đủ Node, sáu container, năm trạng thái dịch vụ và Redis INFO. Profile website cần một probe định kỳ thành công sau khi bắt đầu xác minh, không phát thêm request. Profile events cần reader hoạt động, Loki ready và đọc lại đúng canary qua Grafana. Canary chỉ chứa mốc thời gian, thuộc stream riêng `asg-release-check`. Lỗi sau kích hoạt dẫn đến rollback kể cả khi nguyên nhân thuộc nguồn giám sát ngoài EC2. Xác nhận lịch collector, DNS, TLS và đồng bộ giờ trước khi bật profile.
+Trước khi cập nhật tag latest, Jenkins đợi tối đa 185 giây cho bước xác minh. Kiểm tra Grafana database, cấu trúc năm dashboard, datasource, Prometheus readiness và scrape Gateway mới qua Grafana. CloudWatch chỉ kiểm tra đăng ký datasource, cần kiểm tra dữ liệu RDS và IAM riêng. Profile health yêu cầu đủ Node, sáu container, năm trạng thái dịch vụ và Redis INFO. Profile website cần một probe định kỳ thành công sau khi bắt đầu xác minh, không phát thêm request. Profile events cần reader hoạt động, Loki ready và đọc lại đúng canary qua Grafana. Canary chỉ chứa mốc thời gian, thuộc stream riêng `asg-release-check`. Lỗi sau kích hoạt dẫn đến rollback kể cả khi nguyên nhân thuộc nguồn giám sát ngoài EC2. Xác nhận lịch collector, DNS, TLS và đồng bộ giờ trước khi bật profile.
 
 ## 1. Hiện trạng và phạm vi thay đổi
 
@@ -67,7 +86,7 @@ Chỉ thêm trường khi nguồn đã sẵn sàng. Hai endpoint là Prometheus 
 
 Trước khi bật events, nghiệm thu quyền rotation ở release cơ sở. Chuẩn bị thư mục logs/asg-events-state riêng cho 65532:101 mode 0700. Nếu đã có reader, dừng trước khi chuyển quyền, giữ nguyên checkpoint và xác nhận file offset.json đọc được bởi UID mới. Không dùng chung state giữa hai reader. Kiểm tra dung lượng và retention 72 giờ của Loki.
 
-Jenkins tạo thư mục cấu hình theo SHA bên cạnh manifest. Không sửa tại chỗ profile đã sinh. Khi chuyển release đã dùng manifest, chuẩn bị manifest cho SHA tiếp theo, kể cả khi muốn quay về cấu hình cơ sở bằng {}. Giữ các file phiên bản cũ để rollback. Khi có lỗi, Jenkins dùng overlay hiện tại để down rồi chọn lại cấu hình theo commit trước. Kiểm tra cả app, Gateway và image ML đã lưu. Kiểm tra datasource cũ còn tồn tại sau khi gỡ overlay. Không tự động xóa dữ liệu hoặc datasource. Chưa cấu hình thông báo alert.
+Jenkins tạo thư mục cấu hình theo SHA bên cạnh manifest. Không sửa tại chỗ profile đã sinh. Jenkins kế thừa manifest cũ khi chưa có file mới. Để quay về cấu hình cơ sở, tạo manifest {} cho SHA tiếp theo. Giữ các file phiên bản cũ để rollback. Khi có lỗi, Jenkins dùng overlay hiện tại để down rồi chọn lại cấu hình theo commit trước. Kiểm tra cả app, Gateway và image ML đã lưu. Kiểm tra datasource cũ còn tồn tại sau khi gỡ overlay. Không tự động xóa dữ liệu hoặc datasource. Chưa cấu hình thông báo alert.
 
 ## 5. Nghiệm thu
 

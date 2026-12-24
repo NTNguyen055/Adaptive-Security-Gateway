@@ -1,0 +1,23 @@
+[Unit]
+Description=Grafana private host metrics bridge
+After=docker.service asg-host-prometheus.service
+Wants=docker.service
+StartLimitIntervalSec=0
+[Service]
+DynamicUser=yes
+LoadCredential=key:/opt/asg-health/bridge.key
+ExecStart=/usr/bin/python3 -IB /opt/asg-health/metrics_bridge.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+IPAddressDeny=any
+IPAddressAllow=172.29.44.2/32 127.0.0.1/32
+MemoryMax=64M
+CPUQuota=25%
+Restart=on-failure
+RestartSec=10
+[Install]
+WantedBy=multi-user.target
