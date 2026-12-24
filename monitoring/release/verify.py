@@ -12,6 +12,8 @@ from urllib.parse import urlencode
 
 import render_profile
 
+sys.path.insert(0, str(render_profile.ROOT / "monitoring/alerts"))
+
 
 class CheckFailed(ValueError):
     """Only these fixed diagnostics are safe for Jenkins logs."""
@@ -70,16 +72,55 @@ def check_events(fetch, marker):
         "Loki canary not visible")
 
 
+def check_operations(fetch):
+    from grafana_rules import OPERATIONS, CONTACT, rule
+    expected = {r["uid"]: r for r in (rule(k, v) for k, v in OPERATIONS.items())}
+    rows = json.loads(fetch("/api/v1/provisioning/alert-rules"))
+    found = {r["uid"]: r for r in rows if r.get("folderUID") == "asg-operations"}
+    require(found.keys() == expected.keys(), "Operations rule inventory mismatch")
+    for uid, ref in expected.items():
+        r = found[uid]
+        valid = (not r["isPaused"] and r["ruleGroup"] == "asg-production"
+                 and all(r[k] == ref[k] for k in ("title", "labels", "annotations", "for",
+                     "condition", "noDataState", "execErrState"))
+                 and all(r["notification_settings"].get(k) == v
+                         for k, v in ref["notification_settings"].items()))
+        queries = {q["refId"]: q for q in r["data"]}
+        for q in ref["data"]:
+            actual = queries[q["refId"]]
+            valid &= actual["datasourceUid"] == q["datasourceUid"]
+            for key in ("expr", "instant", "expression", "type", "conditions"):
+                if key in q["model"]:
+                    valid &= actual["model"].get(key) == q["model"][key]
+        require(valid, "Operations rule drift: "+uid)
+    contacts = json.loads(fetch("/api/v1/provisioning/contact-points"))
+    matches = [c for c in contacts if c["name"] == CONTACT]
+    require(len(matches) == 1 and matches[0]["uid"] == "asg-telegram"
+            and matches[0]["type"] == "telegram" and not matches[0]["disableResolveMessage"],
+            "Telegram receiver missing or recovery disabled")
+    payload = json.loads(fetch("/api/prometheus/grafana/api/v1/rules"))
+    groups = [g for g in payload["data"]["groups"] if g["name"] == "asg-production"
+              and g["interval"] == 30]
+    report = render_profile.generate.events.readiness({"status": payload["status"], "data": {"groups": groups}})
+    require({r["uid"] for g in groups for r in g["rules"]} == expected.keys()
+            and report["configured"] == len(expected) and not report["invalid"]
+            and report["status"] in ("Active alerts", "No active alerts"), "Operations evaluation unhealthy")
+
+
 def check_dashboards(fetch, enabled):
     def signature(d):
         return (d["uid"], d["title"], [(p["id"], p["title"], p["type"],
                 p.get("datasource", {}).get("uid")) for p in d["panels"]])
 
-    for _, expected in render_profile.generate.dashboards(enabled):
+    for _, expected in render_profile.dashboards(enabled):
         uid = expected["uid"]
         try:
             actual = json.loads(fetch("/api/dashboards/uid/"+uid))["dashboard"]
             require(signature(actual) == signature(expected), "Dashboard mismatch")
+            if uid == "asg-security-overview" and render_profile.production(enabled):
+                options = actual["panels"][7]["options"]
+                require(all(options.get(k) == v for k, v in expected["panels"][7]["options"].items()),
+                        "Active Alerts filter mismatch")
         except CheckFailed as exc:
             raise CheckFailed(uid+": "+str(exc)) from None
         except KeyError as exc:
@@ -95,7 +136,10 @@ def verify(fetch, config, marker, since):
     for uid, kind in required.items():
         require(uid in sources, "Missing Grafana datasource UID: "+uid)
         require(sources[uid].get("type") == kind, "Expected "+kind+" datasource: "+uid)
-    check_dashboards(fetch, [key for key in config if config[key]])
+    enabled = [key for key in config if config[key]]
+    check_dashboards(fetch, enabled)
+    if render_profile.production(enabled):
+        check_operations(fetch)
     query(fetch, "asg-prometheus", gateway(since))
     for name in ("health", "website"):
         if name not in config:

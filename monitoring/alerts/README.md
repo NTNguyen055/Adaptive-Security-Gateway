@@ -18,4 +18,10 @@ The generator is a reference profile for an isolated instance. Run python -B mon
 
 13 rules evaluate every 30 seconds. BlockBurst and PredictionFailures stay dashboard-only. Each filtered PromQL condition becomes a count above zero so an explicit service value of zero can fire. Missing health data has dedicated rules. Notifications group by project, service and severity. Wait 30 seconds, batch changes every five minutes and repeat after one hour for critical or four hours for warning. Recovery is enabled. Different services may still notify independently. No global policy changes or automatic remediation.
 
-Check Alerting > Alert rules and Contact points in Grafana. The provisioned Overview placeholder is independent of API-managed alert delivery. A successful send does not establish human acknowledgement.
+Check Alerting > Alert rules and Contact points in Grafana. The full release profile renders the live Overview list. Other profiles retain the placeholder. A successful send does not establish human acknowledgement.
+
+## CD acceptance
+
+Run python -B monitoring/alerts/check_delivery.py with Docker and the cached Grafana and python:3.12-slim images. The lab uses a temporary database volume, a loopback webhook and synthetic math conditions. It recreates Grafana before raising two test alerts. Each fingerprint should produce one firing and one resolved delivery within the test window. Grafana includes alert name and folder in its direct-routing group key, so distinct rules may notify independently even with identical service and severity. This test does not exercise the production repeat intervals.
+
+The full health + website + events profile requires the 13 API-managed rules and ASG Telegram contact point in the retained Grafana database. The Jenkins post-deployment verifier checks the live alert list, rule definitions, routes, recovery flag and recent evaluation health through the existing Viewer. A pending or firing rule can be healthy. Missing configuration fails verification. The verifier never provisions a second receiver or restores lost data. Preserve grafana_data and its encryption key during upgrades. On a new host restore the database before using this profile. Never delete volumes during rollback.

@@ -22,6 +22,19 @@ def unique(pairs):
     return dict(pairs)
 
 
+def production(enabled):
+    return {"health", "website", "events"} <= set(enabled)
+
+
+def dashboards(enabled):
+    for path, spec in generate.dashboards(enabled):
+        if production(enabled) and spec["uid"] == "asg-security-overview":
+            panel = next(p for p in spec["panels"] if p["id"] == 8)
+            panel.update(type="alertlist", options=generate.events.alert_options(),
+                         description="Live ASG alerts. Check Alerting for rule health and notification history.")
+        yield path, spec
+
+
 def render(config):
     if type(config) is not dict or set(config) - {"health", "website", "events"}:
         raise ValueError("unexpected source")
@@ -53,7 +66,7 @@ def render(config):
     if config.get("events"):
         enabled.append("events")
         result["datasources/events.yml"] = (EVENTS / "datasource.yaml").read_bytes()
-    for path, spec in generate.dashboards(enabled):
+    for path, spec in dashboards(enabled):
         result["dashboards/"+path.name] = (json.dumps(spec, ensure_ascii=False, indent=2)+"\n").encode()
     return result
 
