@@ -26,7 +26,26 @@ Ngày 24/12/2026, UTC+7, [website production](https://asg-datn.duckdns.org/). Ki
 | Nhập trực tiếp vào hai ô date/time rồi chuyển sang mô tả | Giá trị giữ nguyên 2026-12-25 và 09:30 | Nhập liệu thành công. Chưa gửi biểu mẫu, chưa xác nhận lưu DB |
 | Mở Tìm kiếm lịch hẹn và gửi mã thử | Trang trả “Appointment lookup requires identity verification.”, không thấy dữ liệu lịch hẹn | Từ chối đúng theo mã nguồn. Chưa có luồng tra cứu thành công tại đây |
 | Mở đăng ký bác sĩ | Có tải ảnh, họ tên, email, biệt danh, điện thoại, chuyên khoa, mật khẩu và nút đăng ký | Chỉ xác nhận biểu mẫu |
-| Mở đăng nhập và chọn Về lại trang chủ | Hiện email và mật khẩu, quay lại đúng tiêu đề trang chủ | Chưa kiểm tra phiên đăng nhập và quyền bác sĩ/quản trị |
+| Mở đăng nhập và chọn Về lại trang chủ | Hiện email và mật khẩu, quay lại đúng tiêu đề trang chủ | Phiên bác sĩ được kiểm tra riêng bên dưới |
+
+## Phiên bác sĩ thử nghiệm · 24/12/2026, khoảng 16:41–16:42 UTC+7
+
+Người vận hành tự đăng nhập. Kiểm tra qua trình duyệt trên cùng phiên production. Bằng chứng dưới đây ghi nhận nội dung giao diện, không suy diễn mã HTTP từ văn bản. Không lưu thông tin bệnh nhân, mã lịch thật, hình ảnh hồ sơ hay thông tin xác thực.
+
+| Mã | Thao tác | Kết quả quan sát |
+|---|---|---|
+| DOC-01 | Mở Dashboard bác sĩ | Tổng 1, mới 1, đã duyệt 0, hủy 0, hoàn thành 0 |
+| DOC-02 | Từ thẻ Lịch hẹn mới mở danh sách và chọn Xem | Một liên kết Xem. Trang chi tiết có trạng thái và nút Hành động |
+| DOC-03 | Mở Hành động rồi chọn Đóng | Có Phê duyệt và Hủy bỏ. Không bấm Cập nhật. Khi quay lại Dashboard, số đếm không đổi |
+| DOC-04 | Mở các trang đã duyệt, đã hủy, hoàn tất và danh sách bệnh nhân | Các trang tải được, không thấy liên kết Xem. Trang hoàn tất hiển thị tiêu đề Danh sách bệnh nhân |
+| DOC-05 | Tìm mã tổng hợp ASG-P261-TEST-20261224 | Trang bác sĩ báo No records found cho mã đã nhập. Chỉ kiểm tra nhánh không có kết quả |
+| DOC-06 | Mở báo cáo lịch hẹn | Hiển thị hai ô chọn ngày và nút gửi. Chưa đối chiếu kết quả lọc |
+| DOC-07 | Mở Hồ sơ cá nhân | Hiện biểu mẫu có dữ liệu, chọn tệp và nút Cập nhật. Không chỉnh sửa |
+| DOC-08 | Mở /admin/ với phiên bác sĩ | Trang hiển thị Forbidden. Mở lại /doctor/home/ vẫn thấy Dashboard bác sĩ |
+| DOC-09 | Chọn Đăng xuất | Trở về /login/ với biểu mẫu đăng nhập |
+| DOC-10 | Mở lại /doctor/home/, /profile/ và /doctor/appointments/new/ | Cả ba đều chuyển về trang đăng nhập, không hiển thị nội dung phiên trước |
+
+Phạm vi kiểm tra quyền gồm ranh giới bác sĩ và quản trị tại một trang, cùng ba trang sau đăng xuất. Chưa kiểm tra cô lập dữ liệu giữa hai bác sĩ, quyền ghi, duyệt/hủy lịch, cập nhật hồ sơ hay vô hiệu hóa token độc lập.
 
 ## Các điểm cần xử lý
 
@@ -36,4 +55,4 @@ Ngày 24/12/2026, UTC+7, [website production](https://asg-datn.duckdns.org/). Ki
 
 ## Đoạn đưa vào báo cáo
 
-Trong phiên kiểm tra công khai trên production, website chuyển hướng HTTP sang HTTPS và trả HTTP 200 cho sáu địa chỉ HTTPS gồm trang chủ, kiểm tra sức khỏe, đặt lịch, tra cứu trống, đăng nhập và đăng ký bác sĩ. Trình duyệt cho phép chọn bác sĩ và nhập trực tiếp ngày giờ. Khi tra cứu bằng mã tổng hợp, ứng dụng trả HTTP 403 và yêu cầu xác minh danh tính. Kết quả xác nhận phạm vi truy cập công khai và hành vi từ chối tra cứu. Chưa đủ bằng chứng để kết luận giao dịch đặt lịch, tra cứu có xác minh và quản lý lịch theo vai trò hoạt động đầu cuối.
+Trong phiên kiểm tra công khai trên production, website chuyển hướng HTTP sang HTTPS và trả HTTP 200 cho sáu địa chỉ HTTPS. Khi tra cứu bằng mã tổng hợp, ứng dụng trả HTTP 403 và yêu cầu xác minh danh tính. Với phiên bác sĩ thử nghiệm, hệ thống hiển thị một lịch mới khớp danh sách, cho phép xem chi tiết và hồ sơ cá nhân, đồng thời từ chối truy cập trang quản trị. Sau đăng xuất, cả ba trang được kiểm tra đều yêu cầu đăng nhập lại. Kết quả xác nhận các luồng đọc và giới hạn truy cập đã thử. Chưa đánh giá giao dịch tạo, duyệt hoặc hủy lịch đầu cuối.
