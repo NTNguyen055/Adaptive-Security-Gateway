@@ -1,6 +1,6 @@
 # P2.4 · Dung lượng, lưu trữ và xoay log
 
-**Báo cáo giữa phiên ngày 24/12/2026, UTC+7.** EC2 t3.medium chạy bản `a3367cd`. Kiểm tra chỉ đọc qua SSM. Không xoay, xóa log hoặc khởi động lại dịch vụ. Mốc đầu và cách đọc JSONL nằm trong [P2.0](../../monitoring/p2/README.md).
+**Báo cáo cuối phiên ngày 24/12/2026, UTC+7.** EC2 t3.medium chạy bản `a3367cd`. Kiểm tra chỉ đọc qua SSM. Không xoay, xóa log hoặc khởi động lại dịch vụ. Mốc đầu và cách đọc JSONL nằm trong [P2.0](../../monitoring/p2/README.md). Lịch đã được kéo dài đến 22:30.
 
 ## 1. Chính sách thực tế
 
@@ -36,10 +36,23 @@ So sánh các mẫu cùng công cụ du, đơn vị byte cấp phát. Không c�
 
 Lúc 16:07:30, đĩa gốc dùng 19.458.441.216/40.483.942.400 byte (48,06%), còn 21.008.723.968 byte, inode dùng khoảng 10%. Docker báo 40 image chiếm 10,98 GB, 5 volume dùng 59,08 MB. Phần image Docker đánh dấu có thể thu hồi là 6,847 GB, cần giữ image phục vụ rollback. Nhật ký hệ thống dùng 240,7 MiB. Tổng 8 file log Docker đang ghi tăng từ 44.098 byte lúc 15:39 lên 49.512 byte lúc 16:07:30. Đây là kích thước file hiện hành, không đo tổng byte đã ghi qua các lần xoay.
 
-## 4. Chốt phiên lúc 21:00
+## 4. Chốt phiên lúc 22:30
 
 Đến 16:07:30 đã có 4/4 mẫu dự kiến, không có lỗi. Mỗi cửa sổ 10 phút ghi nhận 40 lượt scrape thành công. Hai cửa sổ đầu chồng lấn. File JSONL thuộc root, quyền 0600. Lịch tạm không tự khôi phục sau reboot.
 
 Mẫu thứ 5 lúc 16:10:00 không có lỗi, đĩa dùng 19.458.678.784 byte, Prometheus dùng 4.247.552 byte. CPU mẫu một giây lúc 16:00:01 đạt 89,35%. Trong khoảng 15:55–16:05, chuỗi CPU trung bình trượt một phút trên Prometheus có trung bình 8,09% và cao nhất 13,16%. Không có bằng chứng CPU duy trì trên 85% trong 10 phút.
 
-Chờ mẫu cuối. Đối chiếu 34 dòng dự kiến, mốc đầu và cuối, khoảng trống, lỗi, CPU mẫu điểm, RAM và đĩa, tăng trưởng từng volume, log Docker và trạng thái xoay. Không ngoại suy tốc độ tăng trưởng tuần hoặc tháng từ phiên ngắn. Tách số đo sau 21:00 khỏi dòng cuối đúng lịch.
+**Đủ 43/43 mẫu** từ 15:37:37 đến 22:30:00 (6 giờ 52 phút 23 giây). Sau mẫu đầu, cả 42 mẫu định kỳ từ 15:40 đều lệch lịch tối đa 1 giây. Timer thu thập đã ngừng. Không lỗi, không trùng mốc hoặc khoảng trống trên 11 phút. Cả 43 mẫu có up=1 và 40 lượt scrape thành công trong 10 phút trước đó. Không cộng các cửa sổ chồng lấn.
+
+| Dung lượng (byte) | Đầu phiên | 22:30 | Thay đổi |
+|---|---:|---:|---:|
+| Đĩa đã dùng | 19.456.479.232 | 19.462.963.200 | +6.483.968 |
+| Prometheus | 3.665.920 | 5.652.480 | +1.986.560 |
+| Grafana | 53.800.960 | 53.800.960 | 0 |
+| Loki | 200.704 | 258.048 | +57.344 |
+| Gateway audit | 16.384 | 20.480 | +4.096 |
+| Nginx logs | 573.440 | 634.880 | +61.440 |
+
+Cuối phiên đĩa còn 21.004.201.984 byte. RAM khả dụng thấp nhất 2.700.267.520 byte, cuối phiên 2.730.061.824 byte. Swap dùng 278.528 byte cuối phiên. CPU mẫu một giây dao động 1,01–89,35%, cuối phiên 11,63%.
+
+**Kiểm tra riêng lúc 22:32:36.** Tám file log Docker hiện hành có tổng 146.928 byte, tăng 102.830 byte so với 15:39. Không thấy file xoay cùng tiền tố bên cạnh tám file hiện hành. Timer asg-rotate.timer ở trạng thái inactive. Chưa xác nhận xoay tự động log Gateway hay việc xóa log Loki sau 72 giờ. Phiên ngắn không đủ để dự báo tăng trưởng dài hạn.

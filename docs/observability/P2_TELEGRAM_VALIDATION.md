@@ -14,7 +14,7 @@ Hai bot sử dụng token khác nhau và xác thực thành công với Telegram
 | 17:09:00 | ASG Operations | FIRING mô phỏng | Telegram chấp nhận |
 | 17:09:00 | ASG Operations | RESOLVED mô phỏng | Telegram chấp nhận |
 
-Kiểm tra getMe và getChat cho cả hai bot trước khi gửi tới chat riêng. Dùng cấu hình của container Gateway và file asg-operations.env. Các lệnh sendMessage trực tiếp bỏ qua cơ chế gửi của Gateway và Grafana. Hai tin Operations cùng giây không đo thời gian phục hồi. Chưa xác nhận trên thiết bị cho lần thử này.
+Kiểm tra getMe và getChat cho cả hai bot trước khi gửi tới chat riêng. Dùng cấu hình của container Gateway và file asg-operations.env. Các lệnh sendMessage trực tiếp bỏ qua cơ chế gửi của Gateway và Grafana. Hai tin Operations cùng giây không đo thời gian phục hồi. Người vận hành xác nhận nhận đủ 3/3 tin TEST trên thiết bị qua hai ảnh Telegram. Chỉ tính các tin có nhãn P2.6.4.
 
 ### Security Bot
 

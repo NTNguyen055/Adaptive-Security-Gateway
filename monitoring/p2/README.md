@@ -1,6 +1,6 @@
 # P2.0 · Phiên đo ngắn ngày 24/12/2026
 
-EC2 Prod giữ nguyên t3.medium và commit `a3367cd`. Múi giờ Việt Nam UTC+7. Mẫu thủ công 15:37:37, tiếp theo 15:40 và mỗi 10 phút đến hết 21:00. Dự kiến 34 dòng gồm 1 mẫu đầu và 33 mẫu theo lịch. Lịch systemd tạm trong /run không tự khôi phục sau reboot. Không dừng EC2 trước khi lấy mẫu cuối và sao chép kết quả.
+EC2 Prod giữ nguyên t3.medium và commit `a3367cd`. Múi giờ Việt Nam UTC+7. Mẫu thủ công 15:37:37, tiếp theo 15:40 và mỗi 10 phút đến hết 22:30. Thu đủ 43 dòng gồm 1 mẫu đầu và 42 mẫu theo lịch. Lịch systemd tạm trong /run không tự khôi phục sau reboot. Timer đã ngừng sau phiên đo.
 
 ## Điểm xuất phát
 
@@ -11,7 +11,7 @@ EC2 Prod giữ nguyên t3.medium và commit `a3367cd`. Múi giờ Việt Nam UTC
 | Gateway | 40/40 scrape thành công trong 10 phút. Counter tích lũy gồm 5 request ứng dụng, 0 HTTP 5xx, 0 block và 1 predict |
 | Grafana Viewer lúc 15:37:59 | 5 dashboard, 5 datasource, 13 rule đã kiểm tra cấu hình. 5 dịch vụ khỏe, 6 container có dữ liệu mới, Redis INFO thành công, probe HTTP 200 khoảng 444 ms |
 
-Lúc 15:39, Prometheus báo retention theo thời gian 15 ngày, giới hạn theo kích thước 0B (tắt giới hạn theo dung lượng). Tổng kích thước 8 file log Docker đang ghi là 44.098 byte, chưa tính file đã xoay. Docker dùng json-file với cấu hình max-size/max-file lần lượt 10m/3 cho ML, 5m/2 cho Loki và reader, 20m/5 cho các container còn lại. Cần đo lại cùng phạm vi cuối ngày.
+Lúc 15:39, Prometheus báo retention theo thời gian 15 ngày, giới hạn theo kích thước 0B (tắt giới hạn theo dung lượng). Tổng kích thước 8 file log Docker đang ghi là 44.098 byte, chưa tính file đã xoay. Docker dùng json-file với cấu hình max-size/max-file lần lượt 10m/3 cho ML, 5m/2 cho Loki và reader, 20m/5 cho các container còn lại. Xem [kết quả cuối phiên](../../docs/observability/P2_RESOURCE_STORAGE.md).
 
 ## Kiểm tra và lấy số liệu
 
