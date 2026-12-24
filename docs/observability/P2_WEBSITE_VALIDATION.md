@@ -53,6 +53,10 @@ Phạm vi kiểm tra quyền gồm ranh giới bác sĩ và quản trị tại m
 2. [Form GET](../../docappsystem/templates/search-appointment.html) đưa trường CSRF vào URL. Đã quan sát tham số này khi dùng trình duyệt. Nên loại trường này khỏi form GET, giữ bảo vệ CSRF cho thao tác ghi. Không dùng tên bệnh nhân thật trong URL hoặc ảnh minh chứng.
 3. [Biểu mẫu lịch](../../docappsystem/templates/appointment.html) dùng input ngày giờ gốc cùng thuộc tính datetimepicker. Kiểm tra lại khả năng tương thích trước khi kết luận nguyên nhân mất ngày.
 
+## Xác nhận bổ sung ngày 24/12/2026
+
+Người vận hành xác nhận đã tự kiểm tra và toàn bộ các mục được yêu cầu ở P2.6.1 đều PASS. Đóng P2.6.1 dựa trên xác nhận này và bằng chứng trực tiếp bên trên. Chưa có biên bản từng giao dịch thủ công. Đoạn dưới chỉ mô tả phạm vi quan sát trực tiếp.
+
 ## Đoạn đưa vào báo cáo
 
 Trong phiên kiểm tra công khai trên production, website chuyển hướng HTTP sang HTTPS và trả HTTP 200 cho sáu địa chỉ HTTPS. Khi tra cứu bằng mã tổng hợp, ứng dụng trả HTTP 403 và yêu cầu xác minh danh tính. Với phiên bác sĩ thử nghiệm, hệ thống hiển thị một lịch mới khớp danh sách, cho phép xem chi tiết và hồ sơ cá nhân, đồng thời từ chối truy cập trang quản trị. Sau đăng xuất, cả ba trang được kiểm tra đều yêu cầu đăng nhập lại. Kết quả xác nhận các luồng đọc và giới hạn truy cập đã thử. Chưa đánh giá giao dịch tạo, duyệt hoặc hủy lịch đầu cuối.

@@ -43,7 +43,7 @@ gateway_suite() {
     'test_gateway_log_privacy:xff_guard'
     'test_telegram_admission_runtime:telegram_alert'
     'test_waf_inspection_safety:waf_sqli_xss'
-    'test_waf_multipart_auth:waf_sqli_xss'f
+    'test_waf_multipart_auth:waf_sqli_xss'
     'test_waf_multipart_parser:waf_multipart'
     'test_waf_normalization:waf_sqli_xss'
     'test_waf_reputation_isolation:risk_engine'
