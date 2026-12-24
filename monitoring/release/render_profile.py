@@ -1,5 +1,6 @@
 """Render a per-commit Grafana profile outside Git. No network or credential access."""
 import json
+import os
 from pathlib import Path
 import re
 import stat
@@ -87,12 +88,35 @@ def publish(folder, files):
         stage.rename(folder)
 
 
-def main(path):
+def read_manifest(path):
     if (not re.fullmatch("[0-9a-f]{40}[.]json", path.name) or not path.is_file()
             or path.resolve() != path.absolute() or path.stat().st_size > 2048
             or path.stat().st_mode & 0o022 or path.parent.stat().st_mode & 0o022):
         raise ValueError("invalid or writable release manifest")
-    config = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+
+
+def inherit(previous, target):
+    """Carry a validated active profile forward. Explicit per-SHA overrides win."""
+    if (previous.parent != target.parent or not re.fullmatch("[0-9a-f]{40}[.]json", target.name)
+            or target.is_symlink() or (target.exists() and not target.is_file())):
+        raise ValueError("invalid release destination")
+    if target.exists():
+        return
+    if not previous.exists():
+        if previous.is_symlink() or previous.with_suffix("").exists():
+            raise ValueError("previous manifest missing")
+        return
+    config = read_manifest(previous)
+    render(config)
+    with tempfile.NamedTemporaryFile(dir=target.parent, mode="w") as tmp:
+        json.dump(config, tmp)
+        tmp.flush()
+        os.link(tmp.name, target)
+
+
+def main(path):
+    config = read_manifest(path)
     files = render(config)
     if config.get("events"):
         check_state(STATE)
@@ -101,4 +125,7 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    if len(sys.argv) == 4 and sys.argv[1] == "--inherit":
+        inherit(Path(sys.argv[2]), Path(sys.argv[3]))
+    else:
+        main(Path(sys.argv[1]))

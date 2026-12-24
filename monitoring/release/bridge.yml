@@ -1,0 +1,16 @@
+services:
+  grafana:
+    networks:
+      asg-host-link:
+        ipv4_address: 172.29.44.2
+    extra_hosts:
+      - "host.asg.internal:172.29.44.1"
+      - "website.asg.internal:172.29.44.1"
+    environment:
+      SSL_CERT_FILE: /etc/asg-trust/ca-bundle.pem
+    volumes:
+      - /opt/asg-health/ca-bundle.pem:/etc/asg-trust/ca-bundle.pem:ro
+networks:
+  asg-host-link:
+    external: true
+    name: asg-host-link
