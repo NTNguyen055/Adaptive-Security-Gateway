@@ -12,6 +12,12 @@ local function make_dict()
     local store = {}
     return {
         get = function(_, k) return store[k] end,
+        safe_set = function(_, k, v) store[k] = v; return true end,
+        safe_add = function(_, k, v)
+            if store[k] then return nil, "exists" end
+            store[k] = v
+            return true
+        end,
         set = function(_, k, v) store[k] = v; return true, nil end,
         delete = function(_, k) store[k] = nil end,
     }
@@ -28,8 +34,16 @@ local function case(name, fn)
     end
 end
 
+local sequence = 0
+local function next_seq()
+    sequence = sequence + 1
+    return sequence
+end
+
 local function anomaly_verdict()
     return {
+        prediction_seq = next_seq(),
+        cached_at_ms = 0,
         status = "ok",
         anomaly = true,
         if_score = 0.81,
@@ -41,6 +55,8 @@ end
 
 local function benign_verdict()
     return {
+        prediction_seq = next_seq(),
+        cached_at_ms = 0,
         status = "ok",
         anomaly = false,
         if_score = 0.48,
@@ -49,6 +65,50 @@ local function benign_verdict()
         latency_ms = 1.1,
     }
 end
+
+case("one cached anomaly cannot trigger escalation or extend state", function()
+    local d, v = make_dict(), anomaly_verdict()
+    local s = adaptive_policy.update_state(d, "same", v, 1000)
+    for i=1,100 do s = adaptive_policy.update_state(d, "same", v, 1000+i) end
+    assert(s.streak == 1 and s.level == 0 and s.updated_at_ms == 1000)
+end)
+
+case("repeated clean verdict cannot recover twice and older verdict is ignored", function()
+    local d, old = make_dict(), anomaly_verdict()
+    for i=1,4 do adaptive_policy.update_state(d, "clean", anomaly_verdict(), i) end
+    local clean = benign_verdict()
+    for i=5,10 do adaptive_policy.update_state(d, "clean", clean, i) end
+    local s = adaptive_policy.update_state(d, "clean", old, 11)
+    assert(s.level == 2 and s.clean_streak == 1 and s.updated_at_ms == 5)
+end)
+
+case("busy worker holds the last decision without processing a new verdict", function()
+    local d = make_dict()
+    for i=1,2 do adaptive_policy.update_state(d, "busy", anomaly_verdict(), i) end
+    local before = d:get("mla:busy")
+    d:safe_add("ml:lock:busy", true)
+    local s, ok, reason = adaptive_policy.update_state(d, "busy", anomaly_verdict(), 3)
+    assert(ok and reason == "state_busy" and s.level == 1 and d:get("mla:busy") == before)
+    assert(d:get("ml:lock:busy"))
+end)
+
+case("expired and unversioned predictions cannot update state", function()
+    local d, v = make_dict(), anomaly_verdict()
+    local _, ok = adaptive_policy.update_state(d, "expired", v, 120000)
+    assert(not ok)
+    v.prediction_seq = nil
+    _, ok = adaptive_policy.update_state(d, "expired", v, 1)
+    assert(not ok and not d:get("mla:expired"))
+end)
+
+case("model change starts a separate streak", function()
+    local d = make_dict()
+    adaptive_policy.update_state(d, "version", anomaly_verdict(), 1)
+    local v = anomaly_verdict()
+    v.model_version = "other"
+    local s = adaptive_policy.update_state(d, "version", v, 2)
+    assert(s.level == 0 and s.streak == 1)
+end)
 
 case("off and invalid modes preserve rule-based decision", function()
     local dict = make_dict()
@@ -65,7 +125,7 @@ case("shadow mode keeps parity with rule-based while logging ML metadata", funct
     local d, m = adaptive_policy.decide(rule, anomaly_verdict(), { mode = "shadow", dict = dict, group_key = "g2", now_ms = 1000 })
     assert(d.action == "ALLOW")
     assert(m.mode == "shadow" and m.ml_anomaly == true and m.model_version == "p3-benign-run-v3")
-    assert(m.policy_version == "p4-adaptive-v1" and m.if_score == 0.81 and m.fallback == false)
+    assert(m.policy_version == "adaptive-v2" and m.if_score == 0.81 and m.fallback == false)
 end)
 
 case("mandatory controls take precedence over ML in enforce mode", function()

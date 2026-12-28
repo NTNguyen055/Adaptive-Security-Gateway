@@ -5,6 +5,7 @@
 local tracker_path = arg[1] or "nginx/lua/ml_window_tracker.lua"
 local client_path = arg[2] or "nginx/lua/ml_inference_client.lua"
 
+package.path = client_path:gsub("ml_inference_client%.lua$", "?.lua;") .. package.path
 local tracker = assert(loadfile(tracker_path))()
 local client = assert(loadfile(client_path))()
 
@@ -14,6 +15,12 @@ local function make_dict()
     local store = {}
     return {
         get = function(_, k) return store[k] end,
+        safe_set = function(_, k, v) store[k] = v; return true end,
+        safe_add = function(_, k, v)
+            if store[k] then return nil, "exists" end
+            store[k] = v
+            return true
+        end,
         set = function(_, k, v) store[k] = v; return true, nil end,
         delete = function(_, k) store[k] = nil end,
     }
@@ -155,7 +162,6 @@ case("schedule_async_predict dispatches via ngx.timer.at", function()
 end)
 
 -- Run the real hook, cache and policy with deterministic timers and HTTP.
-package.path = client_path:gsub("ml_inference_client%.lua$", "?.lua;") .. package.path
 local hook = require "ml_adaptive_hook"
 local values, mode, clock, pending, response, request_error, alerts, broken
 local function metric(_, name)
@@ -291,11 +297,90 @@ end)
 
 case("cache write error is separate from HTTP success", function()
     local dict = setup()
-    dict.set = function() return nil, "no memory" end
     evaluate()
+    dict.safe_set = function() return nil, "no memory" end
     pending[1](false)
     expect("predict_total:success", 1)
     expect("refresh_errors_total:verdict_write", 1)
+end)
+
+case("lost state cannot replay a consumed verdict", function()
+    local d = setup()
+    mode = "enforce"
+    evaluate()
+    pending[1](false)
+    evaluate()
+    assert(d:get("mla:group"))
+    d:delete("mla:group")
+    local status, fallback = evaluate()
+    assert(not status and fallback and not d:get("mla:group"))
+end)
+
+case("eviction invalidates pending callback", function()
+    local d = setup()
+    evaluate()
+    d:delete("ml:ticket:group")
+    pending[1](false)
+    assert(not d:get("mlv:group"))
+end)
+
+case("busy callback retries without another HTTP call", function()
+    local d = setup()
+    evaluate()
+    d:safe_add("ml:lock:group", true)
+    ngx.sleep = function() d:delete("ml:lock:group") end
+    pending[1](false)
+    assert(d:get("mlv:group"))
+    expect("predict_total:success", 1)
+end)
+
+case("late callback cannot replace the newer cached prediction", function()
+    local dict = setup()
+    evaluate()
+    clock = clock + 2
+    evaluate()
+    pending[2](false)
+    local latest = assert(dict:get("mlv:group"))
+    pending[1](false)
+    assert(dict:get("mlv:group") == latest)
+end)
+
+case("same timestamp and clock rollback cannot schedule another prediction", function()
+    local d = setup()
+    evaluate()
+    for _, ms in ipairs({300000,299999}) do
+        assert(not client.schedule_async_predict(d,"group",{},{now_ms=ms}))
+    end
+    assert(#pending == 1)
+end)
+
+case("persistent contention leaves cache untouched and releases no foreign lock", function()
+    local d = setup()
+    evaluate()
+    d:safe_add("ml:lock:group", true)
+    local retries = 0
+    ngx.sleep = function() retries = retries + 1 end
+    pending[1](false)
+    assert(retries == 2 and d:get("ml:lock:group") and not d:get("mlv:group"))
+    expect("refresh_errors_total:verdict_write",1)
+end)
+
+case("warm outage retains one decision until expiry without new streaks", function()
+    local d = setup()
+    mode = "enforce"
+    evaluate()
+    pending[1](false)
+    evaluate()
+    local before = assert(d:get("mla:group"))
+    clock = clock + 2
+    response, request_error = nil, "timeout"
+    evaluate()
+    pending[2](false)
+    local _,fallback = evaluate()
+    assert(not fallback and before == d:get("mla:group"))
+    clock = clock + 120
+    local status,expired = evaluate()
+    assert(not status and expired and before == d:get("mla:group"))
 end)
 
 case("only confirmed enforce exits produce adaptive final decisions", function()
@@ -306,7 +391,8 @@ case("only confirmed enforce exits produce adaptive final decisions", function()
     local status, _, ctx = evaluate()
     assert(status == nil and not ctx.event_source)
     mode = "enforce"
-    for _, code in ipairs({200, 429, 429, 403}) do
+    for i, code in ipairs({200, 429, 429, 403}) do
+        dict:set("mlv:group", '{"status":"ok","anomaly":true,"cached_at_ms":300000,"prediction_seq":' .. i .. '}')
         status, _, ctx = evaluate()
         assert((status or 200) == code)
         local resolved = terminal.resolve(ctx.security, code)
@@ -325,11 +411,14 @@ case("off emits nothing and exporter failure preserves enforce hysteresis", func
     mode, broken = "enforce", true
     evaluate()
     pending[1](false)
-    assert(evaluate() == nil)
-    assert(evaluate() == 429)
-    assert(evaluate() == 429)
-    assert(evaluate() == 403)
-    assert(table.concat(alerts, ",") == "limit,limit,block")
+    for _=1,4 do assert(evaluate() == nil) end
+    for i, expected in ipairs({429,429,403}) do
+        clock = clock + 2
+        evaluate()
+        pending[i+1](false)
+        assert(evaluate() == expected)
+    end
+    assert(table.concat(alerts, ",") == "limit,limit,limit,limit,block")
 end)
 
 print(string.format("ML window & cache tests: %d passed, %d failed, %d total", passed, failed, passed + failed))

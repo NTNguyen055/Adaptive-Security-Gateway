@@ -138,10 +138,11 @@ function M.evaluate_main(ctx)
     end
 
     local decision, meta = adaptive.decide(ALLOW_RULE, verdict, {
+        require_cached = true,
         mode = mode,
         dict = verdict_dict,
         group_key = group_key,
-        now_ms = now_ms,
+        now_ms = math.floor(ngx.now() * 1000),
         hysteresis_throttle = tonumber(os.getenv("ASG_ML_HYSTERESIS_THROTTLE")),
         hysteresis_block = tonumber(os.getenv("ASG_ML_HYSTERESIS_BLOCK")),
     })

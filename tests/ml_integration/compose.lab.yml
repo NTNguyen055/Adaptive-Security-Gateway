@@ -34,7 +34,7 @@ services:
     build:
       context: ../..
       dockerfile: ml/inference/Dockerfile
-    image: asg-ml-inference:v3
+    image: ${ASG_LAB_ML_IMAGE:-asg-ml-inference:v3}
     environment:
       ASG_ML_MODEL_DIR: /models/p3-benign-run-v3
       ASG_ML_EXPECTED_FREEZE_SHA256: "a6447c7e6ddd45c8153d689962cae760bc148c550cec7c9c0ed43cf9520ad349"
@@ -82,7 +82,7 @@ services:
       - "../../nginx/nginx.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro"
       - "../../nginx/lua:/usr/local/openresty/nginx/lua:ro"
     ports:
-      - "18443:443"
+      - "127.0.0.1:18443:443"
     depends_on:
       redis:
         condition: service_healthy

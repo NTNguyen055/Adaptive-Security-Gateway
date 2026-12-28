@@ -11,6 +11,7 @@ import urllib.request
 REPO = Path(__file__).resolve().parents[2]
 COMPOSE_FILE = Path(__file__).resolve().with_name("compose.lab.yml")
 GATEWAY_URL = "https://127.0.0.1:18443/"
+REFRESH_MS = int(os.environ.get("ASG_ML_REFRESH_MS", "100"))
 
 SSL_CTX = ssl.create_default_context()
 SSL_CTX.check_hostname = False
@@ -21,6 +22,7 @@ def run_compose(args, env_overrides=None):
     env = os.environ.copy()
     if env_overrides:
         env.update(env_overrides)
+    env["ASG_ML_REFRESH_MS"] = str(REFRESH_MS)
     return subprocess.run(
         ["docker", "compose", "-f", str(COMPOSE_FILE), *args],
         cwd=str(REPO),
@@ -70,7 +72,7 @@ def main():
     results = {}
     try:
         # 1. OFF mode
-        run_compose(["up", "-d", "--force-recreate"], {"ML_MODE": "off", "ASG_ML_REFRESH_MS": "100"})
+        run_compose(["up", "-d", "--force-recreate"], {"ML_MODE": "off"})
         wait_gateway_ready()
         off_statuses, off_lat = [], []
         for _ in range(15):
@@ -83,7 +85,7 @@ def main():
         print("PASS [1/4] OFF mode:", results["off"])
 
         # 2. SHADOW mode
-        run_compose(["up", "-d", "--force-recreate", "gateway"], {"ML_MODE": "shadow", "ASG_ML_REFRESH_MS": "100"})
+        run_compose(["up", "-d", "--force-recreate", "gateway"], {"ML_MODE": "shadow"})
         wait_gateway_ready()
         sh_statuses, sh_lat = [], []
         for _ in range(25):
@@ -100,16 +102,16 @@ def main():
         print("PASS [2/4] SHADOW mode:", results["shadow"])
 
         # 3. ENFORCE mode (Hysteresis escalation: 200 -> 429 -> 403)
-        run_compose(["up", "-d", "--force-recreate", "gateway"], {"ML_MODE": "enforce", "ASG_ML_REFRESH_MS": "100"})
+        run_compose(["up", "-d", "--force-recreate", "gateway"], {"ML_MODE": "enforce"})
         wait_gateway_ready()
         enf_statuses, enf_lat = [], []
-        for _ in range(30):
+        for _ in range(30 if REFRESH_MS == 100 else 65):
             st, lat = send_request()
             enf_statuses.append(st)
             enf_lat.append(lat)
             time.sleep(0.12)
         counts = {code: enf_statuses.count(code) for code in sorted(set(enf_statuses))}
-        assert 429 in counts or 403 in counts, f"ENFORCE mode did not escalate on flood: {enf_statuses}"
+        assert list(dict.fromkeys(enf_statuses)) == [200, 429, 403], enf_statuses
         logs = gateway_logs()
         assert "[ML_ADAPTIVE] mode=enforce" in logs, "Missing enforce logs"
         results["enforce"] = {"statuses": counts, **summarize_latencies(enf_lat)}
@@ -117,7 +119,7 @@ def main():
 
         # 4. OUTAGE FALLBACK (stop ml-inference while gateway is in ENFORCE mode)
         run_compose(["stop", "ml-inference"])
-        run_compose(["up", "-d", "--no-deps", "--force-recreate", "gateway"], {"ML_MODE": "enforce", "ASG_ML_REFRESH_MS": "100"})
+        run_compose(["up", "-d", "--no-deps", "--force-recreate", "gateway"], {"ML_MODE": "enforce"})
         wait_gateway_ready()
         fb_statuses = []
         for _ in range(10):
@@ -133,6 +135,17 @@ def main():
         assert "fallback=true" in logs, "Missing fallback=true in logs during ML outage"
         results["outage_fallback"] = {"statuses": {200: len(fb_statuses)}, "fallback_logged": True}
         print("PASS [4/4] OUTAGE FALLBACK:", results["outage_fallback"])
+        run_compose(["start", "ml-inference"])
+        deadline = time.monotonic() + 45
+        while time.monotonic() < deadline:
+            time.sleep(0.3)
+            st, _ = send_request()
+            assert st in (200, 429, 403)
+            if st == 403 and "model=p3-benign-run-v3" in gateway_logs():
+                print("PASS recovery: ML v3 resumed enforcement without restarting gateway")
+                break
+        else:
+            raise AssertionError("ML did not recover")
     finally:
         run_compose(["down", "--remove-orphans"])
 
