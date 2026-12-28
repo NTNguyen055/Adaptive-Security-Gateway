@@ -66,3 +66,8 @@ npm-debug.log*
 
 # Gateway HTTPS fault lab generated evidence
 /gateway-fault-lab-results*/
+
+# Local exports of test suites
+/tests/benchmark.zip
+/tests/p4.zip
+/tests/p5.zip
