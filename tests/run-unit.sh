@@ -15,7 +15,7 @@ cd "$repo_root"
 
 compose=(docker compose --env-file .env.local -f docker-compose.dev.yml)
 
-source "$repo_root/tests/gateway-suite-runtime.sh"
+source "$repo_root/tests/ci/gateway-suite-runtime.sh"
 
 gateway_suite() {
   local pairs=(
@@ -43,7 +43,7 @@ gateway_suite() {
     'test_gateway_log_privacy:xff_guard'
     'test_telegram_admission_runtime:telegram_alert'
     'test_waf_inspection_safety:waf_sqli_xss'
-    'test_waf_multipart_auth:waf_sqli_xss'f
+    'test_waf_multipart_auth:waf_sqli_xss'
     'test_waf_multipart_parser:waf_multipart'
     'test_waf_normalization:waf_sqli_xss'
     'test_waf_reputation_isolation:risk_engine'

@@ -115,16 +115,27 @@ case("ISO-10", "separate clean contexts inherit no penalty", function()
     assert(run({ client_ip = "192.0.2.10" }, "pass").risk_final == 0)
 end)
 
-case("ISO-11", "duplicate signals are not counted twice by legacy bonus", function()
-    local first = run({ signals = { "ua_unknown" } }, "pass").risk_final
-    local repeated = run({ signals = { "ua_unknown", "ua_unknown" } }, "pass").risk_final
-    assert(first == repeated)
+case("ISO-11", "detector points survive repeated or suffixed signals unchanged", function()
+    for signal, points in pairs({
+        xff_spoof = 20, xff_malformed = 30, xff_private_chain = 15,
+        xff_private_client = 15, bad_bot_headless = 60, dev_tool = 10,
+        empty_ua = 5, ua_unknown = 5, geo_block = 30, jwt_replay = 15,
+        jwt_alg_attack = 80, waf_sqli = 80, waf_xss = 80,
+    }) do
+        local s = run({ risk = points, signals = { signal, signal .. ":test" } }, "pass")
+        assert(s.risk_final == points, signal)
+    end
+    for _, points in ipairs({49, 79}) do
+        local s = run({ risk = points, bad_bot_scanner = true,
+            signals = { "bad_bot_scanner:test" } }, points == 49 and "pass" or "limit")
+        assert(s.risk_final == points)
+    end
 end)
 
-case("ISO-12", "signal order does not change legacy score", function()
-    local a = run({ signals = { "ua_unknown", "dev_tool" } }, "pass").risk_final
-    local b = run({ signals = { "dev_tool", "ua_unknown" } }, "pass").risk_final
-    assert(a == b)
+case("ISO-12", "rate points count once and Geo owns its rate interaction", function()
+    local a = run({ risk = 50, signals = { "geo_block:test", "rate_limit_hard" } }, "pass")
+    local b = run({ risk = 50, signals = { "rate_limit_hard", "rate_limit_hard", "geo_block:test" } }, "pass")
+    assert(a.risk_final == 65 and b.risk_final == 65)
 end)
 
 case("ISO-13", "invalid numeric inputs do not produce valid scores", function()

@@ -1,6 +1,5 @@
 -- =============================================================================
--- P0.9.1.4: Request-scoped compatibility refactor.
--- Remove IP reputation state; retain legacy scoring until P0.9.1.6.
+-- Request-scoped scoring. Detector points are already included in security.risk.
 -- No Redis, IP identity, persistent score, ban writes, or external calls.
 -- =============================================================================
 
@@ -10,27 +9,6 @@ local MAX_RISK = 100
 local DEFAULT_LIMIT = 50
 local DEFAULT_BLOCK = 80
 local warned_thresholds = false
-
--- Legacy weights retained for controlled comparison only.
--- Do not use these as the calibrated P0.9.1.3 registry.
-local SIGNAL_BONUS = {
-    xff_private_client = 5,
-    xff_private_chain = 25,
-    xff_chain_abuse = 15,
-    xff_spoof = 25,
-    xff_malformed = 10,
-    bad_bot_scanner = 10,
-    bad_bot_headless = 10,
-    dev_tool = 5,
-    empty_ua = 5,
-    ua_unknown = 5,
-    waf_sqli = 25,
-    waf_xss = 20,
-    jwt_replay = 15,
-    jwt_alg_attack = 20,
-    rate_limit_hard = 15,
-    geo_block = 5,
-}
 
 local function finite(value)
     return type(value) == "number"
@@ -61,7 +39,7 @@ local function thresholds()
     return limit, block
 end
 
-local function legacy_score(security)
+local function request_score(security)
     local base = security.risk
     if base == nil then base = 0 end
 
@@ -79,16 +57,10 @@ local function legacy_score(security)
         present[prefix] = true
     end
 
-    local bonus = 0
-    for signal, points in pairs(SIGNAL_BONUS) do
-        if present[signal] then bonus = bonus + points end
-    end
-
-    -- Legacy combinations retained; replacement requires calibrated evidence.
-    if present.waf_sqli and present.bad_bot_scanner then bonus = bonus + 15 end
-    if present.rate_limit_hard and present.geo_block then bonus = bonus + 10 end
+    -- rate_limit.lua emits a signal without changing the detector total.
+    local bonus = present.rate_limit_hard and 15 or 0
+    -- Keep only interactions not already scored by WAF, Geo or JWT.
     if present.jwt_invalid and present.rate_limit_hard then bonus = bonus + 10 end
-    if present.waf_xss and present.jwt_missing then bonus = bonus + 15 end
     if present.bad_bot_headless and present.waf_sqli then bonus = bonus + 20 end
     if present.xff_private_client and present.jwt_invalid then bonus = bonus + 15 end
 
@@ -111,7 +83,7 @@ end
 function M.run(ctx)
     assert(type(ctx) == "table" and type(ctx.security) == "table", "invalid risk context")
     local security = ctx.security
-    local score = legacy_score(security)
+    local score = request_score(security)
     local limit, block = thresholds()
 
     -- Preserve explicit prior denial and WAF request-scoped enforcement.

@@ -156,7 +156,7 @@ services:
   ml-inference:
     build:
       context: .
-      dockerfile: ml/p4/Dockerfile
+      dockerfile: ml/inference/Dockerfile
     image: asg-ml-inference:v3
     restart: "no"
     profiles: [gateway, ml]

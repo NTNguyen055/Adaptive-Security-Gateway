@@ -366,6 +366,7 @@ local tests = {
                 call("valid.token.sig", changed_ip)
 
             ok(ctx.security.block and ctx.security.jwt_replay)
+            eq(ctx.security.risk, 15, "cached replay points")
             eq(headers["X-User-ID"], nil, "replay identity")
 
             check_log_privacy(

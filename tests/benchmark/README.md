@@ -60,7 +60,7 @@ The P0.8.1 qualification at c3bccdc recorded 563 Benchmark Python tests,
 13 Behavioral Feature Reference tests and 13 E1 JavaScript contract checks.
 
 Benchmark Python and Behavioral Feature Reference regressions are mandatory
-CI suites through `tests/run-research-ci.sh`. JavaScript contract checks remain
+CI suites through `tests/ci/run-research-ci.sh`. JavaScript contract checks remain
 a separate offline manual acceptance gate.
 
 Delivery manifests are stored in `tests/benchmark/manifests/`. Verify them

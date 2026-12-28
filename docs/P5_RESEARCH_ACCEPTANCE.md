@@ -11,11 +11,11 @@
 
 ---
 
-## 1. Thiết lập Thực nghiệm Đối chứng Full Stack (`tests/p5/`)
+## 1. Thiết lập Thực nghiệm Đối chứng Full Stack (`tests/gateway_experiments/`)
 
-- **Hạ tầng:** `tests/p5/docker-compose.p5.yml` chạy full stack thật gồm **MySQL 8 + Redis + Django/Gunicorn (`adaptive-security-app:benchmark-static-v3`) + ML Inference v3 (`asg-ml-inference:v3`) + OpenResty (`adaptive-security-gateway:local`)**.
+- **Hạ tầng:** `tests/gateway_experiments/compose.lab.yml` chạy full stack thật gồm **MySQL 8 + Redis + Django/Gunicorn (`adaptive-security-app:benchmark-static-v3`) + ML Inference v3 (`asg-ml-inference:v3`) + OpenResty (`adaptive-security-gateway:local`)**.
 - **Cô lập trạng thái:** Thực hiện `redis-cli FLUSHALL` trước mỗi cấu hình (`B`, `C0`, `C1`, `D`) để đảm bảo các cấu hình không kế thừa bộ đếm rate-limit của nhau.
-- **Kịch bản & Nguồn tái lập:** `tests/p5/run_p5_experiments.py` (seed `20261219`) và `tests/p5/run_p5_ml_capability_test.py`.
+- **Kịch bản & Nguồn tái lập:** `tests/gateway_experiments/run_policy_comparison.py` (seed `20261219`) và `tests/gateway_experiments/run_below_rate_limit.py`.
 - **Dữ liệu đo thô:**
   - `D:/ASG-Benchmark/P5/p5-comparative-results-v2.json`
   - `D:/ASG-Benchmark/P5/p5-ml-capability-test-v1.json`
