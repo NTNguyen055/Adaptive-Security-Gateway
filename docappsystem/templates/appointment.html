@@ -96,7 +96,7 @@
                                     {% for doctor in doctorview %}
         <option value="{{ doctor.id }}">{{ doctor.admin.first_name }} {{ doctor.admin.last_name }}({{ doctor.specialization_id.sname }})</option>
     {% endfor %}
-                                    
+
                                 </select>
                             </div>
                             <div class="col-12 col-sm-6">
@@ -111,7 +111,7 @@
         <input type="time" class="form-control border-0" placeholder="Chọn giờ hẹn" data-target="#time" data-toggle="datetimepicker" style="height: 55px;" name="time_of_appointment" step="60" required="true">
     </div>
                             </div>
-                            
+
                             <div class="col-12" style="padding-top: 20px;">
                                 <textarea class="form-control border-0" rows="5" placeholder="Mô tả vấn đề của bạn" name="additional_msg"></textarea>
                             </div>
