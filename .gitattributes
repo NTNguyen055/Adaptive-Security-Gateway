@@ -1,0 +1,4 @@
+# Store text as LF and keep Linux build inputs consistent on Windows.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
