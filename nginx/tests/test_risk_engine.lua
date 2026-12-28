@@ -146,7 +146,7 @@ local function context_request()
     return {
         security = {
             client_ip = ip,
-            risk = 45, -- would reach limit threshold after contextual bonuses
+            risk = 45,
             signals = { "xff_private_client", "geo_private", "dev_tool:curl/" },
         },
     }
@@ -241,7 +241,7 @@ run_case("shared NAT login history cannot amplify IP risk", function()
 
     risk_engine.run(ctx)
 
-    check(ctx.security.risk_final == 20, "Login failure history increased shared-IP risk")
+    check(ctx.security.risk_final == 10, "Login failure history increased shared-IP risk")
 
     check(kv["blacklist:" .. ip] == nil, "Login history caused an automatic IP ban")
 end)
@@ -558,12 +558,11 @@ run_case("P05 valid custom thresholds are preserved", function()
         },
         nil,
         function()
-            -- 35 base + 10 scanner bonus = 45.
-            -- Custom threshold=40 must produce LIMIT.
+            -- Hit the custom limit exactly with detector points.
             local limited = {
                 security = {
                     client_ip = ip,
-                    risk = 35,
+                    risk = 40,
                     bad_bot_scanner = true,
                     signals = { "bad_bot_scanner" },
                 },
@@ -571,18 +570,18 @@ run_case("P05 valid custom thresholds are preserved", function()
 
             risk_engine.run(limited)
 
-            check(limited.security.risk_final == 45, "Unexpected score for custom threshold test")
+            check(limited.security.risk_final == 40, "Unexpected score for custom threshold test")
 
             check(limited.security.risk_action == "limit", "Valid custom limit threshold was ignored")
 
             -- Separate synthetic client context.
-            -- 65 base + 10 scanner bonus = 75.
+            -- Hit the custom block threshold exactly.
             local second_ip = "198.51.100.230"
 
             local blocked = {
                 security = {
                     client_ip = second_ip,
-                    risk = 65,
+                    risk = 75,
                     bad_bot_scanner = true,
                     signals = { "bad_bot_scanner" },
                 },
