@@ -3,9 +3,9 @@
     {% load static %}
    <!-- Mirrored from preschool.dreamguystech.com/html-template/login.html by HTTrack Website Copier/3.x [XR&CO'2014], Thu, 28 Oct 2021 11:11:39 GMT -->
    <head>
-     
+
       <title>DAS - Login</title>
-      
+
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,500;0,600;0,700;1,400&amp;display=swap">
       <link rel="stylesheet" href="{% static 'assets/plugins/bootstrap/css/bootstrap.min.css'%}">
       <link rel="stylesheet" href="{% static 'assets/plugins/fontawesome/css/fontawesome.min.css'%}">
@@ -50,7 +50,7 @@
                            {% endif %}
                         <form action="{% url 'doLogin' %}"  method="POST" >
                             {% csrf_token %}
-                            
+
                            <div class="form-group">
                             <input type="email" class="form-control" placeholder="Email của bạn" name="email">
                            </div>
@@ -61,7 +61,7 @@
                               <button class="btn btn-primary btn-block" type="submit">Đăng nhập</button>
                            </div>
                         </form>
-                        
+
                         <div class="btn btn-primary btn-block"><a href="{% url 'docsignup' %}">Đăng ký tài khoản Bác sĩ</a></div>
                         <div class="btn btn-primary btn-block"><a href="{% url 'index' %}">Về lại trang chủ</a></div>
                      </div>

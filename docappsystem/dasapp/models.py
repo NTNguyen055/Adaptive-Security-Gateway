@@ -24,10 +24,10 @@ class Specialization(models.Model):
 
     def __str__(self):
         return self.sname
-   
+
 class DoctorReg(models.Model):
     admin = models.OneToOneField(CustomUser, on_delete=models.CASCADE, null=True, blank=True)
-   
+
     mobilenumber = models.CharField(max_length=11)
     specialization_id = models.ForeignKey(Specialization, on_delete=models.CASCADE)
     regdate_at = models.DateTimeField(auto_now_add=True)
@@ -69,4 +69,4 @@ class Page(models.Model):
 
     def __str__(self):
         return self.pagetitle
- 
+

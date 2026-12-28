@@ -21,10 +21,10 @@ end
 -- ── Kiểm tra IPv6 hợp lệ (Bao phủ Edge Cases) ─────────────────────────
 function _M.is_valid_ipv6(ip)
     if not ip or #ip < 2 or #ip > 45 then return false end
-    
+
     -- Loại bỏ dấu ngoặc vuông nếu có (Ví dụ: [::1])
     ip = ip:match("^%[(.+)%]$") or ip
-    
+
     -- [FIX THEO REVIEW]: Bắt nhanh trường hợp all-zeros shorthand
     if ip == "::" then return true end
 
@@ -38,13 +38,13 @@ function _M.is_valid_ipv6(ip)
     end
 
     local _, colons = ip:gsub(":", "")
-    
+
     -- Phải có từ 2 đến 7 dấu hai chấm
     if colons < 2 or colons > 7 then return false end
-    
+
     -- Chặn 3 dấu hai chấm liên tiếp (chuỗi rác :::)
     if ip:find(":::", 1, true) then return false end
-    
+
     -- Không được chứa ký tự lạ (Lúc này dấu '.' của IPv4 đã bị cắt ở trên)
     return not ip:match("[^0-9a-fA-F:]")
 end

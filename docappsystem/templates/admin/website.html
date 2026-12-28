@@ -15,7 +15,7 @@
     </div>
     </div>
     </div>
-    
+
     <div class="row">
     <div class="col-lg-12">
     <div class="card">
@@ -49,14 +49,14 @@
                        {% endif %}
                        <form  method="POST" action="{% url 'update_website_details' %}">
                         {% for i in page %}
-                       
+
                         {% csrf_token %}
                         <div class="form-group row">
                             <label class="col-sm-2 col-form-label">Tiêu đề trang</label>
                             <div class="col-sm-10">
                                 <input type="text" class="form-control" name="pagetitle" value="{{i.pagetitle}}">
                                 <input type="hidden" name="web_id" class="form-control" id="web_id" required="true" value="{{i.id}}">
-                                
+
                             </div>
                         </div>
                         <div class="form-group row">
@@ -68,7 +68,7 @@
                         <div class="form-group row">
                             <label class="col-sm-2 col-form-label">Giới thiệu</label>
                             <div class="col-sm-10">
-                                
+
                                 <textarea class="form-control" name="aboutus">{{i.aboutus}}</textarea>
                             </div>
                         </div>
@@ -85,7 +85,7 @@
                             </div>
                         </div>
                         {% endfor %}
-                        <button type="submit" class="btn btn-primary btn-user btn-block">Cập nhật</button>    
+                        <button type="submit" class="btn btn-primary btn-user btn-block">Cập nhật</button>
                                 </form>
     </div>
     </div>
