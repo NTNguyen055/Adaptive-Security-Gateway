@@ -13,10 +13,10 @@
 
 | Bước | Thành phần | Tệp nguồn chính | Chức năng cốt lõi |
 | --- | --- | --- | --- |
-| **Bước 1** | Internal ML Inference Service | `ml/p4/predictor.py`, `ml/p4/app.py`, `ml/p4/Dockerfile` | Cung cấp `GET /health` & `POST /predict` nội bộ; kiểm tra SHA-256 artifact Model v3 khi khởi động; validate 4 đặc trưng `arrival` (trả `abstention` nếu input lỗi). |
+| **Bước 1** | Internal ML Inference Service | `ml/inference/predictor.py`, `ml/inference/app.py`, `ml/inference/Dockerfile` | Cung cấp `GET /health` & `POST /predict` nội bộ; kiểm tra SHA-256 artifact Model v3 khi khởi động; validate 4 đặc trưng `arrival` (trả `abstention` nếu input lỗi). |
 | **Bước 2** | Sliding Window & Async Cache | `nginx/lua/ml_window_tracker.lua`, `nginx/lua/ml_inference_client.lua`, `nginx/nginx.conf` | Theo dõi cửa sổ trượt `10s`/`60s` với bounded history (tối đa `256` mẫu/group, TTL `120s`, không lưu PII); đọc verdict `O(1)` từ `ngx.shared.DICT`, cập nhật bất đồng bộ qua `ngx.timer.at` (timeout `80 ms`). |
 | **Bước 3** | Adaptive Decision Engine | `nginx/lua/adaptive_policy.lua`, `nginx/lua/security_policy.lua` | Hỗ trợ `ML_MODE=off|shadow|enforce`; bảo toàn quyền tối cao của WAF/JWT/CSRF; hysteresis (`2` lần $\rightarrow$ `THROTTLE` 429, `4` lần $\rightarrow$ `BLOCK_REQUEST` 403 tạm thời, `create_ip_ban=false`), cooldown (`2` lần sạch hoặc idle `60s`), và outage fallback về Rule-Based. |
-| **Bước 4** | Gateway Hook & Docker Compose | `nginx/lua/ml_adaptive_hook.lua`, `docker-compose.research.yml`, `tests/p4/docker-compose.p4.yml` | Nối vào luồng `location /` của `nginx.conf`; đóng gói `ml-inference` (mount `:ro`, giới hạn `512m` RAM, `0.5` CPU) và kiểm thử tích hợp E2E. |
+| **Bước 4** | Gateway Hook & Docker Compose | `nginx/lua/ml_adaptive_hook.lua`, `docker-compose.research.yml`, `tests/ml_integration/compose.lab.yml` | Nối vào luồng `location /` của `nginx.conf`; đóng gói `ml-inference` (mount `:ro`, giới hạn `512m` RAM, `0.5` CPU) và kiểm thử tích hợp E2E. |
 
 ---
 
@@ -27,12 +27,12 @@
 | Bộ kiểm thử | Lệnh / Phạm vi | Kết quả |
 | --- | --- | --- |
 | Cấu hình Nginx | `openresty -t` trên `nginx/nginx.conf` | **PASS** (syntax ok) |
-| ML Inference Service | `tests/p4/test_ml_inference_service.py` | **5/5 PASS** (SHA-256, parity 58/58 cửa sổ v3 tới `1e-12`, abstention, HTTP `/health` & `/predict`) |
+| ML Inference Service | `tests/ml_integration/test_ml_inference_service.py` | **5/5 PASS** (SHA-256, parity 58/58 cửa sổ v3 tới `1e-12`, abstention, HTTP `/health` & `/predict`) |
 | Sliding Window & Cache | `nginx/tests/test_ml_window_and_cache.lua` | **8/8 PASS** (đếm `10s/60s`, bounded cap 256, debounce, async timer, outage error) |
 | Adaptive Policy | `nginx/tests/test_adaptive_policy.lua` | **7/7 PASS** (`off`/`shadow` parity, mandatory controls, hysteresis, cooldown, fallback) |
 | Regression P0.9 | `nginx/tests/test_security_policy.lua` | **47/47 PASS** (bảo toàn 100% hợp đồng Rule-Based P0.9) |
 
-### 2.2. Kiểm thử tích hợp End-to-End Docker Compose (`tests/p4/test_p4_e2e_docker.py`)
+### 2.2. Kiểm thử tích hợp End-to-End Docker Compose (`tests/ml_integration/run_adaptive_e2e.py`)
 
 | Kịch bản | Số request | HTTP Status | Độ trễ TB (`mean`) | Độ trễ `p95` | Đánh giá |
 | --- | ---: | --- | ---: | ---: | --- |

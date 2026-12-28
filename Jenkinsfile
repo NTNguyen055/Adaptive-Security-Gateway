@@ -111,21 +111,21 @@ pipeline {
                         docappsystem/docappsystem/settings_test.py \
                         docappsystem/docappsystem/middleware.py \
                         nginx/Dockerfile nginx/nginx.conf \
-                        tests/check-ci-suite-parity.sh \
-                        tests/gateway-suite-runtime.sh \
+                        tests/ci/check-ci-suite-parity.sh \
+                        tests/ci/gateway-suite-runtime.sh \
                         tests/run-ci.sh \
-                        tests/run-research-ci.sh \
-                        tests/check_risk_config.py \
-                        tests/test_check_risk_config.py \
+                        tests/ci/run-research-ci.sh \
+                        tests/configuration/check_risk_config.py \
+                        tests/configuration/test_check_risk_config.py \
                         tests/gateway_fault_lab/run_lab.py \
                         tests/gateway_fault_lab/fault_worker.lua \
                         tests/gateway_fault_lab/mock_backend.py \
                         tests/gateway_fault_lab/test_lab_helpers.py \
-                        tests/test_gateway_fault_wiring.py \
-                        ml/p4/Dockerfile.prod \
-                        ml/p4/app.py \
-                        ml/p4/predictor.py \
-                        ml/p4/models/p3-benign-run-v3/frozen-model-thresholds.json; do
+                        tests/gateway_fault_lab/test_gateway_fault_wiring.py \
+                        ml/inference/Dockerfile.prod \
+                        ml/inference/app.py \
+                        ml/inference/predictor.py \
+                        ml/inference/models/p3-benign-run-v3/frozen-model-thresholds.json; do
                         test -f "$file" || {
                             echo "MISSING: $file" >&2
                             exit 1
@@ -147,10 +147,10 @@ pipeline {
                     # 3. Shell syntax and Lua suite parity
                     bash -n tests/run-ci.sh
                     bash -n tests/run-unit.sh
-                    bash -n tests/run-research-ci.sh
-                    bash -n tests/gateway-suite-runtime.sh
-                    bash -n tests/check-ci-suite-parity.sh
-                    bash tests/check-ci-suite-parity.sh
+                    bash -n tests/ci/run-research-ci.sh
+                    bash -n tests/ci/gateway-suite-runtime.sh
+                    bash -n tests/ci/check-ci-suite-parity.sh
+                    bash tests/ci/check-ci-suite-parity.sh
 
                     # 4. Verify Python runtime
                     command -v python3 >/dev/null || {
@@ -173,18 +173,18 @@ pipeline {
 
                     # 5. Risk Configuration Preflight
                     python3 -m unittest discover \
-                        -s tests \
+                        -s tests/configuration \
                         -p 'test_check_risk_config.py' -v
 
-                    python3 tests/check_risk_config.py \
+                    python3 tests/configuration/check_risk_config.py \
                         --env-file .env.example
 
-                    python3 tests/check_risk_config.py \
+                    python3 tests/configuration/check_risk_config.py \
                         --env-file .env.local.example
 
                     # 6. Gateway Fault Guard Wiring
                     python3 -m unittest discover \
-                        -s tests \
+                        -s tests/gateway_fault_lab \
                         -p 'test_gateway_fault_wiring.py' -v
 
                     # 7. Git whitespace validation
@@ -249,7 +249,7 @@ pipeline {
                     docker build --pull \
                         --build-arg COMMIT_SHA="${SOURCE_COMMIT}" \
                         -t "${ML_IMAGE}:${IMAGE_TAG}" \
-                        -f ml/p4/Dockerfile.prod .
+                        -f ml/inference/Dockerfile.prod .
                 '''
             }
             post {
@@ -320,7 +320,7 @@ pipeline {
                     echo 'Checking ML v3 container health...'
                     docker run --rm --network none \
                         "${ML_IMAGE}:${IMAGE_TAG}" \
-                        python -c "from ml.p4.app import health_payload; h=health_payload(); assert h['status']=='ok' and h['model_version']=='p3-benign-run-v3'; print('[SMOKE] ML v3 health OK:', h['freeze_sha256'])"
+                        python -c "from ml.inference.app import health_payload; h=health_payload(); assert h['status']=='ok' and h['model_version']=='p3-benign-run-v3'; print('[SMOKE] ML v3 health OK:', h['freeze_sha256'])"
                 '''
             }
             post {
@@ -626,14 +626,14 @@ ORIGINAL_HEAD=$(git rev-parse HEAD)
 SNAPSHOT="$BASE_DIR/.baseline-$IMAGE_TAG.json"
 STAGE=$(mktemp -d)
 trap 'rm -rf -- "$STAGE"' EXIT
-git archive "$SOURCE_COMMIT" docker-compose.yml tests/check_risk_config.py monitoring grafana | tar -x -C "$STAGE"
+git archive "$SOURCE_COMMIT" docker-compose.yml tests/configuration/check_risk_config.py monitoring grafana | tar -x -C "$STAGE"
 BASELINE="$STAGE/monitoring/release/baseline.py"
 python3 -B "$BASELINE" capture "$STAGE/before.json"
 
 log 'Validating Risk Engine production config...'
 
 if ! command -v python3 >/dev/null || \
-   ! python3 "$STAGE/tests/check_risk_config.py" \
+   ! python3 "$STAGE/tests/configuration/check_risk_config.py" \
      --env-file "$ENV_PATH"; then
 
     fail 'Invalid Risk Engine config; deployment rejected'
@@ -806,7 +806,7 @@ P05_VALIDATOR_TMP="$(mktemp)" || \
 # Ensure cleanup on normal exit or validation failure.
 trap 'rm -f -- "$P05_VALIDATOR_TMP"' EXIT
 
-if ! git show "${SOURCE_COMMIT}:tests/check_risk_config.py" \
+if ! git show "${SOURCE_COMMIT}:tests/configuration/check_risk_config.py" \
     > "$P05_VALIDATOR_TMP"; then
 
     fail 'Risk config validator missing from verified release'

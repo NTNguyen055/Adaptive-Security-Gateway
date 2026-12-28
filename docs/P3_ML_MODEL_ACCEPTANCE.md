@@ -3,7 +3,8 @@
 - **Đề tài:** Nghiên cứu giải pháp Adaptive Security Gateway phòng chống tấn công lớp 7 dựa trên OpenResty và Machine Learning
 - **Ngày nghiệm thu:** 18/12/2026 (v1, v2) · 19/12/2026 (v3 & FDC-03 `PASS_SCOPED`)
 - **Trạng thái Gate P3:** **`MODEL_READY (PASS_SCOPED)`**
-- **Mã nguồn P3:** `ml/p3/` (`benign_comparison.py`, `guarded_comparison.py`, `evaluate_frozen_holdout.py`)
+- **Mã nguồn P3:** `ml/model_training/` (`benign_comparison.py`, `guarded_comparison.py`, `evaluate_frozen_holdout.py`)
+- **Tái lập kết quả cũ:** `evaluate_frozen_holdout.py` kiểm tra checksum và nạp mã từ `source/ml/p3/` trong bản lưu thực nghiệm. Giữ nguyên cấu trúc bản lưu và dùng đúng phiên bản mã đã khóa khi đối chiếu kết quả.
 - **Model chính được chọn cho P4/P5:** **Model v3 Hybrid** (`p3-benign-run-v3`)
   - Freeze SHA-256: `a6447c7e6ddd45c8153d689962cae760bc148c550cec7c9c0ed43cf9520ad349`
   - Đường dẫn artifact khóa: `D:/ASG-Benchmark/P2.3/p3-benign-run-v3/frozen-model-thresholds.json`

@@ -164,6 +164,8 @@ function _M.run(ctx)
                 if bound_ip ~= ip then
                     ctx.security.jwt_replay = true
                     ctx.security.block = true
+                    -- Preserve the cached replay weight here, alongside the verdict.
+                    ctx.security.risk = math_min((ctx.security.risk or 0) + 15, 100)
 
                     table.insert(
                         ctx.security.signals,

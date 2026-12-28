@@ -11,7 +11,7 @@ command -v docker >/dev/null || { echo 'FAILED: Docker CLI missing' >&2; exit 1;
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-source "$ROOT/tests/gateway-suite-runtime.sh"
+source "$ROOT/tests/ci/gateway-suite-runtime.sh"
 
 # Offline LuaJIT and OpenResty runtime regression suites.
 # Mount only code and tests from the currently checked-out commit.
@@ -108,8 +108,8 @@ if [ -n "${ML_IMAGE:-}" ]; then
     "${ML_IMAGE}:${IMAGE_TAG}" \
     python -c "
 import json, urllib.request, threading
-from ml.p4.predictor import FrozenModelV3Predictor
-from ml.p4.app import serve_stdlib
+from ml.inference.predictor import FrozenModelV3Predictor
+from ml.inference.app import serve_stdlib
 p = FrozenModelV3Predictor('/models/p3-benign-run-v3', expected_freeze_sha256='a6447c7e6ddd45c8153d689962cae760bc148c550cec7c9c0ed43cf9520ad349')
 assert p.predict({'arrival': [0, 8, 5710.14, 208.86]})['anomaly'] is False
 assert p.predict({'arrival': [50, 300, 190.0, 10.0]})['anomaly'] is True
@@ -126,6 +126,6 @@ print('ML v3 offline regression PASS')
 fi
 
 # Offline benchmark and behavioral feature regressions.
-bash "$ROOT/tests/run-research-ci.sh"
+bash "$ROOT/tests/ci/run-research-ci.sh"
 
 printf '\nJENKINS OFFLINE REGRESSION: PASS\n'

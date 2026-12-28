@@ -140,6 +140,8 @@ The exact stages and branch conditions are defined by the current `Jenkinsfile`.
 
 ## Testing
 
+See the [test directory guide](tests/README.md) for suite locations, lab setup and side effects.
+
 | Script | Intended use |
 |---|---|
 | `tests/run-unit.sh` | Developer-local unit regression runner |

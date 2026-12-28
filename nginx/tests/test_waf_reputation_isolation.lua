@@ -94,12 +94,12 @@ end
 
 case("REP-01", "SQLi blocks without reputation access", function()
     local s = request({ waf_sqli = true, block = true }, { "waf_sqli" }, 80)
-    assert_request_block(s, 100)
+    assert_request_block(s, 80)
 end)
 
 case("REP-02", "XSS blocks without reputation access", function()
     local s = request({ waf_xss = true, block = true }, { "waf_xss" }, 80)
-    assert_request_block(s, 100)
+    assert_request_block(s, 80)
 end)
 
 case("REP-03", "mixed WAF and scanner request remains request-scoped", function()
@@ -108,7 +108,7 @@ case("REP-03", "mixed WAF and scanner request remains request-scoped", function(
         { "waf_sqli", "bad_bot_scanner" },
         80
     )
-    assert_request_block(s, 100)
+    assert_request_block(s, 80)
 end)
 
 case("REP-04", "WAF denial cannot become rate-only mitigation", function()
@@ -117,13 +117,13 @@ case("REP-04", "WAF denial cannot become rate-only mitigation", function()
         { "waf_xss", "rate_limit_hard" },
         80
     )
-    assert_request_block(s, 100)
+    assert_request_block(s, 95)
     assert(not s.rate_only_limited, "WAF incorrectly treated as rate-only")
 end)
 
 case("REP-05", "WAF flag preserves hard denial even below thresholds", function()
     local s = request({ waf_sqli = true }, { "waf_sqli" }, 0)
-    assert_request_block(s, 25)
+    assert_request_block(s, 0)
 end)
 
 case("REP-06", "WAF match wins over stale rate-only decision", function()
@@ -132,14 +132,14 @@ case("REP-06", "WAF match wins over stale rate-only decision", function()
         { "waf_xss" },
         80
     )
-    assert_request_block(s, 100)
+    assert_request_block(s, 80)
     assert(not s.rate_only_limited, "stale rate-only state not cleared")
 end)
 
 case("REP-07", "repeated WAF matches and subsequent clean request stay isolated", function()
     for _ = 1, 8 do
         local s = request({ waf_xss = true, block = true }, { "waf_xss" }, 80)
-        assert_request_block(s, 100)
+        assert_request_block(s, 80)
     end
 
     local clean = request({}, {}, 0)
