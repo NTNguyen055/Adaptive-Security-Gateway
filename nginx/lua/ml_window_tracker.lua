@@ -3,6 +3,7 @@
 -- Stores only bounded epoch-ms timestamps per opaque group key with short TTL.
 -- =============================================================================
 
+local order = require "ml_verdict_order"
 local M = {}
 
 local WINDOW_60S_MS = 60000
@@ -83,7 +84,7 @@ function M.compute_arrival_features(timestamps, now_ms)
     }
 end
 
-function M.record_and_features(dict, group_key, now_ms, opts)
+local function record(dict, group_key, now_ms, opts)
     if not dict or type(group_key) ~= "string" or group_key == "" then
         return nil, "invalid_args"
     end
@@ -115,15 +116,30 @@ function M.record_and_features(dict, group_key, now_ms, opts)
     end
 
     local encoded = serialize_timestamps(bounded, max_samples)
-    local ok, err = dict:set(key, encoded, ttl_sec)
+    local ok, err = dict:safe_set(key, encoded, ttl_sec)
     if not ok then
         return nil, err or "dict_set_failed"
     end
 
-    return M.compute_arrival_features(bounded, math.floor(now_ms)), nil
+    return bounded
 end
 
-function M.should_refresh(dict, group_key, now_ms, min_interval_ms)
+function M.record_and_features(dict, group_key, now_ms, opts)
+    if not dict or type(group_key) ~= "string" or group_key == "" then return nil, "invalid_args" end
+    for attempt=1,4 do
+        local ok, list, err = order.locked(dict, group_key, record, now_ms, opts)
+        if ok then
+            if not list then return nil, err end
+            return M.compute_arrival_features(list, math.floor(now_ms)), nil
+        end
+        if list ~= "state_busy" or attempt == 4 or not ngx or not ngx.sleep then
+            return nil, list
+        end
+        ngx.sleep(0.001)
+    end
+end
+
+local function claim_refresh(dict, group_key, now_ms, min_interval_ms)
     if not dict or type(group_key) ~= "string" or group_key == "" then
         return false
     end
@@ -133,8 +149,13 @@ function M.should_refresh(dict, group_key, now_ms, min_interval_ms)
     if type(last) == "number" and (now_ms - last) < min_interval_ms then
         return false
     end
-    dict:set(key, now_ms, DEFAULT_TTL_SEC)
-    return true
+    return dict:safe_set(key, now_ms, DEFAULT_TTL_SEC) == true
+end
+
+function M.should_refresh(dict, group_key, now_ms, min_interval_ms)
+    if not dict or type(group_key) ~= "string" or group_key == "" then return false end
+    local ok, claimed = order.locked(dict, group_key, claim_refresh, now_ms, min_interval_ms)
+    return ok and claimed
 end
 
 return M

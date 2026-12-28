@@ -92,7 +92,7 @@ local function log_adaptive(meta)
         ngx.log,
         ngx.WARN,
         string.format(
-            "[ML_ADAPTIVE] mode=%s policy=%s model=%s rule=%s level=%d anomaly=%s fallback=%s reason=%s if_score=%s rate_score=%s latency_ms=%s",
+            "[ML_ADAPTIVE] mode=%s policy=%s model=%s rule=%s level=%d anomaly=%s fallback=%s reason=%s if_score=%s rate_score=%s latency_ms=%s%s",
             tostring(meta.mode),
             tostring(meta.policy_version),
             tostring(meta.model_version),
@@ -103,7 +103,8 @@ local function log_adaptive(meta)
             tostring(meta.fallback_reason or "ok"),
             tostring(meta.if_score or "nil"),
             tostring(meta.rate_score or "nil"),
-            tostring(meta.latency_ms or "nil")
+            tostring(meta.latency_ms or "nil"),
+            meta.simulated_action and (" simulated=" .. meta.simulated_action) or ""
         )
     )
 end
@@ -121,7 +122,9 @@ function M.evaluate_main(ctx)
     end
 
     local remote = (ngx.var and ngx.var.remote_addr) or "unknown"
-    local group_key = ngx.md5(remote)
+    local simulate = mode == "shadow" and os.getenv("ASG_ML_SHADOW_SIMULATION_ENABLED") == "true"
+    local identity = ngx.md5(remote)
+    local group_key = adaptive.cache_group(identity, simulate)
     local now_ms = math.floor(ngx.now() * 1000)
 
     local features = tracker.record_and_features(win_dict, group_key, now_ms)
@@ -138,10 +141,12 @@ function M.evaluate_main(ctx)
     end
 
     local decision, meta = adaptive.decide(ALLOW_RULE, verdict, {
+        require_cached = true,
         mode = mode,
         dict = verdict_dict,
-        group_key = group_key,
-        now_ms = now_ms,
+        group_key = identity,
+        shadow_simulation = simulate,
+        now_ms = math.floor(ngx.now() * 1000),
         hysteresis_throttle = tonumber(os.getenv("ASG_ML_HYSTERESIS_THROTTLE")),
         hysteresis_block = tonumber(os.getenv("ASG_ML_HYSTERESIS_BLOCK")),
     })
@@ -151,12 +156,16 @@ function M.evaluate_main(ctx)
         ctx.security.ml_model_version = meta.model_version
         ctx.security.ml_policy_version = meta.policy_version
         ctx.security.ml_adaptive_level = meta.adaptive_level
+        ctx.security.ml_simulated_action = meta.simulated_action
         ctx.security.ml_fallback = meta.fallback
     end
 
     log_adaptive(meta)
     record_metrics(decision, meta)
     if telemetry then
+        if meta.simulated_action then
+            pcall(telemetry.simulation, meta, verdict, math.floor(ngx.now()*1000))
+        end
         telemetry.count("lookup", lookup)
         telemetry.count("refresh", refresh)
         if meta.fallback then

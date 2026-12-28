@@ -19,6 +19,7 @@ Use `test_*.py` for discoverable test cases, `run_*.py` for explicit lab runs an
 
 - [Inference tests](ml_integration/test_ml_inference_service.py) verify model integrity, 58 evaluation windows, input handling and loopback HTTP. Install [ML dependencies](../ml/inference/requirements.txt). Override the Windows defaults with `ASG_ML_MODEL_DIR` and `ASG_TEST_EVALUATION_FILE` when needed.
 - [Adaptive E2E](ml_integration/run_adaptive_e2e.py) recreates the [integration lab](ml_integration/compose.lab.yml), exercises OFF, SHADOW, ENFORCE and outage fallback, then tears down the lab.
+- [Adaptive worker lab](ml_integration/run_adaptive_workers.py) checks concurrent updates, pressure, expiry and reload in a disposable OpenResty container. It compares CPU time with Git revision `b7867de`. See the [P6.2A acceptance record](../docs/P6_2A_ADAPTIVE_ACCEPTANCE.md) for prerequisites, results and limits.
 
 ## Gateway experiments (P5)
 

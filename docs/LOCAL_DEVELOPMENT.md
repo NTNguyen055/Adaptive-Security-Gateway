@@ -231,6 +231,10 @@ For production deployment, AWS operations and release procedures, follow the rep
 
 ## 11. Hybrid ML v3 Integration & Testing (P4/P5 Workflow)
 
+For optional shadow simulation, see the [P6.2B guide](P6_2B_SHADOW_SIMULATION.md).
+The default is observation only. Simulation requires both `ML_MODE=shadow` and
+`ASG_ML_SHADOW_SIMULATION_ENABLED=true`.
+
 Starting from branch `feature/ml-dev-prod-integration`, the OpenResty gateway supports optional ML behavioral scoring (`ML_MODE=off|shadow|enforce`, default `off`) backed by `ml/inference/` (`asg-ml-inference:v3`).
 
 ### Environment variables for ML mode
