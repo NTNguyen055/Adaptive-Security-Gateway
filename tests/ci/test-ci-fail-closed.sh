@@ -3,7 +3,7 @@
 # Exercises the currently checked-out tests/run-ci.sh in an isolated temporary copy.
 set -Eeuo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 [[ -f "$ROOT/tests/run-ci.sh" ]] || {
   printf 'FAIL: expected tests/run-ci.sh at %s\n' "$ROOT" >&2
   exit 2
@@ -16,12 +16,16 @@ command -v mktemp >/dev/null && command -v bash >/dev/null || {
 
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
-mkdir -p "$tmp/isolated/tests" "$tmp/bin"
+mkdir -p "$tmp/isolated/tests/ci" "$tmp/bin"
 cp -- "$ROOT/tests/run-ci.sh" "$tmp/isolated/tests/run-ci.sh"
-cp -- "$ROOT/tests/gateway-suite-runtime.sh" \
-  "$tmp/isolated/tests/gateway-suite-runtime.sh"
+cp -- "$ROOT/tests/ci/gateway-suite-runtime.sh" \
+  "$tmp/isolated/tests/ci/gateway-suite-runtime.sh"
 
-# Mock only Docker's CLI, NEVER Docker socket or Jenkins/real images.
+# The research stage requires a committed checkout and a revision-labelled image.
+# Verify delegation from run-ci.sh without running that stage in this fixture.
+printf 'echo RESEARCH_STAGE_CALLED\n' > "$tmp/isolated/tests/ci/run-research-ci.sh"
+
+# Mock Docker's CLI, NEVER Docker socket or Jenkins/real images.
 # All cases run against a disposable COPY of the actual CI script.
 cat > "$tmp/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
@@ -63,7 +67,7 @@ check() {
   local mode="$1" expected="$2" output='' status=0
   # Explicitly neutralize Jenkins variables, so this test never calls docker inspect.
   output="$(
-    PATH="$tmp/bin:$PATH" \
+    PATH="$tmp/bin:$PATH" MSYS2_ARG_CONV_EXCL='*' ML_IMAGE='' \
       APP_IMAGE=asg-mock-app \
       GW_IMAGE=asg-mock-gateway \
       IMAGE_TAG=synthetic \
@@ -74,8 +78,9 @@ check() {
 
   if [[ "$expected" == pass ]]; then
     if [[ "$status" -ne 0 ]] \
-       || [[ "$output" != *'Gateway CI regression: 30 suites, 36 cases PASS'* ]] \
-       || [[ "$output" != *'Gateway CI invocations: 32'* ]] \
+       || [[ "$output" != *'Gateway CI regression: 34 suites, 40 cases PASS'* ]] \
+       || [[ "$output" != *'Gateway CI invocations: 36'* ]] \
+       || [[ "$output" != *'RESEARCH_STAGE_CALLED'* ]] \
        || [[ "$output" != *'JENKINS OFFLINE REGRESSION: PASS'* ]]; then
       printf 'FAIL: positive control: exit=%s\n%s\n' "$status" "$output" >&2
       exit 1

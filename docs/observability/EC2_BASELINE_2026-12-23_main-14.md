@@ -85,7 +85,7 @@ Hai ô cùng hiện 4 vì ô theo action lấy cả 4 block và ô gộp theo re
 
 9 lượt hook trong Shadow, 5 có kết quả benign/anomaly, 4 fallback (44,4%), không ghi nhận outcome block/throttle. Histogram ML latency có 5 quan sát. Không đồng nhất số lượt hook, số verdict cache và số lần gọi /predict.
 
-Cả 4 log đều có lý do gộp `ml_cache_miss_or_outage`. Container ML healthy khi kiểm tra, không thấy traceback trong log container đã xét. [Client](../../nginx/lua/ml_inference_client.lua) đọc cache, [hook](../../nginx/lua/ml_adaptive_hook.lua) lập lịch refresh bất đồng bộ và quyết định với verdict đã đọc. [Dịch vụ](../../ml/p4/app.py) tắt access log Uvicorn. Không đủ bằng chứng xác định cache lạnh, timeout hay lỗi dịch vụ ở từng lần. Không đổi ML_MODE, timeout hay TTL dựa trên tỷ lệ này.
+Cả 4 log đều có lý do gộp `ml_cache_miss_or_outage`. Container ML healthy khi kiểm tra, không thấy traceback trong log container đã xét. [Client](../../nginx/lua/ml_inference_client.lua) đọc cache, [hook](../../nginx/lua/ml_adaptive_hook.lua) lập lịch refresh bất đồng bộ và quyết định với verdict đã đọc. [Dịch vụ](../../ml/inference/app.py) tắt access log Uvicorn. Không đủ bằng chứng xác định cache lạnh, timeout hay lỗi dịch vụ ở từng lần. Không đổi ML_MODE, timeout hay TTL dựa trên tỷ lệ này.
 
 ## 7. Grafana
 

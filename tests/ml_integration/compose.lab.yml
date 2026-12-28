@@ -33,7 +33,7 @@ services:
   ml-inference:
     build:
       context: ../..
-      dockerfile: ml/p4/Dockerfile
+      dockerfile: ml/inference/Dockerfile
     image: asg-ml-inference:v3
     environment:
       ASG_ML_MODEL_DIR: /models/p3-benign-run-v3

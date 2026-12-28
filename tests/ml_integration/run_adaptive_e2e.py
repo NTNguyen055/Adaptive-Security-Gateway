@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 
 REPO = Path(__file__).resolve().parents[2]
-COMPOSE_FILE = REPO / "tests/p4/docker-compose.p4.yml"
+COMPOSE_FILE = Path(__file__).resolve().with_name("compose.lab.yml")
 GATEWAY_URL = "https://127.0.0.1:18443/"
 
 SSL_CTX = ssl.create_default_context()

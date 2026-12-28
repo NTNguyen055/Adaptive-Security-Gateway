@@ -6,7 +6,7 @@
 
 | Hạng mục | Bằng chứng và kết quả | Trạng thái |
 |---|---|---|
-| [P2.0 · Mốc đầu](../../monitoring/p2/README.md) | Mẫu đầu 15:37:37, sau đó mỗi 10 phút từ 15:40. 43/43 mẫu đến 22:30 | Hoàn thành |
+| [P2.0 · Mốc đầu](../../monitoring/validation/README.md) | Mẫu đầu 15:37:37, sau đó mỗi 10 phút từ 15:40. 43/43 mẫu đến 22:30 | Hoàn thành |
 | [P2.1 · Dữ liệu thực](P2_PRODUCTION_VALIDATION.md) | 5 dashboard, 5 datasource. 75/75 cặp truy vấn chính khớp, gồm 9 cặp cùng rỗng. RDS khớp 76/76 điểm trong 30 phút | Đạt đối chiếu |
 | [P2.2 · Ngưỡng](P2_ALERT_VALIDATION.md) | Đối chiếu 13 rule, phát lại 6 giờ. Promtool đạt 46 ca âm và 18 ca dương. Giữ ngưỡng hiện tại | Đạt trong tập thử |
 | [P2.3 · Sự cố](P2_INCIDENT_VALIDATION.md) | 14 kịch bản logic với 508 phép kiểm tra và 2 kịch bản giao nhận. 13 cặp FIRING/RESOLVED qua webhook lab, không lặp trong cửa sổ thử | Đạt trong lab |

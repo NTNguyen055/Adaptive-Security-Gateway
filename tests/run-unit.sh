@@ -15,7 +15,7 @@ cd "$repo_root"
 
 compose=(docker compose --env-file .env.local -f docker-compose.dev.yml)
 
-source "$repo_root/tests/gateway-suite-runtime.sh"
+source "$repo_root/tests/ci/gateway-suite-runtime.sh"
 
 gateway_suite() {
   local pairs=(

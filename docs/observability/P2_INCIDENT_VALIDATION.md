@@ -4,7 +4,7 @@ Ngày 24/12/2026. Phạm vi gồm 16 kịch bản trong lab Docker không kết 
 
 ## INC-01 đến INC-14 · Logic phát hiện
 
-[Promtool](../../monitoring/p2/check_incidents.py) v3.4.2 đọc PromQL và thời gian chờ từ profile 13 rule đã [đối chiếu production](P2_ALERT_VALIDATION.md). Dữ liệu tổng hợp mỗi 15 giây. Sự cố bắt đầu tại giây 600 của đồng hồ mô phỏng, trùng mốc đánh giá 30 giây. Kiểm tra cả hai trạng thái Pending và Firing của rule mục tiêu ở từng nhịp, từ 30 giây trước đến 90 giây sau khi điều kiện hết hiệu lực. Normal nghĩa là không còn trạng thái nào trong hai trạng thái đó. Tổng cộng 508 phép kiểm tra đạt.
+[Promtool](../../monitoring/validation/check_incidents.py) v3.4.2 đọc PromQL và thời gian chờ từ profile 13 rule đã [đối chiếu production](P2_ALERT_VALIDATION.md). Dữ liệu tổng hợp mỗi 15 giây. Sự cố bắt đầu tại giây 600 của đồng hồ mô phỏng, trùng mốc đánh giá 30 giây. Kiểm tra cả hai trạng thái Pending và Firing của rule mục tiêu ở từng nhịp, từ 30 giây trước đến 90 giây sau khi điều kiện hết hiệu lực. Normal nghĩa là không còn trạng thái nào trong hai trạng thái đó. Tổng cộng 508 phép kiểm tra đạt.
 
 | Mã | Rule và tín hiệu đầu vào | Firing từ T+ | Normal lại tại T+ |
 |---|---|---:|---:|
@@ -59,6 +59,6 @@ Trong 16 kịch bản kiểm thử cô lập, 13 tình huống lỗi duy trì đ
 Cần Docker với các image Grafana đã ghim, python:3.12-slim và prom/prometheus:v3.4.2 có sẵn. Các lệnh sau không tải image.
 
 ```sh
-python -B monitoring/p2/check_incidents.py
+python -B monitoring/validation/check_incidents.py
 python -B monitoring/alerts/check_delivery.py --incidents
 ```

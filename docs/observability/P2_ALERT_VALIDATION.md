@@ -10,7 +10,7 @@ Nhóm đối chiếu 13 quy tắc Grafana với cấu hình đang triển khai v
 
 - EC2 t3.medium, commit `a3367cd`, UTC+7. Dùng Grafana Viewer chạy [kiểm tra cấu hình](../../monitoring/release/verify.py) và đọc truy vấn A của từng rule từ API provisioning. Đối chiếu với [nguồn quy tắc](../../monitoring/alerts/grafana_rules.py). Tại thời điểm kiểm tra cả 13 rule đều inactive, trạng thái đánh giá hợp lệ.
 - Gọi query_range trên đúng datasource từ 09:53 đến 15:53, ngày 24/12/2026, gồm cả hai đầu, 721 mốc mỗi rule. Đếm các mốc A > 0 và chuỗi liên tiếp dài nhất. Đây là phát lại biểu thức trên dữ liệu lưu trữ, không phải lịch sử tin nhắn hoặc lịch sử trạng thái Grafana. Lưới thời gian có thể lệch với scheduler thật.
-- Từ lúc [P2.0](../../monitoring/p2/README.md) bắt đầu 15:37:37 đến 15:53, không có điều kiện nào dương trên 31 mốc mỗi rule. Cửa sổ 6 giờ chứa thời gian trước khi EC2 khởi động khoảng 10:13. [P2.1](P2_PRODUCTION_VALIDATION.md) kết thúc sớm hơn nên số request khác nhau.
+- Từ lúc [P2.0](../../monitoring/validation/README.md) bắt đầu 15:37:37 đến 15:53, không có điều kiện nào dương trên 31 mốc mỗi rule. Cửa sổ 6 giờ chứa thời gian trước khi EC2 khởi động khoảng 10:13. [P2.1](P2_PRODUCTION_VALIDATION.md) kết thúc sớm hơn nên số request khác nhau.
 
 ## Ma trận quyết định
 
@@ -37,7 +37,7 @@ Mỗi dòng giữ nguyên ngưỡng. Hai cột cuối đếm số ca mô phỏng
 
 ## Kết quả thử nghiệm cô lập
 
-Chạy `python -B monitoring/p2/check_thresholds.py` từ thư mục gốc với image `prom/prometheus:v3.4.2` có sẵn. [Mã kiểm thử](../../monitoring/p2/check_thresholds.py) lấy biểu thức A và thời gian chờ từ profile 13 rule, kiểm tra phép so sánh B lớn hơn 0 rồi thực thi bằng Promtool, dữ liệu cách 15 giây, đánh giá mỗi 30 giây. Mỗi ca kiểm tra một rule tại một thời điểm. Không gửi thông báo, không thay đổi production.
+Chạy `python -B monitoring/validation/check_thresholds.py` từ thư mục gốc với image `prom/prometheus:v3.4.2` có sẵn. [Mã kiểm thử](../../monitoring/validation/check_thresholds.py) lấy biểu thức A và thời gian chờ từ profile 13 rule, kiểm tra phép so sánh B lớn hơn 0 rồi thực thi bằng Promtool, dữ liệu cách 15 giây, đánh giá mỗi 30 giây. Mỗi ca kiểm tra một rule tại một thời điểm. Không gửi thông báo, không thay đổi production.
 
 - 46/46 ca âm và 18/18 ca dương đạt kỳ vọng. Ca âm bao gồm cả thời điểm ngay trước khi đủ thời gian chờ. Không diễn giải các con số này thành độ chính xác phát hiện tấn công.
 - Kiểm tra sát ngưỡng CPU, RAM, đĩa, đỉnh ngắn, chuỗi thiếu, Unknown, mất scrape, thời điểm ngay trước và khi đủ thời gian chờ. Dịch vụ lỗi đã biết không tự kích hoạt HealthIncomplete nếu vẫn đủ 5 trạng thái hợp lệ.

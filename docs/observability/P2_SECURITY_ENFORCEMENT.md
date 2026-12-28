@@ -28,7 +28,7 @@ Trong cửa sổ 6 giờ đã ghi nhận ở [P2.1](P2_PRODUCTION_VALIDATION.md)
 Lần đầu chạy script local dừng vì thừa ký tự f sau tên module của test_waf_multipart_auth. Đã sửa [runner local](../../tests/run-unit.sh) khớp Jenkins, giữ nguyên dữ liệu và kỳ vọng của test. Kết quả chạy lại toàn bộ từ thư mục gốc bằng Git Bash với image có sẵn:
 
 ```text
-$ bash tests/check-ci-suite-parity.sh
+$ bash tests/ci/check-ci-suite-parity.sh
 PASS: Local/CI Lua suite parity (34 suites, all Lua tests accounted for)
 $ bash tests/run-unit.sh gateway
 Gateway LOCAL regression: 34 suites, 793 cases PASS

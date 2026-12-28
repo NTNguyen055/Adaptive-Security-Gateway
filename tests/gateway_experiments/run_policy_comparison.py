@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 
 REPO = Path(__file__).resolve().parents[2]
-COMPOSE_FILE = REPO / "tests/p5/docker-compose.p5.yml"
+COMPOSE_FILE = Path(__file__).resolve().with_name("compose.lab.yml")
 OUT_DIR = Path(r"D:\ASG-Benchmark\P5")
 
 DIRECT_URL = "http://127.0.0.1:18000/"

@@ -8,7 +8,7 @@ import sys
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from ml.p4.predictor import DEFAULT_MODEL_DIR, FrozenModelV3Predictor
+from ml.inference.predictor import DEFAULT_MODEL_DIR, FrozenModelV3Predictor
 
 MODEL_DIR = Path(os.getenv("ASG_ML_MODEL_DIR", str(DEFAULT_MODEL_DIR)))
 EXPECTED_FREEZE_SHA = os.getenv("ASG_ML_EXPECTED_FREEZE_SHA256") or None

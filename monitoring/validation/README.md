@@ -27,7 +27,7 @@ sudo tail -n 1 /var/lib/asg-p2-20261224/samples.jsonl
 Sau khi lấy bản sao JSONL qua kênh quản trị, chạy trên máy phân tích bằng PowerShell trong thư mục repository.
 
 ```powershell
-Get-Content -LiteralPath ./samples.jsonl | python -B monitoring/p2/summarize.py
+Get-Content -LiteralPath ./samples.jsonl | python -B monitoring/validation/summarize.py
 ```
 
 Kiểm tra số dòng, thời điểm đầu/cuối, gaps và errors trước khi kết luận. Các trường bộ nhớ và đĩa dùng byte. Volume dùng du theo block cấp phát. Không cộng dung lượng volume vào tổng đĩa đã dùng. CPU một giây chỉ là mẫu điểm. Dùng lịch sử Prometheus cho xu hướng CPU, container, website, Redis và dịch vụ. Dùng increase theo từng series cho lưu lượng trong đúng khoảng đo, vì counter có thể reset. Hai cửa sổ scrape đầu chồng lấn. Không suy rộng kết quả thành tốc độ tăng trưởng dài hạn hay xác nhận retention 72 giờ.

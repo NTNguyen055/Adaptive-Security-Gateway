@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # P0.4 — Static coverage gate for Lua regression (local versus Jenkins).
 # Read-only: no Docker, network, Redis, credentials or source execution.
-# Install as tests/check-ci-suite-parity.sh and invoke from repository root.
+# Install as tests/ci/check-ci-suite-parity.sh and invoke from repository root.
 set -Eeuo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 local_runner="$root/tests/run-unit.sh"
 ci_runner="$root/tests/run-ci.sh"
 

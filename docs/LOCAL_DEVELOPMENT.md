@@ -231,7 +231,7 @@ For production deployment, AWS operations and release procedures, follow the rep
 
 ## 11. Hybrid ML v3 Integration & Testing (P4/P5 Workflow)
 
-Starting from branch `feature/ml-dev-prod-integration`, the OpenResty gateway supports optional ML behavioral scoring (`ML_MODE=off|shadow|enforce`, default `off`) backed by `ml/p4/` (`asg-ml-inference:v3`).
+Starting from branch `feature/ml-dev-prod-integration`, the OpenResty gateway supports optional ML behavioral scoring (`ML_MODE=off|shadow|enforce`, default `off`) backed by `ml/inference/` (`asg-ml-inference:v3`).
 
 ### Environment variables for ML mode
 
@@ -248,7 +248,7 @@ Starting from branch `feature/ml-dev-prod-integration`, the OpenResty gateway su
 
 ```powershell
 # 1. ML Inference Service unit tests (Model v3 SHA-256 & 58-window parity)
-python tests/p4/test_ml_inference_service.py
+python tests/ml_integration/test_ml_inference_service.py
 
 # 2. LuaJIT sliding-window, cache & adaptive policy unit tests
 docker run --rm -w /repo -v "${PWD}:/repo" adaptive-security-gateway:local luajit nginx/tests/test_ml_window_and_cache.lua
@@ -256,11 +256,11 @@ docker run --rm -w /repo -v "${PWD}:/repo" adaptive-security-gateway:local luaji
 docker run --rm -w /repo -v "${PWD}:/repo" adaptive-security-gateway:local luajit nginx/tests/test_security_policy.lua
 
 # 3. P4 Docker Compose E2E (OFF / SHADOW / ENFORCE / OUTAGE FALLBACK)
-python tests/p4/test_p4_e2e_docker.py
+python tests/ml_integration/run_adaptive_e2e.py
 
 # 4. P5 Full-stack comparative experiments (A/B/C0/C1/D on E1-E5)
-python tests/p5/run_p5_experiments.py
-python tests/p5/run_p5_ml_capability_test.py
+python tests/gateway_experiments/run_policy_comparison.py
+python tests/gateway_experiments/run_below_rate_limit.py
 ```
 
 > **Production Safety Note:** When deploying to AWS Production (`docker-compose.yml`), start with `ML_MODE=shadow` and verify logs/latency before considering `enforce`, and always calibrate `rate_scales` against production baseline traffic.

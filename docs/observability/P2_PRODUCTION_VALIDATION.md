@@ -1,6 +1,6 @@
 # P2.1 · Kiểm chứng dữ liệu giám sát production
 
-Ngày 24/12/2026, UTC+7 • EC2 t3.medium • `main` tại `a3367cd`. Đo chỉ đọc qua SSM, Grafana Viewer, Prometheus và CloudWatch. Không phát sinh tải thử, không gửi thông báo. Xem [mốc đầu và phương pháp lấy mẫu](../../monitoring/p2/README.md).
+Ngày 24/12/2026, UTC+7 • EC2 t3.medium • `main` tại `a3367cd`. Đo chỉ đọc qua SSM, Grafana Viewer, Prometheus và CloudWatch. Không phát sinh tải thử, không gửi thông báo. Xem [mốc đầu và phương pháp lấy mẫu](../../monitoring/validation/README.md).
 
 ## Đoạn đề xuất cho báo cáo
 

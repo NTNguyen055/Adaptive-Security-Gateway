@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 import re
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "nginx" / "nginx.conf"
 ROUTES = (
     "location /static/ {",

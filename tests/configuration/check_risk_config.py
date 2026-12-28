@@ -5,7 +5,7 @@ This is an offline, read-only preflight. It never runs shell code, never loads
 secrets into os.environ, never prints dotenv values, and never contacts Docker
 or Redis. Run against the .env file that gateway env_file actually consumes.
 
-Usage: python3 tests/check_risk_config.py --env-file /path/to/.env
+Usage: python3 tests/configuration/check_risk_config.py --env-file /path/to/.env
 """
 from __future__ import annotations
 

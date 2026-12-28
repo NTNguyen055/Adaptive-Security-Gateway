@@ -28,7 +28,7 @@ Grafana Viewer ghi nhận 13/13 rule inactive, health ok. Cả 13 trỏ tới AS
 
 ## Kiểm thử cô lập
 
-- [Bộ chạy Gateway](../../tests/gateway-suite-runtime.sh) với test_telegram_alert và test_telegram_admission_runtime đạt 41 + 3 ca, không lỗi. Dùng token giả, shared dictionary và timer OpenResty thật, HTTP giả lập. Kiểm tra khóa trùng, ngân sách và tính độc lập của audit.
+- [Bộ chạy Gateway](../../tests/ci/gateway-suite-runtime.sh) với test_telegram_alert và test_telegram_admission_runtime đạt 41 + 3 ca, không lỗi. Dùng token giả, shared dictionary và timer OpenResty thật, HTTP giả lập. Kiểm tra khóa trùng, ngân sách và tính độc lập của audit.
 - Chạy `python -B monitoring/alerts/check_delivery.py` với webhook nội bộ. Sau tạo lại container Grafana vẫn có đủ 13 rule và receiver lab. Chờ 46 giây từ khi bật tín hiệu và 40 giây từ khi hạ. Tổng cộng 2 FIRING và 2 RESOLVED, khớp tên và fingerprint, không có bản sao trong phiên.
 
 | Rule | Từ bật tới FIRING | Từ hạ tới RESOLVED |

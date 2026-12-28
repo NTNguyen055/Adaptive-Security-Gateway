@@ -8,12 +8,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY ml/p4/requirements.txt /app/requirements.txt
+COPY ml/inference/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 COPY ml/__init__.py /app/ml/__init__.py
-COPY ml/p4 /app/ml/p4
+COPY ml/inference /app/ml/inference
 
 EXPOSE 8090
 
-CMD ["python", "-m", "ml.p4.app"]
+CMD ["python", "-m", "ml.inference.app"]

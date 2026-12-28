@@ -1,6 +1,6 @@
 # P2.4 · Dung lượng, lưu trữ và xoay log
 
-**Báo cáo cuối phiên ngày 24/12/2026, UTC+7.** EC2 t3.medium chạy bản `a3367cd`. Kiểm tra chỉ đọc qua SSM. Không xoay, xóa log hoặc khởi động lại dịch vụ. Mốc đầu và cách đọc JSONL nằm trong [P2.0](../../monitoring/p2/README.md). Lịch đã được kéo dài đến 22:30.
+**Báo cáo cuối phiên ngày 24/12/2026, UTC+7.** EC2 t3.medium chạy bản `a3367cd`. Kiểm tra chỉ đọc qua SSM. Không xoay, xóa log hoặc khởi động lại dịch vụ. Mốc đầu và cách đọc JSONL nằm trong [P2.0](../../monitoring/validation/README.md). Lịch đã được kéo dài đến 22:30.
 
 ## 1. Chính sách thực tế
 

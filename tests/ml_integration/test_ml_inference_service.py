@@ -1,5 +1,6 @@
 import json
 import math
+import os
 from pathlib import Path
 import sys
 import threading
@@ -10,26 +11,27 @@ import urllib.request
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from ml.p4.app import serve_stdlib
-from ml.p4.predictor import FrozenModelV3Predictor
+from ml.inference.app import MODEL_DIR, serve_stdlib
+from ml.inference.predictor import FrozenModelV3Predictor
 
 EXPECTED_V3_FREEZE_SHA = "a6447c7e6ddd45c8153d689962cae760bc148c550cec7c9c0ed43cf9520ad349"
-V3_EVAL_PATH = Path(
+V3_EVAL_PATH = Path(os.getenv(
+    "ASG_TEST_EVALUATION_FILE",
     r"D:\ASG-Benchmark\P2.3\public-datasets\cse-cic-ids2018\processed\external-arrival-v1\evaluation-v3\evaluation.json"
-)
+))
 
 
 class TestMLInferenceServiceV3(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.predictor = FrozenModelV3Predictor(expected_freeze_sha256=EXPECTED_V3_FREEZE_SHA)
+        cls.predictor = FrozenModelV3Predictor(MODEL_DIR, expected_freeze_sha256=EXPECTED_V3_FREEZE_SHA)
 
     def test_loads_frozen_v3_and_verifies_sha256(self):
         self.assertEqual(self.predictor.freeze_sha256, EXPECTED_V3_FREEZE_SHA)
 
     def test_rejects_tampered_freeze_sha(self):
         with self.assertRaises(ValueError):
-            FrozenModelV3Predictor(expected_freeze_sha256="0" * 64)
+            FrozenModelV3Predictor(MODEL_DIR, expected_freeze_sha256="0" * 64)
 
     def test_exact_parity_with_v3_evaluation_58_windows(self):
         eval_doc = json.loads(V3_EVAL_PATH.read_bytes())

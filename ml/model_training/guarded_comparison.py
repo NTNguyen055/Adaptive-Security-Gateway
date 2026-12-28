@@ -9,7 +9,7 @@ from sklearn.ensemble import IsolationForest
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from ml.p3 import benign_comparison as shared
+from ml.model_training import benign_comparison as shared
 
 
 PADDING_MS = 500.0

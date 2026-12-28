@@ -7,7 +7,7 @@ set -Eeuo pipefail
 : "${IMAGE_TAG:?Jenkins must supply IMAGE_TAG}"
 : "${SOURCE_COMMIT:?Jenkins must supply SOURCE_COMMIT}"
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 HEAD_SHA=$(git rev-parse HEAD)
