@@ -176,10 +176,14 @@ local function expect(key, n)
     local actual = values["asg_ml_" .. key] or 0
     assert(approx(actual, n), key .. " expected " .. n .. " got " .. actual)
 end
-local function setup()
+local function setup(simulation)
     values, mode, clock, pending, alerts, broken = {}, "shadow", 300, {}, {}, false
     response, request_error = {status=200, body='{"status":"ok","anomaly":true,"latency_ms":2}'}, nil
-    os.getenv = function(key) if key == "ML_MODE" then return mode end return nil end
+    os.getenv = function(key)
+        if key == "ML_MODE" then return mode end
+        if key == "ASG_ML_SHADOW_SIMULATION_ENABLED" then return simulation end
+        return nil
+    end
     _G.security_alert = function(ctx, action, source)
         ctx.security.gateway_event_action = action
         ctx.event_source = source
@@ -208,6 +212,61 @@ local function evaluate()
     local status = hook.evaluate_main(ctx)
     return status, ctx.security.ml_fallback, ctx
 end
+
+case("simulation isolates cache, counters, alerts and HTTP across mode changes", function()
+    local d = setup("true")
+    local key = "shadow:v2:group"
+    local status,fallback,ctx = evaluate()
+    assert(not status and fallback and ctx.security.ml_simulated_action=="fallback")
+    for i,expected in ipairs({"allow","throttle","throttle","block"}) do
+        pending[i](false)
+        clock=clock+2
+        status,fallback,ctx=evaluate()
+        assert(not status and not fallback and ctx.security.ml_simulated_action==expected)
+        assert(ctx.security.ml_adaptive_level==0 and not ctx.event_source)
+    end
+    assert(evaluate()==nil)
+    expect("shadow_decisions_total:block",2)
+    expect("shadow_decisions_total:throttle",2)
+    expect("shadow_decisions_total:fallback",1)
+    expect("shadow_state_total:processed",4)
+    expect("shadow_state_total:duplicate_or_older",1)
+    expect("shadow_transitions_total:0/1",1)
+    expect("shadow_transitions_total:1/2",1)
+    assert(values["asg_ml_shadow_verdict_age_seconds:"] > 0)
+    assert(not values["nginx_ml_decisions_total:shadow/block/false"] and #alerts==0)
+    local before = assert(d:get("mla:"..key))
+    mode="enforce"
+    status,fallback,ctx=evaluate()
+    assert(not status and fallback and not ctx.security.ml_simulated_action)
+    assert(not d:get("mla:group") and not d:get("mlv:group"))
+    pending[5](false) -- callback scheduled before switching to ENFORCE
+    assert(not d:get("mlv:group"))
+    pending[6](false)
+    assert(evaluate()==nil and d:get("mla:group") and d:get("mla:"..key)==before)
+end)
+
+case("invalid opt-in and missing flag leave simulation disabled", function()
+    for _,flag in ipairs({"false","1","TRUE","invalid"}) do
+        local d=setup(flag)
+        evaluate()
+        pending[1](false)
+        local status,_,ctx=evaluate()
+        assert(not status and not ctx.security.ml_simulated_action and not d:get("mla:shadow:v2:group"))
+    end
+end)
+
+case("simulation survives metric failure without intervention", function()
+    setup("true")
+    broken=true
+    for i=1,4 do
+        assert(evaluate()==nil)
+        pending[i](false)
+        clock=clock+2
+    end
+    local status,_,ctx=evaluate()
+    assert(not status and ctx.security.ml_simulated_action=="block" and #alerts==0)
+end)
 
 case("mode gauge distinguishes off, shadow and enforce baselines", function()
     setup()

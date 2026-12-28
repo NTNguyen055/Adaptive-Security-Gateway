@@ -125,7 +125,31 @@ case("shadow mode keeps parity with rule-based while logging ML metadata", funct
     local d, m = adaptive_policy.decide(rule, anomaly_verdict(), { mode = "shadow", dict = dict, group_key = "g2", now_ms = 1000 })
     assert(d.action == "ALLOW")
     assert(m.mode == "shadow" and m.ml_anomaly == true and m.model_version == "p3-benign-run-v3")
+    assert(m.simulated_action == nil and not dict:get("mla:g2") and not dict:get("mla:shadow:v2:g2"))
     assert(m.policy_version == "adaptive-v2" and m.if_score == 0.81 and m.fallback == false)
+end)
+
+case("simulation follows enforce levels, including recovery, without changing the rule", function()
+    local dict, rule = make_dict(), {action="ALLOW"}
+    local opts = {mode="shadow",shadow_simulation=true,dict=dict,group_key="s",now_ms=1000}
+    for i, action in ipairs({"allow","throttle","throttle","block","block","throttle","throttle","allow"}) do
+        local v = i<=4 and anomaly_verdict() or benign_verdict()
+        local d,m = adaptive_policy.decide(rule,v,opts)
+        assert(d==rule and d.action=="ALLOW" and d.http_status==nil and m.adaptive_level==0)
+        assert(m.simulated_action==action and not dict:get("mla:s"))
+        local _,repeat_meta = adaptive_policy.decide(rule,v,opts)
+        assert(repeat_meta.simulated_action==action and repeat_meta.state_result=="already_processed")
+    end
+end)
+
+case("simulation never overrides mandatory decisions or processes OFF", function()
+    local dict = make_dict()
+    for _,mode in ipairs({"off","shadow"}) do
+        local rule = {action="BLOCK_REQUEST",http_status=403}
+        local d,m = adaptive_policy.decide(rule,anomaly_verdict(),
+            {mode=mode,shadow_simulation=true,dict=dict,group_key="s",now_ms=1})
+        assert(d==rule and not m.simulated_action and not dict:get("mla:shadow:v2:s"))
+    end
 end)
 
 case("mandatory controls take precedence over ML in enforce mode", function()

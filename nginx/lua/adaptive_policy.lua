@@ -104,6 +104,7 @@ local function advance(dict, group_key, verdict, now_ms, opts)
         local remaining = order.TTL_SEC - (now_ms - verdict.cached_at_ms) / 1000
         if not dict:safe_set(key, cjson.encode(cached), remaining) then return st, false, "cache_write" end
     end
+    local prior_level = st.level
     if st.model_version ~= verdict.model_version then
         st.level, st.streak, st.clean_streak = 0, 0, 0
     end
@@ -129,6 +130,8 @@ local function advance(dict, group_key, verdict, now_ms, opts)
 
     st.updated_at_ms = now_ms
     if not save_state(dict, group_key, st, ttl_sec) then return st, false, "state_write" end
+    -- Transient metadata only, never persist a transition for replay.
+    if prior_level ~= st.level then st.transition_from = prior_level end
     return st, true, "ok"
 end
 
@@ -144,12 +147,21 @@ function M.update_state(dict, group_key, verdict, now_ms, opts)
     return nil, false, st
 end
 
+-- Namespace the entire simulated pipeline, including the consumed marker.
+function M.cache_group(group, simulation)
+    if simulation and type(group) == "string" and group ~= "" then
+        return "shadow:v2:" .. group
+    end
+    return group
+end
+
 function M.decide(rule_decision, verdict, opts)
     opts = opts or {}
     local mode = M.normalize_mode(opts.mode or os.getenv("ML_MODE"))
     local now_ms = opts.now_ms or (ngx and ngx.now and math.floor(ngx.now() * 1000)) or 0
     local dict = opts.dict
-    local group_key = opts.group_key
+    local simulate = mode == "shadow" and opts.shadow_simulation == true
+    local group_key = M.cache_group(opts.group_key, simulate)
 
     local meta = {
         mode = mode,
@@ -174,6 +186,7 @@ function M.decide(rule_decision, verdict, opts)
         return rule_decision, meta
     end
 
+    if simulate then meta.simulated_action = "fallback" end
     local ml_err = dict and group_key and dict:get("mlerr:" .. group_key) or nil
     if type(verdict) ~= "table" or verdict.status ~= "ok" then
         meta.fallback = true
@@ -181,19 +194,26 @@ function M.decide(rule_decision, verdict, opts)
         return rule_decision, meta
     end
 
-    if mode == "shadow" then
+    if mode == "shadow" and not simulate then
         -- Shadow mode: observe & log only, never alter HTTP decision
         return rule_decision, meta
     end
 
-    -- Enforce mode with hysteresis & cooldown; never issues persistent IP bans
+    -- Both paths evaluate the same policy. Only enforce can return a denial.
     local st, ok, reason = M.update_state(dict, group_key, verdict, now_ms, opts)
+    meta.state_result = reason
     if not ok then
         meta.fallback = true
         meta.fallback_reason = reason
         return rule_decision, meta
     end
 
+    if simulate then
+        meta.simulated_level = st.level
+        meta.transition_from = st.transition_from
+        meta.simulated_action = st.level == 2 and "block" or st.level == 1 and "throttle" or "allow"
+        return rule_decision, meta
+    end
     meta.adaptive_level = st.level
     if st.level == 2 then
         return {

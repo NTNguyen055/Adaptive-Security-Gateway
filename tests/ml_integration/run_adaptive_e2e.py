@@ -1,5 +1,6 @@
 """End-to-End P4 Docker Compose integration test: off, shadow, enforce, outage fallback, latency."""
 import os
+import re
 from pathlib import Path
 import ssl
 import statistics
@@ -20,6 +21,7 @@ SSL_CTX.verify_mode = ssl.CERT_NONE
 
 def run_compose(args, env_overrides=None):
     env = os.environ.copy()
+    env["ASG_ML_SHADOW_SIMULATION_ENABLED"] = "false"
     if env_overrides:
         env.update(env_overrides)
     env["ASG_ML_REFRESH_MS"] = str(REFRESH_MS)
@@ -62,6 +64,35 @@ def gateway_logs():
     return res.stdout + "\n" + res.stderr
 
 
+def verify_shadow_simulation():
+    run_compose(["up", "-d", "--no-deps", "--force-recreate", "gateway"],
+                {"ML_MODE": "shadow", "ASG_ML_SHADOW_SIMULATION_ENABLED": "true"})
+    wait_gateway_ready()
+    count = 65 if REFRESH_MS == 1000 else 30
+    for _ in range(count):
+        status, _ = send_request()
+        assert status == 200, status
+        time.sleep(0.12)
+    logs = gateway_logs()
+    for action in ("allow", "throttle", "block"):
+        assert "simulated=" + action in logs, action
+    time.sleep(2)
+    metrics = run_compose(["exec", "-T", "gateway", "curl", "-fsS",
+                           "http://127.0.0.1:9145/metrics"]).stdout
+    def total(name, label, value):
+        pattern = rf'^{name}\{{[^}}]*{label}="{value}"[^}}]*\}}\s+([0-9.eE+-]+)'
+        return sum(float(x) for x in re.findall(pattern, metrics, re.M))
+    actions = {a: total("asg_ml_shadow_decisions_total", "action", a)
+               for a in ("allow", "throttle", "block", "fallback")}
+    assert all(actions[a] > 0 for a in ("allow", "throttle", "block")), actions
+    assert total("asg_ml_shadow_state_total", "result", "processed") >= 4
+    assert total("asg_ml_shadow_transitions_total", "to_level", "2") >= 1
+    assert "asg_ml_shadow_verdict_age_seconds_count" in metrics
+    assert "asg_final_decisions_total{" in metrics
+    assert total("asg_final_decisions_total", "source", "adaptive") == 0
+    print("PASS SHADOW simulation:", count, "HTTP 200, metrics including readiness:", actions)
+
+
 def summarize_latencies(latencies):
     s = sorted(latencies)
     p95 = s[min(len(s) - 1, int(0.95 * (len(s) - 1)))]
@@ -98,9 +129,11 @@ def main():
         logs = gateway_logs()
         assert "[ML_ADAPTIVE] mode=shadow" in logs, "Missing shadow adaptive logs"
         assert "model=p3-benign-run-v3" in logs, "Missing model version in shadow logs"
+        assert " simulated=" not in logs
         results["shadow"] = {"statuses": {200: len(sh_statuses)}, **summarize_latencies(sh_lat)}
         print("PASS [2/4] SHADOW mode:", results["shadow"])
 
+        verify_shadow_simulation()
         # 3. ENFORCE mode (Hysteresis escalation: 200 -> 429 -> 403)
         run_compose(["up", "-d", "--force-recreate", "gateway"], {"ML_MODE": "enforce"})
         wait_gateway_ready()

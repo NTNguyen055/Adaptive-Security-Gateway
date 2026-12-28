@@ -17,7 +17,7 @@ Cập nhật ngày 28/12/2026. Dùng số giai đoạn dưới đây cho công v
 - [x] P6.2A tái hiện cùng một dự đoán được đọc nhiều lần ở cả nhánh bất thường và bình thường. Giữ ngưỡng 2/4, refresh 1 giây, Rate Guard 9/63 làm đối chứng. Ghi cấu hình thực tế từng lab vì E2E có thể ghi đè refresh.
 - [x] Gán thứ tự lúc tạo snapshot. Kiểm soát ghi cache và cập nhật trạng thái giữa các worker. Mỗi dự đoán hợp lệ chỉ cập nhật một lần. Kết quả trùng giữ mức hiện hành, không kéo dài TTL. Kiểm tra kết quả muộn, hết hạn, thay model, mất cache và timeout.
 - [x] Kiểm tra OFF, SHADOW và ENFORCE trong lab. SHADOW hiện trả về trước cập nhật trạng thái.
-- [ ] P6.2B tách mô phỏng tùy chọn khỏi sửa lỗi đếm lặp, dùng trạng thái và metric riêng. Giữ quyết định bắt buộc và fallback khi ML không khả dụng.
+- [x] [P6.2B · Nghiệm thu local](P6_2B_SHADOW_SIMULATION.md) tách mô phỏng tùy chọn khỏi sửa lỗi đếm lặp, dùng trạng thái và metric riêng. Giữ quyết định bắt buộc và fallback khi ML không khả dụng.
 - [ ] P6.3 rà luồng quyết định và đối chiếu đặc trưng runtime với offline. P6.4 đo lại E1, E2, vùng dưới ngưỡng, outage và recovery trên cùng cấu hình. Phân biệt số request, số dự đoán và cửa sổ chồng lấn. P6.5–6.6 chạy CI/CD, đối chiếu Shadow và chốt bằng chứng.
 
 ### P6.2A · Kiểm chứng local

@@ -21,6 +21,22 @@ function M.init(prometheus, decisions, mode)
     local current = prometheus:gauge("asg_ml_mode", "Configured ML mode: off=0, shadow=1, enforce=2", {})
     current:set(({off=0, shadow=1, enforce=2})[mode])
     if mode == "off" then return M end
+    if mode == "shadow" and os.getenv("ASG_ML_SHADOW_SIMULATION_ENABLED") == "true" then
+        metrics.simulation = prometheus:counter("asg_ml_shadow_decisions_total",
+            "Simulated actions per eligible shadow request, never HTTP exits", {"action"})
+        metrics.simulation_state = prometheus:counter("asg_ml_shadow_state_total",
+            "Shadow state evaluation results per eligible request", {"result"})
+        metrics.transitions = prometheus:counter("asg_ml_shadow_transitions_total",
+            "Level changes on newly processed shadow verdicts", {"from_level","to_level"})
+        metrics.age = prometheus:histogram("asg_ml_shadow_verdict_age_seconds",
+            "Age of the prediction snapshot at shadow evaluation", {}, {0.1,0.5,1,2,5,10,30,60,120})
+        for _, action in ipairs({"allow","throttle","block","fallback"}) do
+            metrics.simulation:inc(0, {action})
+        end
+        for _, result in ipairs({"processed","duplicate_or_older","busy","stale","fallback"}) do
+            metrics.simulation_state:inc(0, {result})
+        end
+    end
 
     -- Only seed the configured mode. inc(0) preserves existing counters on reload.
     local results = {
@@ -43,6 +59,22 @@ function M.init(prometheus, decisions, mode)
         end
     end
     return M
+end
+
+function M.simulation(meta, verdict, now_ms)
+    local result = meta.state_result
+    local event = result == "ok" and "processed"
+        or result == "already_processed" and "duplicate_or_older"
+        or result == "state_busy" and "busy"
+        or result == "stale_verdict" and "stale" or "fallback"
+    M.count("simulation", meta.simulated_action)
+    M.count("simulation_state", event)
+    if meta.transition_from ~= nil then
+        metrics.transitions:inc(1, {tostring(meta.transition_from), tostring(meta.simulated_level)})
+    end
+    if verdict and type(verdict.cached_at_ms) == "number" and verdict.cached_at_ms <= now_ms then
+        metrics.age:observe((now_ms - verdict.cached_at_ms) / 1000, {})
+    end
 end
 
 function M.count(name, result)
