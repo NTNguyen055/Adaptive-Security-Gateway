@@ -176,7 +176,7 @@ local function expect(key, n)
     local actual = values["asg_ml_" .. key] or 0
     assert(approx(actual, n), key .. " expected " .. n .. " got " .. actual)
 end
-local function setup(simulation)
+local function setup(simulation, cold)
     values, mode, clock, pending, alerts, broken = {}, "shadow", 300, {}, {}, false
     response, request_error = {status=200, body='{"status":"ok","anomaly":true,"latency_ms":2}'}, nil
     os.getenv = function(key)
@@ -205,6 +205,11 @@ local function setup(simulation)
     assert(hook.init({counter=metric, histogram=metric, gauge=metric}))
     assert(values["asg_ml_mode:"] == 1 and values["asg_ml_predict_total:timeout"] == 0)
     values = {}
+    if not cold then
+        for _,key in ipairs({"group","shadow:v2:group"}) do
+            ngx.shared.ml_window_cache:safe_set("mlw:"..key,"297000,298000,299000")
+        end
+    end
     return ngx.shared.ml_verdict_cache
 end
 local function evaluate()
@@ -212,6 +217,50 @@ local function evaluate()
     local status = hook.evaluate_main(ctx)
     return status, ctx.security.ml_fallback, ctx
 end
+
+case("cold history skips inference and ignores a cached anomaly after idle", function()
+    setup("true", true)
+    for i=1,3 do
+        local status,fallback = evaluate()
+        assert(not status and fallback and #pending==0)
+        clock=clock+1
+    end
+    evaluate()
+    assert(#pending==1)
+    pending[1](false)
+    clock=clock+61
+    local status,fallback = evaluate()
+    assert(not status and fallback and #pending==1)
+    for i=1,3 do
+        clock=clock+1
+        local result, skipped = evaluate()
+        assert(not result and skipped)
+    end
+    assert(#pending==2)
+    expect("cache_lookups_total:invalid",1)
+    expect("fallback_total:shadow/insufficient_history",6)
+    expect("shadow_state_total:processed",0)
+end)
+
+case("window write failure bypasses cached enforcement and does not schedule", function()
+    local d = setup()
+    mode = "enforce"
+    ngx.shared.ml_window_cache.safe_set = function() return nil, "no memory" end
+    d:set("mlv:group",'{"status":"ok","anomaly":true,"cached_at_ms":300000,"prediction_seq":300000}')
+    local status, fallback = evaluate()
+    assert(not status and fallback and #pending==0 and not d:get("mla:group"))
+    expect("fallback_total:enforce/window_error",1)
+end)
+
+case("prior samples exclude right edge and include both left edges", function()
+    local d = make_dict()
+    for _,ts in ipairs({60000,110000,115000,120000}) do
+        tracker.record_and_features(d,"edges",ts,{prior_only=true})
+    end
+    local f = assert(tracker.record_and_features(d,"edges",120000,{prior_only=true}))
+    assert(f.requests_per_10s==2 and f.requests_per_60s==3)
+    assert(f.avg_interarrival_ms==27500 and f.interarrival_std_ms==22500)
+end)
 
 case("simulation isolates cache, counters, alerts and HTTP across mode changes", function()
     local d = setup("true")
@@ -311,7 +360,7 @@ end)
 
 case("timeout preserves usable verdict and does not create fallback", function()
     local dict = setup()
-    dict:set("mlv:group", response.body)
+    dict:set("mlv:group", '{"status":"ok","anomaly":true,"cached_at_ms":300000,"prediction_seq":300000}')
     response, request_error = nil, "timeout"
     evaluate()
     pending[1](false)
@@ -327,7 +376,8 @@ case("bounded predict failures, abstention and no raw errors in labels", functio
         {503, "unavailable", "http_error", "previous_http_error"},
         {200, "bad json", "invalid_response", "previous_invalid_response"},
         {200, '{"status":"abstention"}', "abstention", "abstention"},
-        {200, '{"status":"unknown"}', "invalid_response", "invalid_verdict"},
+        {200, '{"status":"unknown"}', "invalid_response", "previous_invalid_response"},
+        {200, '{"status":"ok","anomaly":"false"}', "invalid_response", "previous_invalid_response"},
         {false, "private-detail", "transport_error", "previous_transport_error"},
     }) do
         setup()
@@ -340,6 +390,49 @@ case("bounded predict failures, abstention and no raw errors in labels", functio
         expect("fallback_total:shadow/" .. spec[4], 1)
         for key in pairs(values) do assert(not key:find("private-detail", 1, true)) end
     end
+end)
+
+case("malformed success preserves a valid verdict and cannot poison telemetry", function()
+    for _,body in ipairs({
+        '{"status":"ok"}', '{"status":"ok","anomaly":null}',
+        '{"status":"ok","anomaly":true,"model_version":"bad\\nvalue"}',
+        '{"status":"ok","anomaly":false,"rate_score":"bad"}',
+        '{"status":"unknown"}',
+    }) do
+        local d = setup()
+        local prior = '{"status":"ok","anomaly":false,"cached_at_ms":299900,"prediction_seq":299900}'
+        d:set("mlv:group", prior)
+        response.body = body
+        evaluate()
+        pending[1](false)
+        assert(d:get("mlv:group") == prior)
+        expect("predict_total:invalid_response", 1)
+    end
+end)
+
+case("shadow rejects incomplete or mismatched cache metadata", function()
+    for _,raw in ipairs({
+        '{"status":"ok","anomaly":true}',
+        '{"status":"ok","anomaly":true,"cached_at_ms":299990,"prediction_seq":299991}',
+        '{"status":"ok","anomaly":"true","cached_at_ms":299990,"prediction_seq":299990}',
+    }) do
+        local d = setup()
+        d:set("mlv:group",raw)
+        local status,fallback = evaluate()
+        assert(not status and fallback)
+        expect("fallback_total:shadow/invalid_cache",1)
+    end
+end)
+
+case("raw upstream errors stay out of the adaptive log", function()
+    setup()
+    local line
+    ngx.log = function(_,msg) line=msg end
+    response,request_error = nil,"private-detail"
+    evaluate()
+    pending[1](false)
+    evaluate()
+    assert(line and line:find("reason=other",1,true) and not line:find("private-detail",1,true))
 end)
 
 case("invalid cache and unavailable timer do not count as inference", function()
@@ -451,7 +544,8 @@ case("only confirmed enforce exits produce adaptive final decisions", function()
     assert(status == nil and not ctx.event_source)
     mode = "enforce"
     for i, code in ipairs({200, 429, 429, 403}) do
-        dict:set("mlv:group", '{"status":"ok","anomaly":true,"cached_at_ms":300000,"prediction_seq":' .. i .. '}')
+        local seq = 299990 + i
+        dict:set("mlv:group", '{"status":"ok","anomaly":true,"cached_at_ms":' .. seq .. ',"prediction_seq":' .. seq .. '}')
         status, _, ctx = evaluate()
         assert((status or 200) == code)
         local resolved = terminal.resolve(ctx.security, code)

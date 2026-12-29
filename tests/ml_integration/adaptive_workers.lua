@@ -36,7 +36,8 @@ local function measure_window(module,name)
     d:delete("mlr:"..name)
     local start=os.clock()
     for i=1,2000 do
-        assert(module.record_and_features(d,name,i*1000))
+        local result, reason = module.record_and_features(d,name,i*1000,{prior_only=true})
+        assert(result or (i<=3 and reason=="insufficient_history"))
         assert(module.should_refresh(d,name,i*1000,1000))
     end
     return (os.clock()-start)*1e6/2000

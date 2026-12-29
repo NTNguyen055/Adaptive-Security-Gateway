@@ -12,6 +12,24 @@ local M = {}
 local DEFAULT_TIMEOUT_MS = 80
 local DEFAULT_TTL_SEC = order.TTL_SEC
 
+-- A malformed 200 response must never replace a usable cached prediction.
+local function valid_response(v)
+    if type(v) ~= "table" then return false end
+    if v.status ~= "abstention" and not (v.status == "ok" and type(v.anomaly) == "boolean") then
+        return false
+    end
+    if v.status == "ok" then
+        for _, key in ipairs({"if_score", "rate_score", "latency_ms"}) do
+            local n = v[key]
+            if n ~= nil and (type(n) ~= "number" or n ~= n or n < 0 or n == math.huge) then
+                return false
+            end
+        end
+    end
+    return v.model_version == nil or (type(v.model_version) == "string"
+        and #v.model_version <= 80 and v.model_version:match("^[%w._%-]+$") ~= nil)
+end
+
 local function default_http_factory()
     local ok, http = pcall(require, "resty.http")
     if not ok or not http then
@@ -29,11 +47,11 @@ function M.lookup_cached_verdict(dict, group_key)
         return nil, raw == nil and "miss" or "invalid"
     end
     local decoded = cjson.decode(raw)
-    if type(decoded) ~= "table" then
+    if not valid_response(decoded) or not order.valid(decoded.cached_at_ms)
+        or decoded.prediction_seq ~= decoded.cached_at_ms then
         return nil, "invalid"
     end
-    local recognized = decoded.status == "ok" or decoded.status == "abstention"
-    return decoded, recognized and "hit" or "invalid"
+    return decoded, "hit"
 end
 
 -- Retain the single-result API for existing callers.
@@ -86,8 +104,8 @@ function M.call_predict_sync(features, opts)
     elseif res.status ~= 200 then
         err = "http_status_" .. tostring(res.status)
     else
-        parsed = cjson.decode(res.body)
-        if type(parsed) ~= "table" or type(parsed.status) ~= "string" then
+        parsed = type(res.body) == "string" and cjson.decode(res.body)
+        if not valid_response(parsed) then
             parsed, err = nil, "invalid_response_json"
         else
             err = nil

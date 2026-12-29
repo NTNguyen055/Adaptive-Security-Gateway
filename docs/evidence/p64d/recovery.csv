@@ -1,0 +1,7 @@
+scenario,version,seed,l2_peak,allowed,errors,backoffs,success,first_403_ms
+recovery,fast,97400,68,48,13.0,3.0,4.0,3230.56
+recovery,fast,97401,68,48,13.0,5.0,4.0,3230.36
+recovery,fast,97402,69,48,13.0,3.0,4.0,3400.54
+recovery,cap2,97400,68,48,14.0,3.0,4.0,3230.36
+recovery,cap2,97401,68,48,14.0,4.0,4.0,3230.53
+recovery,cap2,97402,68,48,13.0,2.0,4.0,3230.41

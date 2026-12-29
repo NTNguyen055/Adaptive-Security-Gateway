@@ -1,6 +1,6 @@
 # P6.2A · Vòng đời dự đoán và quyết định Adaptive
 
-**Phạm vi** — Nhánh `codex/adaptive-verdict-correctness`, lab Docker local. Đối chứng [P6.1](P6_1_RISK_ACCEPTANCE.md) tại `b7867de`, cùng Git tree với develop `0082fb1`. Model v3, Rate Guard 9/63, hysteresis 2/4, cooldown 2 dự đoán bình thường hoặc giảm một mức sau 60 giây nghỉ. TTL cache 120 giây, state 180 giây. Chưa triển khai P6.2A trên EC2.
+**Phạm vi** — Nhánh `codex/adaptive-verdict-correctness`, lab Docker local. Đối chứng [P6.1](P6_1_RISK_ACCEPTANCE.md) tại `b7867de`, cùng Git tree với develop `0082fb1`. Model v3, Rate Guard 9/63, hysteresis 2/4, cooldown 2 dự đoán bình thường hoặc giảm một mức sau 60 giây nghỉ. TTL cache 120 giây, state 180 giây. Đã [nghiệm thu EC2](P6_2_PRODUCTION_VALIDATION.md) sau main #23.
 
 ## Lỗi và cách sửa
 

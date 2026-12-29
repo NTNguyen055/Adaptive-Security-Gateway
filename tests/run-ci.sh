@@ -55,6 +55,10 @@ lua_tests=(
 # Docker CLI talks to the host Docker Engine through the socket.
 # Translate Jenkins container paths to paths visible on the Docker host.
 DOCKER_WORKSPACE_ROOT="$ROOT"
+if [[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* ]]; then
+  DOCKER_WORKSPACE_ROOT="$(pwd -W)"
+  export MSYS_NO_PATHCONV=1
+fi
 
 if [ -n "${WORKSPACE:-}" ] && [ -n "${JENKINS_HOME:-}" ]; then
   case "$WORKSPACE" in
@@ -86,6 +90,8 @@ run_gateway_suites \
 # isolated, in-memory backends. Dummy values satisfy startup validation only.
 printf '\n=== Django in-memory unit regression ===\n'
 docker run --rm --network none \
+  --mount "type=bind,src=${DOCKER_WORKSPACE_ROOT}/docappsystem/docappsystem/tests,dst=/app/docappsystem/tests,readonly" \
+  --mount "type=bind,src=${DOCKER_WORKSPACE_ROOT}/docappsystem/docappsystem/settings_test.py,dst=/app/docappsystem/settings_test.py,readonly" \
   -e APP_ENV=local \
   -e USE_DOTENV=False \
   -e USE_S3=False \

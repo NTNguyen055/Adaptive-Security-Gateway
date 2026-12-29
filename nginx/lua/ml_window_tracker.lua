@@ -101,6 +101,15 @@ local function record(dict, group_key, now_ms, opts)
     local raw = dict:get(key)
     local list = parse_timestamps(raw, cutoff_60s)
 
+    -- Serving contract: snapshot the half-open history before inserting this
+    -- arrival. Equal timestamps are all excluded, including across workers.
+    local history
+    if opts.prior_only then
+        history = {}
+        for _, ts in ipairs(list) do
+            if ts < now_ms then history[#history+1] = ts end
+        end
+    end
     list[#list + 1] = math.floor(now_ms)
     if #list >= 2 and list[#list] < list[#list - 1] then
         table.sort(list)
@@ -121,7 +130,8 @@ local function record(dict, group_key, now_ms, opts)
         return nil, err or "dict_set_failed"
     end
 
-    return bounded
+    if history and #history < 3 then return nil, "insufficient_history" end
+    return history or bounded
 end
 
 function M.record_and_features(dict, group_key, now_ms, opts)

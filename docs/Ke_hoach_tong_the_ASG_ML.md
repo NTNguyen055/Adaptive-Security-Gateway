@@ -2,7 +2,7 @@
 
 **Đề tài:** Nghiên cứu giải pháp Adaptive Security Gateway phòng chống tấn công lớp 7 dựa trên OpenResty và Machine Learning
 **English:** Research on an Adaptive Security Gateway Solution for Defending Against Layer 7 Attacks Based on OpenResty and Machine Learning
-**Phiên bản kế hoạch:** 3.3 — P0–P5 Research Validated & Lộ trình tích hợp Website Dev / Production (19/12/2026, GMT+7)
+**Phiên bản kế hoạch:** 3.4 — Giữ kết quả P0–P5, bổ sung P6–P10 ở mục X (chưa triển khai). Ưu tiên thuyết trình thử.
 **Repository:** https://github.com/NTNguyen055/Adaptive-Security-Gateway
 **Nhánh đối chiếu P1:** `test/test-prod-P0`; P2 sẽ dùng feature branch riêng sau review.
 **Checkpoint source P0.6 (LOCAL):** [`6dccf966b118353081a95253d1b25956aed1d27b`](https://github.com/NTNguyen055/Adaptive-Security-Gateway/commit/6dccf966b118353081a95253d1b25956aed1d27b) — final LOCAL tests ngày 01/12/2026.
@@ -471,6 +471,8 @@ Isolation Forest ở đầu tài liệu.
 
 ## IX. NGUỒN TÀI LIỆU VÀ NHẬT KÝ CẬP NHẬT
 
+**3.4** Bổ sung kế hoạch P6–P10 sau rà soát, chưa thay đổi trạng thái nghiệm thu P0–P5.
+
 **Nguồn:** Kế hoạch gốc 4 giai đoạn ngày 29/10/2026, các báo cáo P0.2–P0.6 và review GitHub read-only; nguồn lịch sử v2.5 tại blob `abf44edb76808c72eead64be9b93d1f097bf13ea` đã đối chiếu với remote `ed1533a` ngày 04/12. V2.6 bổ sung protocol/pilot v1 và [P0.7.2 historical report](https://github.com/NTNguyen055/Adaptive-Security-Gateway/blob/a9db30f7aa22fe94f527ab7b1c746b6bbced49cb/docs/P0_7_WAF_EVALUATION_ACCEPTANCE_2026-12-04.md) theo terminal outputs LOCAL ngày 04/12. Chi tiết corpus, metrics, source/image/evaluator fingerprints, findings và giới hạn nằm trong report; không nhân bản đầy đủ contract. Các kết quả lịch sử không phải bằng chứng mới của production hoặc CI revision khác. V2.7 đồng bộ [P0.7 Benchmark Acceptance](P0_7_RULE_BASED_SECURITY_BENCHMARK_ACCEPTANCE_2026-12-07.md) và WP-D scope decision; P0.8.1 bắt đầu.
 
 | Phiên bản | Ngày | Thay đổi |
@@ -496,3 +498,72 @@ Isolation Forest ở đầu tài liệu.
 1. **Website Local (`docker-compose.dev.yml`):** Tích hợp service `ml-inference` (Model v3) vào `docker-compose.dev.yml`, kiểm thử trực tiếp các luồng nghiệp vụ thật của website (đăng nhập, đặt lịch khám, `/admin/`, static/media) ở cả chế độ `ML_MODE=shadow` và `ML_MODE=enforce`.
 2. **Môi trường Production AWS (`docker-compose.yml`):** Bổ sung service `ml-inference` (mặc định `ML_MODE=${ML_MODE:-shadow}` để đảm bảo an toàn, không chặn nhầm người dùng thật), đóng gói và đẩy image `asg-ml-inference:v3` lên Docker Hub, triển khai và chạy smoke test kiểm chứng vận hành thực tế trên EC2.
 3. **Hướng phát triển nâng cao (nếu kịp thời gian trước 31/12):** Thử nghiệm thu thập & kiểm định dữ liệu tấn công trên live ASG (đủ 10 đặc trưng `behavioral-v1`, ≤ 256 req/block) trong lab cô lập để phát triển Model v4.
+
+## X. Kế hoạch bổ sung P6–P10 sau rà soát nghiên cứu
+
+**Trạng thái chung — Đã thống nhất kế hoạch, chưa triển khai.** Ưu tiên hiện tại là thuyết trình thử bằng kết quả P0–P5. Chỉ khởi động P6 khi sinh viên yêu cầu tiếp tục. Lịch cũ ở mục VII là mốc lịch sử. Chưa ấn định ngày cho các giai đoạn mới. Bản trình bày thử không phải nghiệm thu P10.
+
+Giữ nguyên mã phiên bản, số liệu, mô hình v3 và biên bản P0–P5. Phân biệt kết quả đã đo với giả thuyết cần xác minh. Mỗi đợt mới lưu riêng phiên bản mã, cấu hình, nguồn dữ liệu, tiêu chí đã chốt, kết quả thô và sai lệch so với kế hoạch. Giữ SHADOW trên AWS. Các thử nghiệm có thực thi chính sách chỉ diễn ra trong môi trường nghiên cứu cô lập.
+
+| Thứ tự | Phụ thuộc | Câu hỏi quyết định | Sản phẩm dự kiến |
+|---|---|---|---|
+| P6 | Được yêu cầu khởi động | Có thể diễn giải đúng các phép đo chưa? | Biên bản kiểm chứng và giao thức đo |
+| P7 | P6 xác nhận phương pháp | ML bổ sung gì so với đếm yêu cầu? | Bộ dữ liệu phân tách và bảng đóng góp |
+| P8 | P7 có đối chứng | Cách điều chỉnh nào giảm can thiệp nhầm? | Cấu hình ứng viên đã khóa hoặc quyết định giữ v3 |
+| P9 | P8 chốt ứng viên | Kết quả có lặp lại trên dữ liệu độc lập? | Kết quả xác nhận và độ bất định |
+| P10 | P9 chốt số liệu | Mỗi kết luận dựa vào bằng chứng nào? | Hồ sơ học thuật và tài liệu bảo vệ |
+
+### P6. Kiểm chứng phương pháp và tính đúng đắn (ưu tiên cao nhất)
+
+- [ ] **P6.1 (R01)** Đối chiếu đề cương với chương 1, 3, 4, 5. Giữ riêng H1 gốc về F1/FPR và H2 gốc về độ trễ/thông lượng. Ánh xạ sang RQ1–RQ3 và H1–H3 mới, ghi lý do, thời điểm thay đổi và phần cần xác nhận với GVHD. A gần B1, B gần B2, C1 gần B4. C0 vẫn có luật, chưa thay thế B3. D kiểm tra sự cố.
+- [ ] **P6.2 (R02)** Đối chiếu ml_adaptive_hook.lua, ml_inference_client.lua và adaptive_policy.lua. Phân biệt yêu cầu, dự đoán mới và cửa sổ độc lập. Kiểm tra đọc lại cùng dự đoán, kết quả hết hạn, trạng thái bình thường, cooldown, TTL, SHADOW và dự phòng. Lưu diễn tiến bộ đếm và quyết định kỳ vọng/thực tế trước khi kết luận về ngưỡng 1/2 và 2/4.
+- [ ] **P6.3 (R03)** Dùng cùng chuỗi sự kiện có mốc thời gian để so sánh bốn đầu vào trực tuyến và ngoại tuyến tại cùng thời điểm. Kiểm tra biên 10/60 giây, giá trị thiếu, lịch sử ngắn và thời điểm có phản hồi. Tách kiểm chứng đặc trưng khỏi đối chiếu 58/58 điểm mô hình.
+- [ ] **P6.4 (R04, R05, R10)** Tách thí nghiệm độc lập khỏi chuỗi liên tục. Đối chiếu trạng thái đầu kỳ, nhật ký luật, dự đoán, nguồn HTTP 403/429 và kết quả nghiệp vụ. Điều tra riêng E1 và E2, gồm 0/12 yêu cầu hợp lệ được phục vụ ở C1 trong E2. Rà soát cách tính p95/p99, lỗi kết nối và mẫu số.
+- [ ] **P6.5 (R19)** Tổng hợp WAF, giới hạn tốc độ, xác thực, đăng nhập và GeoIP theo từng hợp đồng kiểm thử. Ghi rõ phạm vi và phần chuyển tiếp từ P0, không cộng các tập trùng nhau.
+
+**Điều kiện chuyển bước:** Có bảng sai khác và mức ảnh hưởng, phân biệt kết quả dùng lại được với kết quả phải đo lại. Thống nhất đơn vị quan sát, tiêu chí chấp nhận và cách xử lý bất định trước khi mở dữ liệu mới. Nếu chưa xác định được ý nghĩa bộ đếm, chưa kết luận về số cửa sổ liên tiếp.
+
+### P7. Dữ liệu bổ sung và đối chứng ML
+
+- [ ] **P7.1 (R07, R11, R12)** Thu thập phiên hợp lệ có nhãn độc lập bằng tài khoản thử nghiệm, gồm đặt/hủy lịch, tìm kiếm, truy cập nhanh, dùng chung IP và tăng đột biến. Ghép nhóm theo tốc độ và thời lượng. Ghi nguồn, số phiên, số cửa sổ, tỷ lệ thiếu và độ bao phủ. Loại thông tin cá nhân.
+- [ ] **P7.2 (R06, R18)** So sánh Request Count, Rate Guard, Isolation Forest riêng và Hybrid trên cùng mẫu. Nếu hai nhánh đếm tương đương, ghi rõ. Lập bảng chỉ IF, chỉ Rate Guard, cả hai, không nhánh nào theo nhãn thật. Đánh giá ML độc lập ngoại tuyến, giữ luật bắt buộc trên hệ thống.
+- [ ] **P7.3 (R13)** Chọn thêm thuật toán phù hợp. Chỉ so sánh Logistic Regression, Random Forest hoặc XGBoost khi đủ nhãn huấn luyện độc lập. Tách kết quả AIT khỏi CSE-CIC-IDS2018. Báo cáo cả chi phí suy luận.
+- [ ] **P7.4** Phân nhóm theo phiên, nguồn và thời gian trước khi chia dữ liệu. Chỉ học phép biến đổi trên tập huấn luyện. Không dùng lại holdout v1/v2 hoặc tập ngoài đã chấm để chọn ngưỡng. Tạo danh mục kiểm thử mới và khóa đến P9.
+
+**Điều kiện chuyển bước:** Có bảng đóng góp và lỗi riêng từng nhánh trên dữ liệu phát triển, hồ sơ phân tách và quyết định có cần v4 hay không. Kết quả không cải thiện vẫn có giá trị.
+
+### P8. Hiệu chỉnh Hybrid và chính sách thích ứng
+
+- [ ] **P8.1 (R05, R14)** Phân nhóm lỗi E1/E2 theo luật, Rate Guard, IF, trạng thái và ứng dụng. So sánh với v3 nguyên trạng. Chỉ thay đổi từng yếu tố đã có bằng chứng trên tập phát triển.
+- [ ] **P8.2** Kiểm chứng tương quan giữa mức can thiệp nhầm và thời gian phản ứng của C0/C1. Xác nhận cơ chế giảm mức, hết hạn, ưu tiên luật và phục hồi khi dịch vụ ML gián đoạn.
+- [ ] **P8.3** Chốt trước ngân sách can thiệp nhầm, tiêu chí phục vụ hợp lệ và giới hạn chi phí vận hành với GVHD. Ghi mã băm mô hình, ngưỡng, phiên bản chính sách và cấu hình dự phòng.
+
+**Điều kiện chuyển bước:** Ứng viên đáp ứng tiêu chí phát triển và không làm suy yếu luật bắt buộc. Nếu chưa đạt, giữ v3 làm đối chứng và công bố giới hạn. Không mặc định phải huấn luyện v4.
+
+### P9. Thực nghiệm xác nhận độc lập
+
+| Mã | Phạm vi dự kiến | Chỉ số chính |
+|---|---|---|
+| E1–E2 | Bình thường và tăng đột biến hợp lệ | Số yêu cầu thành công, can thiệp nhầm theo nguyên nhân |
+| E3–E4 | Bộ kiểm thử phòng thủ hiện có và chính sách xác thực | Phát hiện, bỏ sót, nguồn quyết định |
+| E5 | Gián đoạn và phục hồi ML | Tính liên tục, thời gian phục hồi, đối chiếu luật |
+| E6 | Nhóm tự động và người dùng cùng tốc độ | Chênh lệch theo nhóm ghép cặp |
+| E7–E8 | Lưu lượng hỗn hợp trong lab và nhiều người dùng chung IP | Tỷ lệ phục vụ hợp lệ, ảnh hưởng ngoài ý muốn |
+| E9 | Độ ổn định và hiệu năng | Độ trễ, thông lượng, CPU, RAM, lỗi |
+| E10 | Quan sát SHADOW trên AWS | Độ bao phủ, đối soát dự đoán và cảnh báo |
+
+- [ ] **P9.1 (R08, R09)** Khảo sát biến thiên bằng ít nhất 5 lượt độc lập mỗi điều kiện chính trên dữ liệu thăm dò. Chốt cỡ mẫu xác nhận theo độ chính xác cần đạt. Giữ tải, phần cứng và dữ liệu tương đương, cân bằng thứ tự cấu hình, ghi seed và trạng thái đầu kỳ.
+- [ ] **P9.2 (R15–R17)** Lập ma trận nhầm lẫn theo cửa sổ, báo cáo Precision, Recall, F1, FPR và ROC-AUC/PR-AUC khi có điểm liên tục phù hợp. Ở cấp yêu cầu, tính tỷ lệ phục vụ bằng số yêu cầu hợp lệ thành công theo nghiệp vụ chia tổng yêu cầu hợp lệ. Tách thời gian phát hiện khỏi thời gian can thiệp. Đo p50/p95/p99, trung bình, thông lượng thành công, CPU/RAM và lỗi.
+- [ ] **P9.3 (R20)** Theo dõi nhiều phiên SHADOW, đối chiếu nguồn lỗi và phân biệt kiểm chứng lab với vận hành. Không suy diễn hiệu quả ENFORCE từ SHADOW.
+- [ ] **P9.4** Báo cáo từng lượt, trung bình, độ lệch chuẩn và khoảng tin cậy phù hợp với đơn vị độc lập. Không tính các cửa sổ cùng chiến dịch như nhiều chiến dịch độc lập. Không chỉnh ngưỡng từ kết quả xác nhận.
+
+**Điều kiện chuyển bước:** Có dữ liệu gốc truy vết được, bảng đối chứng và kết luận cho từng giả thuyết theo ba mức ủng hộ, chưa đủ bằng chứng hoặc trái với dự đoán. Công bố mọi sai khác so với giao thức.
+
+### P10. Đồng bộ báo cáo và chuẩn bị bảo vệ chính thức
+
+- [ ] **P10.1 (R21–R22)** Chốt bộ số liệu, đồng bộ báo cáo Anh–Việt và giải thích sự thay đổi từ cộng điểm sang phối hợp chính sách. Đối chiếu tên đề tài, giả thuyết, công thức, đơn vị, mẫu số và hạn chế.
+- [ ] **P10.2 (R23–R24)** Kiểm tra hướng dẫn VKU, giới hạn trang, trích dẫn APA và bản thảo bài báo IEEE. Xác nhận yêu cầu còn mở với GVHD.
+- [ ] **P10.3 (R25–R26)** Chọn ảnh thật đã loại thông tin nhạy cảm, cập nhật slide tối đa 20 trang từ kết quả đã chốt. Phân biệt rõ AWS và lab.
+- [ ] **P10.4 (R27–R28)** Chuẩn bị demo, phương án dự phòng, câu hỏi phản biện về giá trị ML, sai số, phạm vi và tính tái lập.
+
+**Điều kiện hoàn thành:** Mọi kết luận chính có nguồn đối chiếu. Báo cáo, bài báo, slide và demo dùng cùng phiên bản và không vượt phạm vi bằng chứng.

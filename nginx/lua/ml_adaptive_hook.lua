@@ -87,7 +87,17 @@ local ALLOW_RULE = {
     create_ip_ban = false,
 }
 
+local log_reasons = {
+    insufficient_history=true, window_error=true, ml_cache_miss_or_outage=true,
+    ml_unavailable_or_abstention=true, stale_verdict=true, invalid_group=true,
+    cache_changed=true, cache_write=true, state_write=true, state_error=true,
+    state_busy=true, invalid_response_json=true, timeout=true,
+}
+
 local function log_adaptive(meta)
+    -- Transport errors and abstention reasons can include arbitrary upstream text.
+    local reason = meta.fallback_reason
+    if reason and not log_reasons[reason] then reason = "other" end
     pcall(
         ngx.log,
         ngx.WARN,
@@ -100,7 +110,7 @@ local function log_adaptive(meta)
             tonumber(meta.adaptive_level) or 0,
             tostring(meta.ml_anomaly),
             tostring(meta.fallback),
-            tostring(meta.fallback_reason or "ok"),
+            reason or "ok",
             tostring(meta.if_score or "nil"),
             tostring(meta.rate_score or "nil"),
             tostring(meta.latency_ms or "nil"),
@@ -127,11 +137,23 @@ function M.evaluate_main(ctx)
     local group_key = adaptive.cache_group(identity, simulate)
     local now_ms = math.floor(ngx.now() * 1000)
 
-    local features = tracker.record_and_features(win_dict, group_key, now_ms)
-    local verdict, lookup = client.lookup_cached_verdict(verdict_dict, group_key)
+    local features, window_error = tracker.record_and_features(win_dict, group_key, now_ms,
+        {prior_only = true})
+    local verdict, lookup
+    if features then
+        verdict, lookup = client.lookup_cached_verdict(verdict_dict, group_key)
+        if verdict and type(verdict.cached_at_ms) == "number"
+                and (verdict.cached_at_ms > now_ms or now_ms - verdict.cached_at_ms >= 60000) then
+            -- The storage TTL is longer than the input horizon.
+            verdict, lookup = nil, "invalid"
+        end
+    else
+        -- Do not apply a verdict from an earlier populated window after idle.
+        lookup = window_error == "insufficient_history" and "insufficient_history" or "window_error"
+    end
 
     local refresh_ms = tonumber(os.getenv("ASG_ML_REFRESH_MS")) or 1000
-    local refresh = "skipped"
+    local refresh = features and "skipped" or lookup
     if features and tracker.should_refresh(win_dict, group_key, now_ms, refresh_ms) then
         local scheduled = client.schedule_async_predict(verdict_dict, group_key, features, {
             now_ms = now_ms,
@@ -151,6 +173,7 @@ function M.evaluate_main(ctx)
         hysteresis_block = tonumber(os.getenv("ASG_ML_HYSTERESIS_BLOCK")),
     })
 
+    if not features then meta.fallback_reason = lookup end
     if ctx and ctx.security then
         ctx.security.ml_mode = meta.mode
         ctx.security.ml_model_version = meta.model_version

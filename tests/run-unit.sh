@@ -75,7 +75,9 @@ django_suite() {
   printf '\n=== Django isolated unit regression (in-memory SQLite) ===\n'
   # --no-deps means this command neither starts nor changes Redis / MySQL services.
   # --settings overrides the app service's default DJANGO_SETTINGS_MODULE.
-  "${compose[@]}" run --rm --no-deps app \
+  MSYS_NO_PATHCONV=1 "${compose[@]}" run --rm --no-deps \
+    -v "./docappsystem/docappsystem/tests:/app/docappsystem/tests:ro" \
+    -v "./docappsystem/docappsystem/settings_test.py:/app/docappsystem/settings_test.py:ro" app \
     python manage.py test docappsystem.tests \
       --settings=docappsystem.settings_test --noinput --verbosity=1
   printf 'Django isolated regression: PASS\n'
