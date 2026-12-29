@@ -1,4 +1,20 @@
-# P2.0 · Phiên đo ngắn ngày 24/12/2026
+# Theo dõi tài nguyên và Shadow trên EC2
+
+## Phiên 72 giờ · P6.2B main #23
+
+Mốc đầu 29/12/2026 02:05:08 UTC+7, mốc cuối dự kiến 01/01/2027 02:05:08 UTC+7. Timer tạm `asg-p63-72h.timer` đã khởi chạy một lần service `asg-p63-72h.service`. Service dùng đồng hồ monotonic, mốc 0 đến 432 cách nhau 600 s. Tự thoát sau mẫu cuối, giới hạn cứng 72 giờ 2 phút. Không tự khôi phục sau reboot. Bản chụp riêng của sample.py và observe.py trong thư mục root 0700, log chỉ chứa tổng hợp. Không phụ thuộc máy cá nhân. Không thay đổi ứng dụng. Đây là baseline main #23, không đo mã P6.3 local.
+
+Hai mẫu đầu 02:05:08, 02:15:08 không lỗi, mỗi mẫu up=1 và 40/40 scrapes, mode=1, adaptive_total=0. Chưa nghiệm thu 72 giờ. Để kiểm tra qua SSM chạy lệnh chỉ đọc:
+
+```sh
+systemctl show asg-p63-72h.service -p ActiveState -p RuntimeMaxUSec
+wc -l /var/lib/asg-p63-72h/samples.jsonl
+tail -1 /var/lib/asg-p63-72h/samples.jsonl
+```
+
+Sau khi kết thúc, dùng bản summarize.py của nhánh P6.3 với bản sao log qua stdin. Đọc `continuity.complete_72h`, `longest_shadow_seconds` và `breaks`. Không ghép qua reboot, restart Gateway, reset đếm, sample lỗi hoặc thiếu scrape. Độ liên tục ở mức lấy mẫu không chứng minh tuyệt đối không có gián đoạn giữa hai scrape. Nếu cần dừng sớm, dùng `sudo systemctl stop asg-p63-72h.service`. Giữ log sau khi dừng, không tạo lại trên cùng file.
+
+## P2.0 · Phiên đo ngắn ngày 24/12/2026
 
 EC2 Prod giữ nguyên t3.medium và commit `a3367cd`. Múi giờ Việt Nam UTC+7. Mẫu thủ công 15:37:37, tiếp theo 15:40 và mỗi 10 phút đến hết 22:30. Thu đủ 43 dòng gồm 1 mẫu đầu và 42 mẫu theo lịch. Lịch systemd tạm trong /run không tự khôi phục sau reboot. Timer đã ngừng sau phiên đo.
 

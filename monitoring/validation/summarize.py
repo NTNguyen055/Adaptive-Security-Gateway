@@ -4,6 +4,39 @@ import json
 import sys
 
 
+def continuity(rows, times):
+    """Longest sampled Shadow segment. Do not bridge restarts or missing data."""
+    longest = 0
+    start = None
+    breaks = []
+    for i, row in enumerate(rows):
+        invalid = (row.get("errors") != [] or row.get("mode") != 1
+                   or row.get("up") != 1 or row.get("scrapes_ok_10m") != 40
+                   or row.get("scrapes_total_10m") != 40
+                   or not row.get("gateway_started") or row.get("adaptive_total") != 0
+                   or row.get("decisions_allow") is None)
+        if invalid:
+            breaks.append([i, "missing_or_unhealthy"])
+            start = None
+            continue
+        if start is not None:
+            previous = rows[i-1]
+            if (not 540 <= (times[i]-times[i-1]).total_seconds() <= 660
+                    or row["slot"] != previous["slot"] + 1
+                    or row["gateway_started"] != previous["gateway_started"]
+                    or row["uptime_s"] <= previous["uptime_s"]
+                    or any(row[key] < previous[key] for key in
+                           ("predict_total", "application_total", "decisions_allow", "state_processed"))):
+                breaks.append([i, "gap_or_reset"])
+                start = None
+        if start is None:
+            start = i
+        longest = max(longest, (times[i]-times[start]).total_seconds())
+    return dict(longest_shadow_seconds=longest, breaks=breaks,
+                complete_72h=not breaks and len(rows) == 433 and rows[0]["slot"] == 0
+                and longest >= 72*3600)
+
+
 def summarize(rows):
     if not rows:
         raise ValueError("No samples")
@@ -24,6 +57,15 @@ def summarize(rows):
         values = [r[key] for r in rows if r.get(key) is not None]
         report[key] = dict(n=len(values), observed_decreases=sum(
             b < a for a, b in zip(values, values[1:])))
+    if any("slot" in r for r in rows):
+        report["continuity"] = continuity(rows, times)
+        for key in ("predict_success", "predict_timeouts", "adaptive_total", "refresh_errors",
+                    "decisions_allow", "decisions_fallback", "decisions_throttle",
+                    "decisions_block", "state_processed", "state_duplicate_or_older",
+                    "state_busy", "state_stale", "state_fallback"):
+            values = [r[key] for r in rows if r.get(key) is not None]
+            report[key] = dict(n=len(values), first=rows[0].get(key), last=rows[-1].get(key),
+                               observed_decreases=sum(b < a for a, b in zip(values, values[1:])))
     return report
 
 
