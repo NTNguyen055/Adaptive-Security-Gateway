@@ -1,0 +1,13 @@
+scenario,version,attempts,failed,during_hits,slow,slow_hits,dense_hits,median_prior,median_snapshot_ms
+verified,confirm,300,0,0,390,334,1380,8.0,
+verified,p64c,433,0,0,390,30,1203,14.0,
+anonymous,confirm,300,0,0,390,334,1380,8.0,
+anonymous,p64c,300,0,0,390,334,1380,8.0,
+same_account,confirm,300,0,0,390,334,1380,8.0,
+same_account,p64c,300,0,0,390,334,1380,8.0,
+cold,confirm,602,181,0,0,0,2657,31.0,161.0
+cold,p64c,420,90,0,0,0,1992,54.0,3692.5
+extended,confirm,770,535,0,0,0,1287,77.0,451.0
+extended,p64c,336,120,0,0,0,1212,80.0,755.0
+warm,confirm,540,174,1140,0,0,3364,8.0,985.0
+warm,p64c,420,90,1140,0,0,3364,8.0,1682.0

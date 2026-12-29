@@ -1,0 +1,13 @@
+version,scenario,seed,slow_hits,dense_hits,calls,timeout
+gap,session,99400,8,34,8,0
+session_groups,session,99400,0,29,11,0
+session_groups,session,99401,0,29,11,0
+gap,session,99401,8,34,8,0
+gap,guest,99400,8,34,8,0
+session_groups,guest,99400,0,25,12,0
+session_groups,guest,99401,0,25,12,0
+gap,guest,99401,8,34,8,0
+gap,same,99400,8,34,8,0
+session_groups,same,99400,8,34,8,0
+session_groups,same,99401,8,34,8,0
+gap,same,99401,8,34,8,0

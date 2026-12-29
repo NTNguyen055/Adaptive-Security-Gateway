@@ -1,0 +1,82 @@
+--- a/nginx/lua/ml_adaptive_hook.lua
++++ b/nginx/lua/ml_adaptive_hook.lua
+@@ -87,17 +87,7 @@
+     create_ip_ban = false,
+ }
+
+-local log_reasons = {
+-    insufficient_history=true, window_error=true, ml_cache_miss_or_outage=true,
+-    ml_unavailable_or_abstention=true, stale_verdict=true, invalid_group=true,
+-    cache_changed=true, cache_write=true, state_write=true, state_error=true,
+-    state_busy=true, invalid_response_json=true, timeout=true,
+-}
+-
+ local function log_adaptive(meta)
+-    -- Transport errors and abstention reasons can include arbitrary upstream text.
+-    local reason = meta.fallback_reason
+-    if reason and not log_reasons[reason] then reason = "other" end
+     pcall(
+         ngx.log,
+         ngx.WARN,
+@@ -110,7 +100,7 @@
+             tonumber(meta.adaptive_level) or 0,
+             tostring(meta.ml_anomaly),
+             tostring(meta.fallback),
+-            reason or "ok",
++            tostring(meta.fallback_reason or "ok"),
+             tostring(meta.if_score or "nil"),
+             tostring(meta.rate_score or "nil"),
+             tostring(meta.latency_ms or "nil"),
+--- a/nginx/lua/ml_inference_client.lua
++++ b/nginx/lua/ml_inference_client.lua
+@@ -11,24 +11,6 @@
+
+ local DEFAULT_TIMEOUT_MS = 80
+ local DEFAULT_TTL_SEC = order.TTL_SEC
+-
+--- A malformed 200 response must never replace a usable cached prediction.
+-local function valid_response(v)
+-    if type(v) ~= "table" then return false end
+-    if v.status ~= "abstention" and not (v.status == "ok" and type(v.anomaly) == "boolean") then
+-        return false
+-    end
+-    if v.status == "ok" then
+-        for _, key in ipairs({"if_score", "rate_score", "latency_ms"}) do
+-            local n = v[key]
+-            if n ~= nil and (type(n) ~= "number" or n ~= n or n < 0 or n == math.huge) then
+-                return false
+-            end
+-        end
+-    end
+-    return v.model_version == nil or (type(v.model_version) == "string"
+-        and #v.model_version <= 80 and v.model_version:match("^[%w._%-]+$") ~= nil)
+-end
+
+ local function default_http_factory()
+     local ok, http = pcall(require, "resty.http")
+@@ -47,11 +29,11 @@
+         return nil, raw == nil and "miss" or "invalid"
+     end
+     local decoded = cjson.decode(raw)
+-    if not valid_response(decoded) or not order.valid(decoded.cached_at_ms)
+-        or decoded.prediction_seq ~= decoded.cached_at_ms then
++    if type(decoded) ~= "table" then
+         return nil, "invalid"
+     end
+-    return decoded, "hit"
++    local recognized = decoded.status == "ok" or decoded.status == "abstention"
++    return decoded, recognized and "hit" or "invalid"
+ end
+
+ -- Retain the single-result API for existing callers.
+@@ -104,8 +86,8 @@
+     elseif res.status ~= 200 then
+         err = "http_status_" .. tostring(res.status)
+     else
+-        parsed = type(res.body) == "string" and cjson.decode(res.body)
+-        if not valid_response(parsed) then
++        parsed = cjson.decode(res.body)
++        if type(parsed) ~= "table" or type(parsed.status) ~= "string" then
+             parsed, err = nil, "invalid_response_json"
+         else
+             err = nil

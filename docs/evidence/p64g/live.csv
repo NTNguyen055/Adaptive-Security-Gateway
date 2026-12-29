@@ -1,0 +1,7 @@
+version,seed,cold_errors,callbacks,superseded,skips,first_result_ms,first_anomaly,first429_ms,first403_ms,cold_cpu_ms,max_sample_mib
+gap,99500,13,17,11,3,13,True,1190.45,3230.25,274.778,14.836
+guarded,99500,5,10,3,6,8,False,2210.26,4250.59,280.536,14.742
+guarded,99501,4,9,2,6,27,False,2380.28,4420.18,304.29,14.922
+gap,99501,13,18,11,5,11,False,2210.48,4250.41,264.499,15.723
+gap,99502,13,17,11,5,10,True,1190.98,3230.23,270.353,14.879
+guarded,99502,4,8,2,6,10,True,1190.8,3230.32,270.685,14.66

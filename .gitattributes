@@ -2,3 +2,5 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+# Historical manifest is hashed byte-for-byte, including original line endings.
+docs/evidence/p64h/lock.json -text -diff
