@@ -40,8 +40,8 @@ function M.init(prometheus, decisions, mode)
 
     -- Only seed the configured mode. inc(0) preserves existing counters on reload.
     local results = {
-        lookup = {"hit", "miss", "invalid"},
-        refresh = {"scheduled", "schedule_error", "skipped"},
+        lookup = {"hit", "miss", "invalid", "insufficient_history", "window_error"},
+        refresh = {"scheduled", "schedule_error", "skipped", "insufficient_history", "window_error"},
         predict = {"success", "timeout", "transport_error", "http_error", "invalid_response", "abstention"},
         errors = {"client", "encode", "error_write", "verdict_write", "verdict_encode", "callback"},
     }
@@ -50,7 +50,7 @@ function M.init(prometheus, decisions, mode)
     end
     for _, reason in ipairs({"no_verdict", "invalid_cache", "invalid_verdict", "abstention",
             "previous_timeout", "previous_transport_error", "previous_http_error",
-            "previous_invalid_response", "previous_client_error", "other"}) do
+            "previous_invalid_response", "previous_client_error", "other", "insufficient_history", "window_error"}) do
         metrics.fallback:inc(0, {mode, reason})
     end
     for _, outcome in ipairs({"benign", "anomaly", "fallback", "throttle", "block"}) do
@@ -111,7 +111,9 @@ end
 
 function M.fallback(meta, lookup, verdict)
     local reason
-    if verdict and verdict.status == "abstention" then
+    if lookup == "insufficient_history" or lookup == "window_error" then
+        reason = lookup
+    elseif verdict and verdict.status == "abstention" then
         reason = "abstention"
     elseif verdict and verdict.status ~= "ok" then
         reason = "invalid_verdict"

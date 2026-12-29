@@ -50,6 +50,9 @@ evaluate() {
     result=$(curl -fsS --max-time 3 --interface "$1" http://127.0.0.1:8080/evaluate)
     test "$result" = "$2"
 }
+for addr in 127.0.0.1 127.0.0.2; do
+    for n in 1 2 3; do evaluate "$addr" fallback; sleep 0.02; done
+done
 evaluate 127.0.0.1 fallback
 sleep 1
 evaluate 127.0.0.1 hit
@@ -76,7 +79,8 @@ asg_ml_predict_total{result="timeout"} 1
 asg_ml_predict_duration_seconds_count{} 2
 asg_ml_fallback_total{mode="shadow",reason="no_verdict"} 2
 asg_ml_fallback_total{mode="shadow",reason="previous_timeout"} 1
-nginx_ml_decisions_total{mode="shadow",outcome="fallback",fallback="true"} 3
+asg_ml_fallback_total{mode="shadow",reason="insufficient_history"} 6
+nginx_ml_decisions_total{mode="shadow",outcome="fallback",fallback="true"} 9
 nginx_ml_inference_latency_seconds_count{} 1
 nginx_metric_errors_total 0
 EOF
