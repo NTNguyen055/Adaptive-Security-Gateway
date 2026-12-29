@@ -44,3 +44,9 @@ media/
 # Docker
 docker-compose.yml
 Jenkinsfile
+
+# Mounted read-only by the unit runners; never ship test settings.
+**/tests/
+**/tests.py
+**/settings_test.py
+**/fixtures/

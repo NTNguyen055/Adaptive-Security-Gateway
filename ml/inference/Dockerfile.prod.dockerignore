@@ -1,0 +1,10 @@
+**
+!ml/__init__.py
+!ml/inference/__init__.py
+!ml/inference/app.py
+!ml/inference/predictor.py
+!ml/inference/requirements.txt
+!ml/inference/models/p3-benign-run-v3/frozen-model-thresholds.json
+!ml/inference/models/p3-benign-run-v3/fit/isolation-forest.joblib
+!ml/inference/models/p3-benign-run-v3/fit/rate-baseline.json
+!ml/inference/models/p3-benign-run-v3/fit/scaler.json
